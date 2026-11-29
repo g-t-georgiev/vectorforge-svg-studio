@@ -8,11 +8,20 @@
     "Other",
     "Visualization"
   ],
+  "keywords": [
+    "custom editor",
+    "optimizer",
+    "preview",
+    "svg",
+    "xml"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/g-t-georgiev/vectorforge-svg-studio.git"
+  },
   "publisher": "vectorforge",
   "main": "./dist/extension.js",
-  "scripts": {
-    "test:integration": "vscode-test"
-  },
   "contributes": {
     "customEditors": [
       {

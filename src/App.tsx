@@ -18,7 +18,6 @@ import { OptimizerInspector } from './components/OptimizerInspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
 import { TopBar } from './components/TopBar';
 import { XmlCodeEditor } from './components/XmlCodeEditor';
-import { CLIENT_EXTENSION_FILES } from './shared/extensionClientFiles';
 import { SAMPLE_SVGS } from './shared/sampleSvgs';
 import { formatSvgXml, optimizeSvg } from './shared/svgOptimizer';
 import {
@@ -26,9 +25,7 @@ import {
   type AppSection,
   type EditorLayoutMode,
   type OptimizationOptions,
-  type OptimizationResponse,
 } from './shared/types';
-import { buildZipArchive } from './shared/zipBuilder';
 
 interface WorkspaceTab {
   id: string;
@@ -57,8 +54,6 @@ export default function App() {
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{ tabId: string; svg: string } | null>(null);
-  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
-  const [serverSyncResult, setServerSyncResult] = useState<OptimizationResponse | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const splitContainerRef = useRef<HTMLDivElement>(null);
@@ -78,37 +73,12 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Immediate local AST optimization + metrics for 0ms typing latency
-  const localAnalysis = useMemo(
+  // The optimizer is pure TypeScript and runs locally, so results always match the
+  // current text and options (no network round trip, no out-of-order responses).
+  const effectiveAnalysis = useMemo(
     () => optimizeSvg(activeTab.svg, options),
     [activeTab.svg, options],
   );
-
-  // Synchronize with Express backend /api/optimize cleanly on settle
-  useEffect(() => {
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await fetch('/api/optimize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ svg: activeTab.svg, options }),
-        });
-        if (res.ok) {
-          const data: OptimizationResponse = await res.json();
-          setServerSyncResult(data);
-        }
-      } catch {
-        // Local AST engine keeps workbench responsive if offline
-      }
-    }, 180);
-
-    return () => window.clearTimeout(timer);
-  }, [activeTab.svg, options]);
-
-  const effectiveAnalysis =
-    serverSyncResult && serverSyncResult.originalSvg === activeTab.svg
-      ? serverSyncResult
-      : localAnalysis;
 
   const updateActiveSvg = useCallback(
     (nextSvg: string) => {
@@ -117,21 +87,7 @@ export default function App() {
     [activeTab.id],
   );
 
-  const handleFormatXml = async () => {
-    try {
-      const res = await fetch('/api/format', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ svg: activeTab.svg, indent: 2 }),
-      });
-      if (res.ok) {
-        const data: { formatted: string } = await res.json();
-        updateActiveSvg(data.formatted);
-        return;
-      }
-    } catch {
-      // Fallback to local formatter
-    }
+  const handleFormatXml = () => {
     updateActiveSvg(formatSvgXml(activeTab.svg, 2));
   };
 
@@ -175,39 +131,6 @@ export default function App() {
     setActiveTabId(id);
   };
 
-  const handleDownloadExtension = async () => {
-    setIsDownloadingZip(true);
-    try {
-      const res = await fetch('/api/export-extension.zip');
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'vectorforge-svg-studio.zip';
-        a.click();
-        URL.revokeObjectURL(url);
-        return;
-      }
-      throw new Error('Server ZIP export unavailable');
-    } catch {
-      const files = CLIENT_EXTENSION_FILES.map((f) => ({
-        path: `vectorforge-svg-studio/${f.path}`,
-        content: f.content,
-      }));
-      const zipBytes = buildZipArchive(files);
-      const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'vectorforge-svg-studio.zip';
-      a.click();
-      URL.revokeObjectURL(url);
-    } finally {
-      setIsDownloadingZip(false);
-    }
-  };
-
   // Resizable split drag handling
   useEffect(() => {
     if (!isDraggingSplit) return;
@@ -248,12 +171,7 @@ export default function App() {
         }
       }}
     >
-      <TopBar
-        activeSection={section}
-        onSelectSection={setSection}
-        onDownloadExtension={handleDownloadExtension}
-        isDownloading={isDownloadingZip}
-      />
+      <TopBar activeSection={section} onSelectSection={setSection} />
 
       {section === 'studio' && (
         <div className="flex-1 min-h-0 flex flex-col">
@@ -497,12 +415,7 @@ export default function App() {
         </div>
       )}
 
-      {section === 'extension' && (
-        <ExtensionBlueprintView
-          onDownloadExtension={handleDownloadExtension}
-          isDownloading={isDownloadingZip}
-        />
-      )}
+      {section === 'extension' && <ExtensionBlueprintView />}
 
       {section === 'architecture' && <ArchitectureGuideView />}
 

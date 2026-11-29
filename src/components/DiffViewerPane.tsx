@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
-import { computeLineDiff, sanitizeSvgForPreview } from '../shared/svgOptimizer';
+import { computeLineDiff } from '../shared/svgOptimizer';
+import { svgToDataUri } from '../shared/svgPreview';
 import type { SvgMetrics } from '../shared/types';
 
 interface DiffViewerPaneProps {
@@ -60,9 +61,10 @@ export function DiffViewerPane({
           <span className="absolute top-2 left-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white/85 dark:bg-[#0D1117]/85 px-2 py-0.5 rounded border border-slate-200/70 dark:border-[#262C36]">
             Original Render
           </span>
-          <div
-            className="max-h-36 max-w-full [&>svg]:max-h-36 [&>svg]:w-auto"
-            dangerouslySetInnerHTML={{ __html: sanitizeSvgForPreview(originalSvg) }}
+          <img
+            src={svgToDataUri(originalSvg)}
+            alt="Original render"
+            className="block max-h-36 max-w-full w-auto"
           />
         </div>
 
@@ -70,9 +72,10 @@ export function DiffViewerPane({
           <span className="absolute top-2 left-2.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-white/85 dark:bg-[#0D1117]/85 px-2 py-0.5 rounded border border-emerald-500/30">
             Optimized Render
           </span>
-          <div
-            className="max-h-36 max-w-full [&>svg]:max-h-36 [&>svg]:w-auto"
-            dangerouslySetInnerHTML={{ __html: sanitizeSvgForPreview(optimizedSvg) }}
+          <img
+            src={svgToDataUri(optimizedSvg)}
+            alt="Optimized render"
+            className="block max-h-36 max-w-full w-auto"
           />
         </div>
       </div>

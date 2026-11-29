@@ -3,8 +3,6 @@ import type { AppSection } from '../shared/types';
 interface TopBarProps {
   activeSection: AppSection;
   onSelectSection: (section: AppSection) => void;
-  onDownloadExtension: () => void;
-  isDownloading: boolean;
 }
 
 const NAV_ITEMS: Array<{ id: AppSection; label: string }> = [
@@ -13,12 +11,7 @@ const NAV_ITEMS: Array<{ id: AppSection; label: string }> = [
   { id: 'architecture', label: 'Architecture' },
 ];
 
-export function TopBar({
-  activeSection,
-  onSelectSection,
-  onDownloadExtension,
-  isDownloading,
-}: TopBarProps) {
+export function TopBar({ activeSection, onSelectSection }: TopBarProps) {
   return (
     <header className="h-14 shrink-0 border-b border-slate-200 dark:border-[#262C36] bg-white dark:bg-[#0D1117] px-6 flex items-center justify-between gap-8">
       <a
@@ -57,17 +50,6 @@ export function TopBar({
           );
         })}
       </nav>
-
-      <div className="shrink-0">
-        <button
-          type="button"
-          onClick={onDownloadExtension}
-          disabled={isDownloading}
-          className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1117]"
-        >
-          {isDownloading ? 'Packaging...' : 'Download Extension .zip'}
-        </button>
-      </div>
     </header>
   );
 }

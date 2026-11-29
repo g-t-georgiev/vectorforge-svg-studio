@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { svgToDataUri } from '../../../src/shared/svgPreview.ts';
 import type { ExtensionMessage, LayoutMode, WebviewMessage } from '../shared/protocol';
 
 declare function acquireVsCodeApi(): {
@@ -16,7 +17,10 @@ export function App() {
     svg: string;
     originalBytes: number;
     optimizedBytes: number;
+    error: string | null;
   } | null>(null);
+  // Rendered via <img>, so SVG <style>/ids cannot leak into the webview UI.
+  const previewSrc = useMemo(() => svgToDataUri(code), [code]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<ExtensionMessage>) => {
@@ -36,6 +40,7 @@ export function App() {
             svg: msg.optimizedSvg,
             originalBytes: msg.originalBytes,
             optimizedBytes: msg.optimizedBytes,
+            error: msg.error,
           });
           break;
       }
@@ -118,15 +123,18 @@ export function App() {
         )}
 
         {(layout === 'split' || layout === 'preview') && (
-          <div
-            className="flex-1 h-full flex items-center justify-center p-6 overflow-auto"
-            dangerouslySetInnerHTML={{ __html: code }}
-          />
+          <div className="flex-1 h-full flex items-center justify-center p-6 overflow-auto">
+            <img src={previewSrc} alt={fileName} className="max-w-full max-h-full" />
+          </div>
         )}
 
         {layout === 'diff' && (
           <div className="flex-1 h-full p-4 overflow-auto space-y-4">
-            {optimizedInfo ? (
+            {optimizedInfo?.error ? (
+              <p className="text-xs text-(--vscode-errorForeground,#f85149)">
+                Cannot optimize: {optimizedInfo.error}
+              </p>
+            ) : optimizedInfo ? (
               <>
                 <div className="flex items-center justify-between text-xs font-mono">
                   <span>

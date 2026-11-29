@@ -1,6 +1,8 @@
+// Source files shown in the "Extension Source" browser, bundled at build time.
 import vscodeTestRaw from '../../extension/.vscode-test.mjs?raw';
 import vscodeIgnoreRaw from '../../extension/.vscodeignore?raw';
 import packageJsonRaw from '../../extension/package.json?raw';
+import readmeRaw from '../../extension/README.md?raw';
 import extensionTsRaw from '../../extension/src/extension.ts?raw';
 import optimizerTsRaw from '../../extension/src/optimizer.ts?raw';
 import protocolTsRaw from '../../extension/src/shared/protocol.ts?raw';
@@ -10,6 +12,9 @@ import webviewAppRaw from '../../extension/src/webview/App.tsx?raw';
 import webviewCssRaw from '../../extension/src/webview/index.css?raw';
 import webviewMainRaw from '../../extension/src/webview/main.tsx?raw';
 import tsconfigRaw from '../../extension/tsconfig.json?raw';
+import svgOptimizerRaw from './svgOptimizer.ts?raw';
+import svgPreviewRaw from './svgPreview.ts?raw';
+import typesRaw from './types.ts?raw';
 import type { ExtensionFileEntry } from './types';
 
 export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
@@ -18,15 +23,22 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     language: 'json',
     category: 'manifest',
     summary:
-      'Extension manifest registering customEditors (*.svg), editor/title quick-switch, commands, and configuration (VS Code 1.85+).',
+      'Extension manifest: customEditors (*.svg), editor/title quick-switch, commands and settings (VS Code 1.85+).',
     content: packageJsonRaw,
+  },
+  {
+    path: 'README.md',
+    language: 'markdown',
+    category: 'manifest',
+    summary: 'Marketplace page packaged into the .vsix.',
+    content: readmeRaw,
   },
   {
     path: 'src/extension.ts',
     language: 'typescript',
     category: 'extension-host',
     summary:
-      'Lightweight extension entrypoint registering SvgStudioEditorProvider and commands into context.subscriptions.',
+      'Entry point: registers SvgStudioEditorProvider and commands into context.subscriptions.',
     content: extensionTsRaw,
   },
   {
@@ -34,56 +46,77 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     language: 'typescript',
     category: 'extension-host',
     summary:
-      'CustomTextEditorProvider with cryptographic nonce CSP, localResourceRoots, echo-loop guard, and WorkspaceEdit sync.',
+      'CustomTextEditorProvider with nonce CSP, localResourceRoots and an ordered WorkspaceEdit queue.',
     content: providerTsRaw,
   },
   {
     path: 'src/optimizer.ts',
     language: 'typescript',
     category: 'extension-host',
-    summary: 'Pure TypeScript SVG optimizer with zero vscode or DOM dependencies.',
+    summary: 'Adapter mapping extension settings onto the shared AST optimizer.',
     content: optimizerTsRaw,
   },
   {
     path: 'src/shared/protocol.ts',
     language: 'typescript',
     category: 'extension-host',
-    summary: 'Strongly typed discriminated unions for Extension Host <-> Webview IPC.',
+    summary: 'Typed discriminated unions for Extension Host <-> Webview messages.',
     content: protocolTsRaw,
+  },
+  {
+    path: '../src/shared/svgOptimizer.ts',
+    language: 'typescript',
+    category: 'shared',
+    summary: 'AST parser, optimizer passes and formatter used by both the web app and extension.',
+    content: svgOptimizerRaw,
+  },
+  {
+    path: '../src/shared/svgPreview.ts',
+    language: 'typescript',
+    category: 'shared',
+    summary: 'Isolated <img> preview helpers (data URI + namespace fix-up).',
+    content: svgPreviewRaw,
+  },
+  {
+    path: '../src/shared/types.ts',
+    language: 'typescript',
+    category: 'shared',
+    summary: 'Optimizer option and result types.',
+    content: typesRaw,
   },
   {
     path: 'src/webview/App.tsx',
     language: 'tsx',
     category: 'webview',
-    summary: 'React Webview client wired to acquireVsCodeApi() and VS Code theme CSS variables.',
+    summary: 'React webview client wired to acquireVsCodeApi() and VS Code theme variables.',
     content: webviewAppRaw,
   },
   {
     path: 'src/webview/main.tsx',
     language: 'tsx',
     category: 'webview',
-    summary: 'React 19 Webview client entry point.',
+    summary: 'React 19 webview entry point.',
     content: webviewMainRaw,
   },
   {
     path: 'src/webview/index.css',
     language: 'css',
     category: 'webview',
-    summary: 'Tailwind CSS v4 stylesheet mapped to VS Code editor theme tokens.',
+    summary: 'Tailwind CSS v4 stylesheet mapped to VS Code theme tokens.',
     content: webviewCssRaw,
   },
   {
     path: 'tsconfig.json',
     language: 'json',
     category: 'build',
-    summary: 'TypeScript configuration for Extension Host and Webview sources.',
+    summary: 'Strict TypeScript configuration for extension host and webview sources.',
     content: tsconfigRaw,
   },
   {
     path: '.vscodeignore',
     language: 'text',
     category: 'build',
-    summary: 'Excludes source TypeScript files, node_modules, and tests from the packaged .vsix.',
+    summary: 'Excludes sources and tests from the packaged .vsix.',
     content: vscodeIgnoreRaw,
   },
   {
@@ -97,7 +130,7 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     path: 'src/test/extension.test.ts',
     language: 'typescript',
     category: 'tests',
-    summary: 'Mocha integration suite executed inside VS Code Extension Development Host.',
+    summary: 'Mocha suite executed inside the Extension Development Host.',
     content: extensionTestTsRaw,
   },
 ];

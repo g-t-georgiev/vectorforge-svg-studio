@@ -8,7 +8,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { sanitizeSvgForPreview } from '../shared/svgOptimizer';
+import { downloadBlob } from '../shared/download';
+import { ensureSvgNamespaces, svgToDataUri } from '../shared/svgPreview';
 import type { PreviewBackground, SvgMetrics } from '../shared/types';
 
 interface SvgPreviewCanvasProps {
@@ -33,6 +34,7 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
   const [showBounds, setShowBounds] = useState(true);
 
   const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (metrics.valid) {
@@ -40,13 +42,21 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
     }
   }, [svg, metrics.valid]);
 
-  const sanitizedSvg = useMemo(() => sanitizeSvgForPreview(lastValidSvg), [lastValidSvg]);
+  const previewSrc = useMemo(() => svgToDataUri(lastValidSvg), [lastValidSvg]);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.min(8, Math.max(0.2, Number((z * factor).toFixed(2)))));
-  };
+  // React registers wheel listeners as passive, which ignores preventDefault() and lets
+  // the page scroll while zooming. Attach a non-passive native listener instead.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setZoom((z) => Math.min(8, Math.max(0.2, Number((z * factor).toFixed(2)))));
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, []);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -76,22 +86,23 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
 
   const handleDownloadSvg = () => {
     const blob = new Blob([lastValidSvg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename.endsWith('.svg') ? filename : `${filename}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, filename.endsWith('.svg') ? filename : `${filename}.svg`);
   };
 
   const handleExportPng = () => {
-    const blob = new Blob([sanitizedSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([ensureSvgNamespaces(lastValidSvg)], {
+      type: 'image/svg+xml;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
-      const scale = 2;
-      const w = Math.max(240, img.naturalWidth || 512) * scale;
-      const h = Math.max(240, img.naturalHeight || 512) * scale;
+      const naturalW = img.naturalWidth || 512;
+      const naturalH = img.naturalHeight || 512;
+      // 2x export; tiny icons are upscaled so the longer side is at least 240px.
+      // A single factor for both sides keeps the aspect ratio.
+      const scale = 2 * Math.max(1, 240 / Math.max(naturalW, naturalH));
+      const w = Math.round(naturalW * scale);
+      const h = Math.round(naturalH * scale);
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
@@ -100,12 +111,7 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
         ctx.drawImage(img, 0, 0, w, h);
         canvas.toBlob((pngBlob) => {
           if (!pngBlob) return;
-          const pngUrl = URL.createObjectURL(pngBlob);
-          const a = document.createElement('a');
-          a.href = pngUrl;
-          a.download = filename.replace(/\.svg$/i, '') + '@2x.png';
-          a.click();
-          URL.revokeObjectURL(pngUrl);
+          downloadBlob(pngBlob, filename.replace(/\.svg$/i, '') + '@2x.png');
         }, 'image/png');
       }
       URL.revokeObjectURL(url);
@@ -224,7 +230,7 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
 
       {/* Interactive Pan/Zoom Stage */}
       <div
-        onWheel={handleWheel}
+        ref={stageRef}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={stopPanning}
@@ -244,9 +250,11 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
               showBounds ? 'outline-1 outline-dashed outline-blue-500/60' : ''
             }`}
           >
-            <div
-              className="max-w-[460px] max-h-[460px] [&>svg]:max-w-full [&>svg]:max-h-[420px] [&>svg]:block"
-              dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
+            <img
+              src={previewSrc}
+              alt={`Preview of ${filename}`}
+              draggable={false}
+              className="block max-w-[460px] max-h-[420px]"
             />
           </div>
         </div>

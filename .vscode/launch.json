@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run VectorForge Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/dist-extension/unpacked",
+        "${workspaceFolder}/extension/src/test/fixtures"
+      ],
+      "outFiles": ["${workspaceFolder}/dist-extension/unpacked/dist/**/*.js"],
+      "preLaunchTask": "build:extension"
+    }
+  ]
+}

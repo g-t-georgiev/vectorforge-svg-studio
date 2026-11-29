@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, lint, format, tests, web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Vite+ tooling needs Node >= 22.18
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Reads the Bun version from "packageManager" in package.json
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run fmt:check
+      - run: bun run test:integration
+      - run: bun run build:web
+
+  extension:
+    name: Extension package + VS Code host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      # Builds and packages the .vsix, then runs the Mocha suite inside a downloaded
+      # VS Code. Linux runners have no display, so VS Code runs under a virtual X server.
+      - run: xvfb-run -a bun run test:extension
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: dist-extension/*.vsix
+          if-no-files-found: error

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Layers } from 'lucide-react';
-import type {
-  OptimizationOptions,
-  OptimizationPassResult,
-  SvgElementNode,
-  SvgMetrics,
+import {
+  MAX_FLOAT_PRECISION,
+  type OptimizationOptions,
+  type OptimizationPassResult,
+  type SvgElementNode,
+  type SvgMetrics,
 } from '../shared/types';
 
 interface OptimizerInspectorProps {
@@ -239,7 +240,7 @@ export function OptimizerInspector({
               <input
                 type="range"
                 min={0}
-                max={4}
+                max={MAX_FLOAT_PRECISION}
                 step={1}
                 value={options.floatPrecision}
                 disabled={!options.roundNumericPrecision}

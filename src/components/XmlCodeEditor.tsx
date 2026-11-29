@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
 import type { SvgValidationError } from '../shared/types';
+import { highlightXmlLine } from '../shared/xmlHighlight';
 
 interface XmlCodeEditorProps {
   value: string;
@@ -8,56 +9,6 @@ interface XmlCodeEditorProps {
   validationError: SvgValidationError | null;
   onFormat: () => void;
   highlightedLine?: number | null;
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function highlightXmlLine(line: string): string {
-  if (!line) return ' ';
-  // Tokenize comments, tags, attribute names, and quoted values cleanly
-  const tokens: string[] = [];
-  let idx = 0;
-
-  while (idx < line.length) {
-    if (line.startsWith('<!--', idx)) {
-      const end = line.indexOf('-->', idx + 4);
-      const slice = end === -1 ? line.slice(idx) : line.slice(idx, end + 3);
-      tokens.push(`<span class="text-slate-500 italic">${escapeHtml(slice)}</span>`);
-      idx += slice.length;
-      continue;
-    }
-
-    if (line[idx] === '<') {
-      const gt = line.indexOf('>', idx);
-      const rawTag = gt === -1 ? line.slice(idx) : line.slice(idx, gt + 1);
-
-      const formattedTag = rawTag.replace(
-        /^(<\/?|<\?|<!)([A-Za-z_][\w:.-]*)?([\s\S]*?)(\/?>|\?>)?$/,
-        (_m: string, openBracket: string, tagName = '', rest = '', closeBracket = '') => {
-          const highlightedRest = rest.replace(
-            /([A-Za-z_:][\w:.-]*)(\s*=\s*)("[^"]*"|'[^']*')/g,
-            (_am: string, attrName: string, eq: string, attrVal: string) =>
-              `<span class="text-sky-600 dark:text-sky-300">${escapeHtml(attrName)}</span>${escapeHtml(eq)}<span class="text-amber-700 dark:text-amber-300">${escapeHtml(attrVal)}</span>`,
-          );
-
-          return `<span class="text-slate-400 dark:text-slate-500">${escapeHtml(openBracket)}</span><span class="text-blue-700 dark:text-blue-400 font-medium">${escapeHtml(tagName)}</span>${highlightedRest}<span class="text-slate-400 dark:text-slate-500">${escapeHtml(closeBracket)}</span>`;
-        },
-      );
-
-      tokens.push(formattedTag);
-      idx += rawTag.length;
-      continue;
-    }
-
-    const nextLt = line.indexOf('<', idx);
-    const plain = nextLt === -1 ? line.slice(idx) : line.slice(idx, nextLt);
-    tokens.push(escapeHtml(plain));
-    idx += plain.length;
-  }
-
-  return tokens.join('');
 }
 
 export function XmlCodeEditor({
@@ -100,13 +51,16 @@ export function XmlCodeEditor({
     if (e.key === 'Tab') {
       e.preventDefault();
       const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const next = value.slice(0, start) + '  ' + value.slice(end);
-      onChange(next);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
-      });
+      // insertText goes through the browser's editing pipeline, so Ctrl+Z still works.
+      // execCommand is deprecated but remains the only way to keep the native undo stack.
+      if (!document.execCommand('insertText', false, '  ')) {
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        onChange(value.slice(0, start) + '  ' + value.slice(end));
+        requestAnimationFrame(() => {
+          ta.selectionStart = ta.selectionEnd = start + 2;
+        });
+      }
     }
   };
 
@@ -181,7 +135,7 @@ export function XmlCodeEditor({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-slate-200/80 dark:border-[#262C36] bg-slate-50/50 dark:bg-[#0D1117] font-mono text-[12px] leading-[1.6] text-slate-400 dark:text-slate-600 tabular-nums"
+          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-slate-200/80 dark:border-[#262C36] bg-slate-50/50 dark:bg-[#0D1117] font-mono text-[13px] leading-[1.6] text-slate-400 dark:text-slate-600 tabular-nums"
         >
           {lines.map((_, idx) => {
             const lineNum = idx + 1;

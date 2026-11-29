@@ -5,7 +5,7 @@ import {
   computeLineDiff,
   formatSvgXml,
   optimizeSvg,
-  sanitizeSvgForPreview,
+  roundPathData,
 } from '../../src/shared/svgOptimizer';
 import { DEFAULT_OPTIMIZATION_OPTIONS } from '../../src/shared/types';
 
@@ -44,13 +44,54 @@ describe('SVG AST Analyzer & Optimizer Integration', () => {
     expect(diff.some((d) => d.type === 'add')).toBe(true);
   });
 
-  it('sanitizes script tags and inline event handlers for preview rendering', () => {
-    const unsafe = `<svg onload="alert(1)"><script>alert(2)</script><rect width="10" height="10" onclick="hack()"/></svg>`;
-    const safe = sanitizeSvgForPreview(unsafe);
+  it('escapes double quotes from single-quoted attribute values', () => {
+    const svg = `<svg viewBox="0 0 10 10"><text font-family='"Open Sans"'>x</text></svg>`;
+    const out = optimizeSvg(svg, DEFAULT_OPTIMIZATION_OPTIONS).optimizedSvg;
+    expect(out).toContain('font-family="&quot;Open Sans&quot;"');
+    expect(analyzeSvgMetrics(out).metrics.valid).toBe(true);
+  });
 
-    expect(safe).not.toContain('<script');
-    expect(safe).not.toContain('onload=');
-    expect(safe).not.toContain('onclick=');
-    expect(safe).toContain('<rect width="10" height="10"');
+  it('preserves whitespace inside text content when formatting and minifying', () => {
+    const svg = `<svg viewBox="0 0 10 10"><text>Hello <tspan>World</tspan> <tspan>again</tspan></text></svg>`;
+    expect(formatSvgXml(svg)).toContain(
+      '<text>Hello <tspan>World</tspan> <tspan>again</tspan></text>',
+    );
+    expect(optimizeSvg(svg, DEFAULT_OPTIMIZATION_OPTIONS).optimizedSvg).toContain(
+      '<text>Hello <tspan>World</tspan> <tspan>again</tspan></text>',
+    );
+  });
+
+  it('keeps compact arc flags intact when rounding path data', () => {
+    expect(roundPathData('M0 0a5 5 0 015 5', 2)).toBe('M0 0a5 5 0 0 1 5 5');
+    expect(roundPathData('M1.23456,2.5L3 4', 2)).toBe('M1.23 2.5L3 4');
+    const out = optimizeSvg(
+      `<svg viewBox="0 0 10 10"><path d="M0 0a5 5 0 015 5"/></svg>`,
+      DEFAULT_OPTIMIZATION_OPTIONS,
+    ).optimizedSvg;
+    expect(out).toContain('a5 5 0 0 1 5 5');
+  });
+
+  it('does not drop inherited-property overrides or xml:space, and leaves transforms alone', () => {
+    const svg = `<svg viewBox="0 0 10 10" xml:space="preserve"><g fill-opacity=".5" transform="matrix(0.7071 0.7071 -0.7071 0.7071 0 0)"><path fill-opacity="1" opacity="1" d="M0 0h1"/></g><path fill-opacity="1" d="M0 0h2"/></svg>`;
+    const out = optimizeSvg(svg, DEFAULT_OPTIMIZATION_OPTIONS).optimizedSvg;
+    expect(out).toContain('xml:space="preserve"');
+    expect(out).toContain('matrix(0.7071 0.7071 -0.7071 0.7071 0 0)');
+    expect(out).toContain('<path fill-opacity="1" d="M0 0h1"/>');
+    expect(out).toContain('<path d="M0 0h2"/>');
+    expect(out).not.toContain(' opacity="1"');
+  });
+
+  it('parses large documents in linear time', () => {
+    const big =
+      '<svg viewBox="0 0 1 1">\n' +
+      '<rect x="1" y="1" width="1" height="1"/>\n'.repeat(40_000) +
+      '</svg>';
+    const start = performance.now();
+    const { metrics } = analyzeSvgMetrics(big);
+    expect(metrics.elementCount).toBe(40_001);
+    expect(performance.now() - start).toBeLessThan(2_000);
+
+    const broken = big.replace('</svg>', '<g>');
+    expect(analyzeSvgMetrics(broken).metrics.error?.line).toBe(40_002);
   });
 });

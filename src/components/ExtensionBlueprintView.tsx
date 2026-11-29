@@ -1,12 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Download, FileCode2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, Copy, FileCode2 } from 'lucide-react';
 import { CLIENT_EXTENSION_FILES } from '../shared/extensionClientFiles';
 import type { ExtensionFileEntry } from '../shared/types';
-
-interface ExtensionBlueprintViewProps {
-  onDownloadExtension: () => void;
-  isDownloading: boolean;
-}
 
 const CATEGORY_LABELS: Record<ExtensionFileEntry['category'], string> = {
   manifest: 'Manifest',
@@ -14,28 +9,24 @@ const CATEGORY_LABELS: Record<ExtensionFileEntry['category'], string> = {
   webview: 'Webview Client (React)',
   build: 'Build & Packaging',
   tests: 'Integration Tests',
+  shared: 'Shared with Web App (src/shared)',
 };
 
-export function ExtensionBlueprintView({
-  onDownloadExtension,
-  isDownloading,
-}: ExtensionBlueprintViewProps) {
-  const [files, setFiles] = useState<ExtensionFileEntry[]>(CLIENT_EXTENSION_FILES);
+const CATEGORY_ORDER = [
+  'manifest',
+  'extension-host',
+  'shared',
+  'webview',
+  'build',
+  'tests',
+] as const;
+
+// Read-only source browser. The sources are bundled at build time with Vite `?raw`
+// imports. To get an installable extension, run `bun run build:extension` (see README).
+export function ExtensionBlueprintView() {
+  const files: ExtensionFileEntry[] = CLIENT_EXTENSION_FILES;
   const [selectedPath, setSelectedPath] = useState(CLIENT_EXTENSION_FILES[0].path);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/extension-files')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { files?: ExtensionFileEntry[] } | null) => {
-        if (data?.files && data.files.length > 0) {
-          setFiles(data.files);
-        }
-      })
-      .catch(() => {
-        // Fallback to Vite bundled ?raw extension files
-      });
-  }, []);
 
   const activeFile = useMemo(
     () => files.find((f) => f.path === selectedPath) ?? files[0],
@@ -64,22 +55,14 @@ export function ExtensionBlueprintView({
               VS Code Extension Project
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              vectorforge-svg-studio · {files.length} files
+              {files.length} files · build with{' '}
+              <code className="font-mono">bun run build:extension</code>
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onDownloadExtension}
-            disabled={isDownloading}
-            title="Download full VS Code extension project as .zip"
-            className="p-2 rounded border border-slate-200 dark:border-[#2B323D] bg-white dark:bg-[#161B22] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1F2630] transition-colors cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-          </button>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto py-2">
-          {(['manifest', 'extension-host', 'webview', 'build', 'tests'] as const).map((cat) => {
+          {CATEGORY_ORDER.map((cat) => {
             const group = files.filter((f) => f.category === cat);
             if (group.length === 0) return null;
             return (
