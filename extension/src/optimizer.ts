@@ -1,70 +1,40 @@
+import { optimizeSvg } from '../../src/shared/svgOptimizer.ts';
 import type { OptimizationSettings } from './shared/protocol';
 
 export interface OptimizeResult {
   optimizedSvg: string;
   originalBytes: number;
   optimizedBytes: number;
+  /** False when the source is not well-formed XML; optimizedSvg is then the input unchanged. */
+  valid: boolean;
+  error: string | null;
 }
 
-const encoder = new TextEncoder();
-
+/**
+ * Adapter over the shared AST optimizer used by the web companion app, so both targets
+ * produce identical output. It has no vscode or DOM dependencies and is bundled into
+ * dist/extension.js.
+ */
 export function optimizeSvgSource(svg: string, settings: OptimizationSettings): OptimizeResult {
-  const originalBytes = encoder.encode(svg).length;
-  let out = svg;
+  const result = optimizeSvg(svg, {
+    removeCommentsAndDoctype: settings.removeComments,
+    stripEditorMetadata: settings.stripMetadata,
+    // Hidden elements may still be referenced by <use>, so the extension leaves them alone.
+    removeHiddenAndEmpty: false,
+    collapseRedundantGroups: true,
+    roundNumericPrecision: settings.roundPrecision,
+    floatPrecision: Math.max(0, Math.min(5, Math.round(settings.floatPrecision))),
+    minifyPathData: settings.minifyPaths,
+    minifyWhitespaceAndStyles: true,
+    preferViewBox: settings.preferViewBox,
+  });
 
-  if (settings.removeComments) {
-    out = out
-      .replace(/<\?xml[\s\S]*?\?>/gi, '')
-      .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
-      .replace(/<!--[\s\S]*?-->/g, '');
-  }
-
-  if (settings.stripMetadata) {
-    out = out
-      .replace(/<metadata[\s\S]*?<\/metadata>/gi, '')
-      .replace(/<sodipodi:namedview[\s\S]*?(?:\/>|<\/sodipodi:namedview>)/gi, '')
-      .replace(/\s+(?:inkscape|sodipodi|sketch):[\w-]+=(?:"[^"]*"|'[^']*')/gi, '')
-      .replace(/\s+xmlns:(?:inkscape|sodipodi|sketch|dc|cc|rdf)=(?:"[^"]*"|'[^']*')/gi, '')
-      .replace(/\s+data-name=(?:"[^"]*"|'[^']*')/gi, '');
-  }
-
-  if (settings.roundPrecision) {
-    const precision = Math.max(0, Math.min(5, settings.floatPrecision));
-    out = out.replace(
-      /\b(d|points|viewBox|x|y|cx|cy|r|rx|ry|width|height|stroke-width)=(["'])([^"']*)\2/gi,
-      (_full, attr: string, quote: string, val: string) => {
-        const rounded = val.replace(/-?(?:\d+\.?\d*|\.\d+)/g, (num) => {
-          const n = Number(num);
-          if (!Number.isFinite(n)) return num;
-          const fixed = Number(n.toFixed(precision));
-          return Object.is(fixed, -0) ? '0' : String(fixed).replace(/^(-?)0\./, '$1.');
-        });
-        return `${attr}=${quote}${rounded}${quote}`;
-      },
-    );
-  }
-
-  if (settings.minifyPaths) {
-    out = out.replace(/\bd=(["'])([^"']*)\1/gi, (_full, quote: string, d: string) => {
-      const compact = d
-        .replace(/[\r\n\t]+/g, ' ')
-        .replace(/\s*,\s*/g, ',')
-        .replace(/\s+/g, ' ')
-        .replace(/\s*([MmLlHhVvCcSsQqTtAaZz])\s*/g, '$1')
-        .trim();
-      return `d=${quote}${compact}${quote}`;
-    });
-  }
-
-  if (settings.preferViewBox && /viewBox=/i.test(out)) {
-    out = out.replace(/(<svg\b[^>]*?)\s+(?:width|height)=(?:"[^"]*"|'[^']*')/gi, '$1');
-  }
-
-  out = out.replace(/>\s+</g, '><').trim();
-
+  const error = result.originalMetrics.error;
   return {
-    optimizedSvg: out,
-    originalBytes,
-    optimizedBytes: encoder.encode(out).length,
+    optimizedSvg: result.optimizedSvg,
+    originalBytes: result.originalMetrics.bytes,
+    optimizedBytes: result.optimizedMetrics.bytes,
+    valid: result.originalMetrics.valid,
+    error: error ? `Line ${error.line}:${error.column} ${error.message}` : null,
   };
 }

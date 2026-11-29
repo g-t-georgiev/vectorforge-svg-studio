@@ -32,31 +32,78 @@ interface ProcessingAst {
 
 type AstNode = ElementAst | TextAst | CommentAst | ProcessingAst;
 
-const VOID_OR_INLINE_PRESERVE = new Set(['text', 'tspan', 'style', 'script']);
+/**
+ * Elements whose content is whitespace-sensitive (text runs, CSS, scripts). Their whole
+ * subtree is serialized verbatim: trimming or dropping whitespace-only text between
+ * <tspan>s would visibly merge words.
+ */
+const WHITESPACE_SENSITIVE_TAGS = new Set(['text', 'tspan', 'textpath', 'style', 'script']);
 
-const DEFAULT_ATTR_VALUES: Record<string, Record<string, string>> = {
-  '*': {
-    opacity: '1',
-    'fill-opacity': '1',
-    'stroke-opacity': '1',
-    'fill-rule': 'nonzero',
-    'clip-rule': 'nonzero',
-    'stroke-dashoffset': '0',
-    'stroke-miterlimit': '4',
-  },
+/** Defaults of properties that do not inherit: always safe to drop. */
+const NON_INHERITED_DEFAULTS: Record<string, string> = {
+  opacity: '1',
+};
+
+/**
+ * Defaults of inherited properties. Dropping one is only safe when the value the element
+ * would inherit is also the default; otherwise `fill-opacity="1"` under a
+ * `<g fill-opacity=".5">` is an override, not a no-op.
+ */
+const INHERITED_DEFAULTS: Record<string, string> = {
+  'fill-opacity': '1',
+  'stroke-opacity': '1',
+  'fill-rule': 'nonzero',
+  'clip-rule': 'nonzero',
+  'stroke-dashoffset': '0',
+  'stroke-miterlimit': '4',
+};
+
+const TAG_DEFAULTS: Record<string, Record<string, string>> = {
   svg: {
     x: '0',
     y: '0',
-    'xml:space': 'preserve',
   },
 };
 
-function getLineCol(input: string, index: number): { line: number; column: number } {
-  const slice = input.slice(0, Math.max(0, index));
-  const lines = slice.split('\n');
-  return {
-    line: lines.length,
-    column: lines[lines.length - 1].length + 1,
+function parseInlineStyle(style: string): Map<string, string> {
+  const decls = new Map<string, string>();
+  for (const part of style.split(';')) {
+    const colon = part.indexOf(':');
+    if (colon === -1) continue;
+    const prop = part.slice(0, colon).trim().toLowerCase();
+    const value = part
+      .slice(colon + 1)
+      .replace(/!important/i, '')
+      .trim();
+    if (prop) decls.set(prop, value);
+  }
+  return decls;
+}
+
+/**
+ * Returns a line/column resolver that scans forward incrementally. The parser asks for
+ * positions in increasing order, so the whole parse stays O(n) instead of re-scanning
+ * the input from the start for every tag.
+ */
+function createLineColResolver(input: string): (index: number) => { line: number; column: number } {
+  let scanned = 0;
+  let line = 1;
+  let lineStart = 0;
+  return (rawIndex: number) => {
+    const index = Math.max(0, Math.min(rawIndex, input.length));
+    if (index < scanned) {
+      scanned = 0;
+      line = 1;
+      lineStart = 0;
+    }
+    for (let i = scanned; i < index; i++) {
+      if (input.charCodeAt(i) === 10) {
+        line++;
+        lineStart = i + 1;
+      }
+    }
+    scanned = index;
+    return { line, column: index - lineStart + 1 };
   };
 }
 
@@ -101,6 +148,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
 
   const rootChildren: AstNode[] = [];
   const stack: ElementAst[] = [];
+  const getLineCol = createLineColResolver(input);
   let cursor = 0;
 
   const pushNode = (node: AstNode) => {
@@ -127,7 +175,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
     if (input.startsWith('<!--', lt)) {
       const end = input.indexOf('-->', lt + 4);
       if (end === -1) {
-        const pos = getLineCol(input, lt);
+        const pos = getLineCol(lt);
         return { nodes: rootChildren, error: { message: 'Unclosed XML comment <!--', ...pos } };
       }
       pushNode({ kind: 'comment', text: input.slice(lt + 4, end) });
@@ -139,7 +187,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
     if (input.startsWith('<![CDATA[', lt)) {
       const end = input.indexOf(']]>', lt + 9);
       if (end === -1) {
-        const pos = getLineCol(input, lt);
+        const pos = getLineCol(lt);
         return { nodes: rootChildren, error: { message: 'Unclosed CDATA section', ...pos } };
       }
       pushNode({ kind: 'text', text: input.slice(lt, end + 3) });
@@ -152,7 +200,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
       const endChar = input.startsWith('<?', lt) ? '?>' : '>';
       const end = input.indexOf(endChar, lt + 2);
       if (end === -1) {
-        const pos = getLineCol(input, lt);
+        const pos = getLineCol(lt);
         return {
           nodes: rootChildren,
           error: { message: 'Unclosed XML declaration or DOCTYPE', ...pos },
@@ -179,7 +227,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
     }
 
     if (gt === -1) {
-      const pos = getLineCol(input, lt);
+      const pos = getLineCol(lt);
       return {
         nodes: rootChildren,
         error: { message: 'Unclosed tag bracket < without matching >', ...pos },
@@ -187,7 +235,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
     }
 
     const inside = input.slice(lt + 1, gt);
-    const pos = getLineCol(input, lt);
+    const pos = getLineCol(lt);
 
     // Closing tag
     if (inside.trim().startsWith('/')) {
@@ -267,6 +315,33 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
   return { nodes: rootChildren, error: null };
 }
 
+/** Values are kept as written (entities included); only the delimiter needs escaping. */
+function escapeAttrValue(value: string): string {
+  return value.replace(/"/g, '&quot;');
+}
+
+function openTag(node: ElementAst): string {
+  const attrString = node.attributes
+    .map((a) => `${a.name}="${escapeAttrValue(a.value)}"`)
+    .join(' ');
+  return attrString ? `<${node.tag} ${attrString}` : `<${node.tag}`;
+}
+
+function serializeVerbatim(node: AstNode): string {
+  switch (node.kind) {
+    case 'processing':
+    case 'text':
+      return node.text;
+    case 'comment':
+      return `<!--${node.text}-->`;
+    case 'element': {
+      const open = openTag(node);
+      if (node.children.length === 0) return `${open}/>`;
+      return `${open}>${node.children.map(serializeVerbatim).join('')}</${node.tag}>`;
+    }
+  }
+}
+
 function serializeAst(nodes: AstNode[], pretty: boolean, indentSize = 2, depth = 0): string {
   const pad = pretty ? ' '.repeat(depth * indentSize) : '';
   const parts: string[] = [];
@@ -288,8 +363,12 @@ function serializeAst(nodes: AstNode[], pretty: boolean, indentSize = 2, depth =
       continue;
     }
 
-    const attrString = node.attributes.map((a) => `${a.name}="${a.value}"`).join(' ');
-    const open = attrString ? `<${node.tag} ${attrString}` : `<${node.tag}`;
+    if (WHITESPACE_SENSITIVE_TAGS.has(node.tag.toLowerCase())) {
+      parts.push(`${pad}${serializeVerbatim(node)}`);
+      continue;
+    }
+
+    const open = openTag(node);
 
     if (node.children.length === 0) {
       parts.push(`${pad}${open}/>`);
@@ -297,11 +376,9 @@ function serializeAst(nodes: AstNode[], pretty: boolean, indentSize = 2, depth =
     }
 
     const hasOnlyText = node.children.every((c) => c.kind === 'text');
-    if (hasOnlyText || VOID_OR_INLINE_PRESERVE.has(node.tag)) {
+    if (hasOnlyText) {
       const inner = node.children
-        .map((c) =>
-          c.kind === 'text' ? (pretty ? c.text.trim() : c.text) : serializeAst([c], false),
-        )
+        .map((c) => (c.kind === 'text' && pretty ? c.text.trim() : serializeVerbatim(c)))
         .join('');
       parts.push(`${pad}${open}>${inner}</${node.tag}>`);
       continue;
@@ -348,6 +425,56 @@ function roundNumericAttributes(value: string, precision: number): string {
   return value.replace(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g, (token) =>
     roundNumberToken(token, precision),
   );
+}
+
+const PATH_COMMANDS = 'MmLlHhVvCcSsQqTtAaZz';
+const PATH_NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+
+/**
+ * Rounds path coordinates with a real tokenizer. Arc flags (the 4th and 5th arc
+ * parameters) are single 0/1 characters that may be written without separators
+ * ("a5 5 0 015 5" means flags 0,1 then x=5), so a plain number regex would corrupt them.
+ * Returns the input unchanged if it cannot be tokenized.
+ */
+export function roundPathData(d: string, precision: number): string {
+  let out = '';
+  let cmd = '';
+  let argIndex = 0;
+  let needsSeparator = false;
+  let i = 0;
+  while (i < d.length) {
+    const ch = d[i];
+    if (ch === ' ' || ch === ',' || ch === '\n' || ch === '\r' || ch === '\t') {
+      i++;
+      continue;
+    }
+    if (PATH_COMMANDS.includes(ch)) {
+      cmd = ch;
+      argIndex = 0;
+      out += ch;
+      needsSeparator = false;
+      i++;
+      continue;
+    }
+    if (!cmd) return d;
+    const isArcFlag = (cmd === 'A' || cmd === 'a') && (argIndex % 7 === 3 || argIndex % 7 === 4);
+    let token: string;
+    if (isArcFlag) {
+      if (ch !== '0' && ch !== '1') return d;
+      token = ch;
+      i++;
+    } else {
+      PATH_NUMBER.lastIndex = i;
+      const m = PATH_NUMBER.exec(d);
+      if (!m) return d;
+      token = roundNumberToken(m[0], precision);
+      i += m[0].length;
+    }
+    out += (needsSeparator ? ' ' : '') + token;
+    needsSeparator = true;
+    argIndex++;
+  }
+  return out;
 }
 
 function compactPathData(d: string): string {
@@ -497,11 +624,14 @@ function applyPass(
         'width',
         'height',
         'stroke-width',
-        'transform',
+        // 'transform' is deliberately excluded: rounding matrix/rotate/scale factors
+        // to coordinate precision (0.7071 -> .71) visibly distorts the drawing.
       ]);
       walkElements(cloned, (el) => {
         el.attributes = el.attributes.map((a) => {
-          if (!numericAttrs.has(a.name.toLowerCase())) return a;
+          const name = a.name.toLowerCase();
+          if (name === 'd') return { ...a, value: roundPathData(a.value, floatPrecision) };
+          if (!numericAttrs.has(name)) return a;
           return { ...a, value: roundNumericAttributes(a.value, floatPrecision) };
         });
       });
@@ -519,28 +649,63 @@ function applyPass(
     }
 
     case 'minifyWhitespaceAndStyles': {
+      // A <style> sheet can set inherited properties on ancestors via selectors we do not
+      // evaluate, so inherited defaults are only dropped when there is no stylesheet.
+      let hasStylesheet = false;
       walkElements(cloned, (el) => {
-        const tag = el.tag.toLowerCase();
-        const globalDefaults = DEFAULT_ATTR_VALUES['*'];
-        const tagDefaults = DEFAULT_ATTR_VALUES[tag] ?? {};
-        el.attributes = el.attributes
-          .filter((a) => {
+        if (el.tag.toLowerCase() === 'style') hasStylesheet = true;
+      });
+
+      const visit = (list: AstNode[], inherited: Record<string, string>) => {
+        for (const el of list) {
+          if (el.kind !== 'element') continue;
+          const tag = el.tag.toLowerCase();
+          const tagDefaults = TAG_DEFAULTS[tag] ?? {};
+          const styleAttr = el.attributes.find((a) => a.name.toLowerCase() === 'style');
+          const styleDecls = styleAttr
+            ? parseInlineStyle(styleAttr.value)
+            : new Map<string, string>();
+
+          // Effective inherited values passed down: inline style > attribute > parent.
+          const childInherited = { ...inherited };
+          for (const prop of Object.keys(INHERITED_DEFAULTS)) {
+            const attr = el.attributes.find((a) => a.name.toLowerCase() === prop);
+            const value = styleDecls.get(prop) ?? attr?.value.trim();
+            if (value !== undefined) childInherited[prop] = value;
+          }
+
+          el.attributes = el.attributes.filter((a) => {
             const name = a.name.toLowerCase();
             const val = a.value.trim();
-            if (globalDefaults[name] === val || tagDefaults[name] === val) return false;
-            return true;
-          })
-          .map((a) => {
-            if (a.name.toLowerCase() === 'style') {
-              const cleanedStyle = a.value
-                .replace(/\s*:\s*/g, ':')
-                .replace(/\s*;\s*/g, ';')
-                .replace(/;+$/, '')
-                .trim();
-              return { ...a, value: cleanedStyle };
+            if (NON_INHERITED_DEFAULTS[name] === val || tagDefaults[name] === val) return false;
+            const inheritedDefault = INHERITED_DEFAULTS[name];
+            if (
+              !hasStylesheet &&
+              inheritedDefault === val &&
+              (inherited[name] ?? inheritedDefault) === inheritedDefault
+            ) {
+              return false;
             }
-            return a;
+            return true;
           });
+          visit(el.children, childInherited);
+        }
+      };
+      visit(cloned, {});
+
+      walkElements(cloned, (el) => {
+        const tag = el.tag.toLowerCase();
+        el.attributes = el.attributes.map((a) => {
+          if (a.name.toLowerCase() === 'style') {
+            const cleanedStyle = a.value
+              .replace(/\s*:\s*/g, ':')
+              .replace(/\s*;\s*/g, ';')
+              .replace(/;+$/, '')
+              .trim();
+            return { ...a, value: cleanedStyle };
+          }
+          return a;
+        });
 
         if (tag === 'style') {
           el.children = el.children.map((c) =>
@@ -705,7 +870,7 @@ const PASS_DESCRIPTIONS: Array<{
   {
     id: 'roundNumericPrecision',
     label: 'Round coordinate precision',
-    description: 'Truncates coordinates, path decimals, and transforms cleanly.',
+    description: 'Rounds coordinates and path data (arc flags preserved; transforms untouched).',
   },
   {
     id: 'minifyPathData',
@@ -778,16 +943,6 @@ export function optimizeSvg(svg: string, options: OptimizationOptions): Optimiza
     passes,
     tree,
   };
-}
-
-/**
- * Sanitizes SVG markup for safe preview rendering in the browser (strips <script> and inline event handlers).
- */
-export function sanitizeSvgForPreview(svg: string): string {
-  return svg
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/<script[^>]*\/>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 }
 
 export interface DiffLine {

@@ -27,6 +27,8 @@ export type ExtensionMessage =
       optimizedSvg: string;
       originalBytes: number;
       optimizedBytes: number;
+      /** Set when the document is not well-formed XML and was left unchanged. */
+      error: string | null;
     };
 
 export type WebviewMessage =

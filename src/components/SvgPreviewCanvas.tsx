@@ -8,7 +8,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { sanitizeSvgForPreview } from '../shared/svgOptimizer';
+import { ensureSvgNamespaces, svgToDataUri } from '../shared/svgPreview';
 import type { PreviewBackground, SvgMetrics } from '../shared/types';
 
 interface SvgPreviewCanvasProps {
@@ -40,7 +40,7 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
     }
   }, [svg, metrics.valid]);
 
-  const sanitizedSvg = useMemo(() => sanitizeSvgForPreview(lastValidSvg), [lastValidSvg]);
+  const previewSrc = useMemo(() => svgToDataUri(lastValidSvg), [lastValidSvg]);
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -85,7 +85,9 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
   };
 
   const handleExportPng = () => {
-    const blob = new Blob([sanitizedSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([ensureSvgNamespaces(lastValidSvg)], {
+      type: 'image/svg+xml;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
@@ -244,9 +246,11 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
               showBounds ? 'outline-1 outline-dashed outline-blue-500/60' : ''
             }`}
           >
-            <div
-              className="max-w-[460px] max-h-[460px] [&>svg]:max-w-full [&>svg]:max-h-[420px] [&>svg]:block"
-              dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
+            <img
+              src={previewSrc}
+              alt={`Preview of ${filename}`}
+              draggable={false}
+              className="block max-w-[460px] max-h-[420px]"
             />
           </div>
         </div>

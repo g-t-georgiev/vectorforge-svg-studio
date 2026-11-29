@@ -58,6 +58,11 @@ export function activate(context: vscode.ExtensionContext): void {
         preferViewBox: false,
       });
 
+      if (!result.valid) {
+        vscode.window.showWarningMessage(`SVG not optimized: ${result.error ?? 'invalid XML'}`);
+        return;
+      }
+
       const fullRange = new vscode.Range(
         editor.document.positionAt(0),
         editor.document.positionAt(original.length),

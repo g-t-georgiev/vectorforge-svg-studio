@@ -4,6 +4,57 @@ import * as vscode from 'vscode';
 import { optimizeSvgSource } from './optimizer';
 import type { ExtensionMessage, LayoutMode, WebviewMessage } from './shared/protocol';
 
+/**
+ * Applies webview edits to the TextDocument one at a time, in order.
+ *
+ * Edits arrive once per keystroke, faster than `applyEdit` resolves. Only the newest
+ * pending text matters, so intermediate snapshots are coalesced. `lastWrittenContent`
+ * holds the exact text we last wrote, which lets the change listener tell our own echo
+ * apart from a real external change (undo, git, another editor) by comparing content
+ * instead of relying on a shared boolean lock. It does not depend on whether VS Code fires
+ * the change event before or after `applyEdit` resolves.
+ */
+class DocumentEditQueue {
+  private pendingContent: string | null = null;
+  private running = false;
+  public lastWrittenContent: string | null = null;
+
+  constructor(private readonly document: vscode.TextDocument) {}
+
+  public enqueue(content: string): void {
+    this.pendingContent = content;
+    if (!this.running) {
+      void this.drain();
+    }
+  }
+
+  private async drain(): Promise<void> {
+    this.running = true;
+    try {
+      while (this.pendingContent !== null) {
+        const next = this.pendingContent;
+        this.pendingContent = null;
+        if (this.document.getText() === next) {
+          continue;
+        }
+        const edit = new vscode.WorkspaceEdit();
+        const fullRange = new vscode.Range(
+          this.document.positionAt(0),
+          this.document.positionAt(this.document.getText().length),
+        );
+        edit.replace(this.document.uri, fullRange, next);
+        this.lastWrittenContent = next;
+        const applied = await vscode.workspace.applyEdit(edit);
+        if (!applied) {
+          this.lastWrittenContent = null;
+        }
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'vectorforge.svgStudio';
 
@@ -23,7 +74,7 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
 
     webviewPanel.webview.html = this.buildWebviewHtml(webviewPanel.webview, webviewRoot);
 
-    let isApplyingFromWebview = false;
+    const editQueue = new DocumentEditQueue(document);
 
     const postMessage = (message: ExtensionMessage): Thenable<boolean> => {
       return webviewPanel.webview.postMessage(message);
@@ -48,26 +99,29 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
       if (event.document.uri.toString() !== document.uri.toString()) {
         return;
       }
-      if (isApplyingFromWebview) {
+      if (event.contentChanges.length === 0) {
         return;
       }
-      void postMessage({
-        type: 'document:externalChange',
-        content: document.getText(),
-      });
+      const content = document.getText();
+      // Our own edit echoing back: the webview already shows this text.
+      if (content === editQueue.lastWrittenContent) {
+        return;
+      }
+      // A real external change. Forget our last write so a later undo/redo that lands on
+      // the same text is still forwarded.
+      editQueue.lastWrittenContent = null;
+      void postMessage({ type: 'document:externalChange', content });
     });
 
     const messageSubscription = webviewPanel.webview.onDidReceiveMessage(
-      async (message: WebviewMessage) => {
+      (message: WebviewMessage) => {
         switch (message.type) {
           case 'webview:ready': {
             sendInit();
             break;
           }
           case 'document:edit': {
-            await this.replaceDocumentText(document, message.content, (active) => {
-              isApplyingFromWebview = active;
-            });
+            editQueue.enqueue(message.content);
             break;
           }
           case 'optimize:request': {
@@ -77,17 +131,21 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
               optimizedSvg: result.optimizedSvg,
               originalBytes: result.originalBytes,
               optimizedBytes: result.optimizedBytes,
+              error: result.error,
             });
             break;
           }
           case 'optimize:apply': {
-            await this.replaceDocumentText(document, message.optimizedContent, (active) => {
-              isApplyingFromWebview = active;
+            editQueue.enqueue(message.optimizedContent);
+            // The webview does not track the optimized text as its own edit; sync it back.
+            void postMessage({
+              type: 'document:externalChange',
+              content: message.optimizedContent,
             });
             break;
           }
           case 'editor:openNativeText': {
-            await vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');
+            void vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');
             break;
           }
         }
@@ -98,30 +156,6 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
       docSubscription.dispose();
       messageSubscription.dispose();
     });
-  }
-
-  private async replaceDocumentText(
-    document: vscode.TextDocument,
-    nextContent: string,
-    setLock: (active: boolean) => void,
-  ): Promise<void> {
-    if (document.getText() === nextContent) {
-      return;
-    }
-
-    const edit = new vscode.WorkspaceEdit();
-    const fullRange = new vscode.Range(
-      document.positionAt(0),
-      document.positionAt(document.getText().length),
-    );
-    edit.replace(document.uri, fullRange, nextContent);
-
-    setLock(true);
-    try {
-      await vscode.workspace.applyEdit(edit);
-    } finally {
-      setLock(false);
-    }
   }
 
   private buildWebviewHtml(webview: vscode.Webview, webviewRoot: vscode.Uri): string {
