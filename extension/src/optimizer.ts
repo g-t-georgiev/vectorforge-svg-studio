@@ -23,7 +23,7 @@ export function optimizeSvgSource(svg: string, settings: OptimizationSettings): 
     removeHiddenAndEmpty: false,
     collapseRedundantGroups: true,
     roundNumericPrecision: settings.roundPrecision,
-    floatPrecision: Math.max(0, Math.min(5, Math.round(settings.floatPrecision))),
+    floatPrecision: settings.floatPrecision, // clamped by optimizeSvg
     minifyPathData: settings.minifyPaths,
     minifyWhitespaceAndStyles: true,
     preferViewBox: settings.preferViewBox,

@@ -1,10 +1,11 @@
-import type {
-  OptimizationOptions,
-  OptimizationPassResult,
-  OptimizationResponse,
-  SvgElementNode,
-  SvgMetrics,
-  SvgValidationError,
+import {
+  MAX_FLOAT_PRECISION,
+  type OptimizationOptions,
+  type OptimizationPassResult,
+  type OptimizationResponse,
+  type SvgElementNode,
+  type SvgMetrics,
+  type SvgValidationError,
 } from './types.ts';
 
 interface ElementAst {
@@ -536,7 +537,8 @@ function applyPass(
         'data-name',
         'enable-background',
       ]);
-      const editorTags = new Set(['metadata', 'sodipodi:namedview', 'title', 'desc']);
+      // <title>/<desc> are kept: they provide the accessible name and description.
+      const editorTags = new Set(['metadata', 'sodipodi:namedview']);
       const filterRec = (list: AstNode[]): AstNode[] =>
         list
           .filter((n) => !(n.kind === 'element' && editorTags.has(n.tag.toLowerCase())))
@@ -889,7 +891,17 @@ const PASS_DESCRIPTIONS: Array<{
   },
 ];
 
-export function optimizeSvg(svg: string, options: OptimizationOptions): OptimizationResponse {
+export function optimizeSvg(
+  svg: string,
+  requestedOptions: OptimizationOptions,
+): OptimizationResponse {
+  const precision = Math.round(requestedOptions.floatPrecision);
+  const options: OptimizationOptions = {
+    ...requestedOptions,
+    floatPrecision: Number.isFinite(precision)
+      ? Math.max(0, Math.min(MAX_FLOAT_PRECISION, precision))
+      : 2,
+  };
   const { metrics: originalMetrics, tree } = analyzeSvgMetrics(svg);
   const parsed = parseSvgAst(svg);
 

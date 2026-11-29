@@ -15,6 +15,9 @@ async function startServer() {
 
   const isProd =
     process.env.NODE_ENV === 'production' && fs.existsSync(path.join(__dirname, 'dist'));
+  // The dev server (Vite middleware) stays on loopback unless HOST is set explicitly;
+  // production binds all interfaces so it works inside containers.
+  const host = process.env.HOST || (isProd ? '0.0.0.0' : '127.0.0.1');
 
   if (isProd) {
     const distPath = path.join(__dirname, 'dist');
@@ -33,8 +36,8 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VectorForge SVG Studio server listening on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, host, () => {
+    console.log(`VectorForge SVG Studio server listening on http://${host}:${PORT}`);
   });
 }
 

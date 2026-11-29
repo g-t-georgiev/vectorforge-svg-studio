@@ -65,15 +65,35 @@ describe('Express Backend API Integration', () => {
     expect(data.formatted).toContain('\n  <rect');
   });
 
-  it('exports a valid PKZIP archive from GET /api/export-extension.zip', async () => {
-    const res = await fetch(`${baseUrl}/api/export-extension.zip`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('application/zip');
+  it('bounds the indent accepted by POST /api/format', async () => {
+    for (const indent of [-5, 1e9, 'x']) {
+      const res = await fetch(`${baseUrl}/api/format`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ svg: '<svg><g><rect/></g></svg>', indent }),
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { formatted: string };
+      expect(data.formatted.length).toBeLessThan(200);
+    }
+  });
 
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    expect(bytes[0]).toBe(0x50); // 'P'
-    expect(bytes[1]).toBe(0x4b); // 'K'
-    expect(bytes[2]).toBe(0x03);
-    expect(bytes[3]).toBe(0x04);
+  it('ignores unknown or mistyped optimization options', async () => {
+    const res = await fetch(`${baseUrl}/api/optimize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        svg: '<svg viewBox="0 0 9 9"><!-- c --><rect x="1.23456"/></svg>',
+        options: { removeCommentsAndDoctype: 'no', floatPrecision: 99, bogus: true },
+      }),
+    });
+    const data = (await res.json()) as OptimizationResponse;
+    expect(data.optimizedSvg).not.toContain('<!--');
+    expect(data.optimizedSvg).toContain('x="1.23456"');
+  });
+
+  it('no longer serves the removed extension ZIP export', async () => {
+    expect((await fetch(`${baseUrl}/api/export-extension.zip`)).status).toBe(404);
+    expect((await fetch(`${baseUrl}/api/extension-files`)).status).toBe(404);
   });
 });

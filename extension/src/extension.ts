@@ -2,6 +2,22 @@ import * as vscode from 'vscode';
 import { optimizeSvgSource } from './optimizer';
 import { SvgStudioEditorProvider } from './svgEditorProvider';
 
+/**
+ * The document behind the focused editor tab. `activeTextEditor` is undefined while a
+ * custom editor (such as SVG Studio, the default for *.svg) has focus, so read the tab.
+ */
+function activeDocumentUri(): vscode.Uri | undefined {
+  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  if (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) {
+    return input.uri;
+  }
+  return vscode.window.activeTextEditor?.document.uri;
+}
+
+function isSvg(uri: vscode.Uri | undefined): uri is vscode.Uri {
+  return !!uri && uri.path.toLowerCase().endsWith('.svg');
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new SvgStudioEditorProvider(context);
 
@@ -16,8 +32,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('vectorforge.openSplitStudio', async (uri?: vscode.Uri) => {
-      const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (!targetUri) {
+      const targetUri = uri ?? activeDocumentUri();
+      if (!isSvg(targetUri)) {
+        void vscode.window.showInformationMessage('Open an SVG file first.');
         return;
       }
       await vscode.commands.executeCommand(
@@ -30,8 +47,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('vectorforge.openNativeText', async (uri?: vscode.Uri) => {
-      const targetUri = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (!targetUri) {
+      const targetUri = uri ?? activeDocumentUri();
+      if (!isSvg(targetUri)) {
+        void vscode.window.showInformationMessage('Open an SVG file first.');
         return;
       }
       await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
@@ -40,15 +58,18 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('vectorforge.optimizeActiveSvg', async () => {
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || !editor.document.fileName.toLowerCase().endsWith('.svg')) {
-        vscode.window.showInformationMessage('Open an SVG file to optimize.');
+      const uri = activeDocumentUri();
+      if (!isSvg(uri)) {
+        void vscode.window.showInformationMessage('Open an SVG file to optimize.');
         return;
       }
+      // Returns the same TextDocument the custom editor is bound to, so the studio
+      // receives the change through onDidChangeTextDocument.
+      const document = await vscode.workspace.openTextDocument(uri);
 
       const config = vscode.workspace.getConfiguration('vectorforge');
       const precision = config.get<number>('optimization.floatPrecision', 2);
-      const original = editor.document.getText();
+      const original = document.getText();
       const result = optimizeSvgSource(original, {
         removeComments: true,
         stripMetadata: true,
@@ -59,20 +80,22 @@ export function activate(context: vscode.ExtensionContext): void {
       });
 
       if (!result.valid) {
-        vscode.window.showWarningMessage(`SVG not optimized: ${result.error ?? 'invalid XML'}`);
+        void vscode.window.showWarningMessage(
+          `SVG not optimized: ${result.error ?? 'invalid XML'}`,
+        );
         return;
       }
 
       const fullRange = new vscode.Range(
-        editor.document.positionAt(0),
-        editor.document.positionAt(original.length),
+        document.positionAt(0),
+        document.positionAt(original.length),
       );
       const edit = new vscode.WorkspaceEdit();
-      edit.replace(editor.document.uri, fullRange, result.optimizedSvg);
+      edit.replace(document.uri, fullRange, result.optimizedSvg);
       await vscode.workspace.applyEdit(edit);
 
       const saved = Math.max(0, result.originalBytes - result.optimizedBytes);
-      vscode.window.showInformationMessage(
+      void vscode.window.showInformationMessage(
         `Optimized SVG: saved ${saved} bytes (${result.optimizedBytes} B total).`,
       );
     }),

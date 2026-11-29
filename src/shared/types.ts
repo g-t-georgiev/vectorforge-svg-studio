@@ -14,6 +14,9 @@ export interface OptimizationOptions {
   preferViewBox: boolean;
 }
 
+/** Supported decimal places for coordinate rounding (shared by web app, API and extension). */
+export const MAX_FLOAT_PRECISION = 5;
+
 export const DEFAULT_OPTIMIZATION_OPTIONS: OptimizationOptions = {
   removeCommentsAndDoctype: true,
   stripEditorMetadata: true,
@@ -76,7 +79,7 @@ export interface OptimizationResponse {
 export interface ExtensionFileEntry {
   path: string;
   language: 'json' | 'typescript' | 'tsx' | 'css' | 'markdown' | 'javascript' | 'text';
-  category: 'manifest' | 'extension-host' | 'webview' | 'build' | 'tests';
+  category: 'manifest' | 'extension-host' | 'shared' | 'webview' | 'build' | 'tests';
   summary: string;
   content: string;
 }

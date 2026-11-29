@@ -51,6 +51,12 @@ describe('VS Code Extension Architecture & Packaging Integration', () => {
     ).toBe(true);
     expect(fs.existsSync(path.join(ROOT_DIR, '.vite-hooks/pre-commit'))).toBe(true);
 
+    const read = (rel: string) =>
+      fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8').replace(/\r\n/g, '\n');
+    expect(read('.claude/skills/vscode-extension-architect/SKILL.md')).toBe(
+      read('.agents/skills/vscode-extension-architect/SKILL.md'),
+    );
+
     const prePush = fs.readFileSync(path.join(ROOT_DIR, '.vite-hooks/pre-push'), 'utf8');
     expect(prePush).toContain('typecheck');
     expect(prePush).toContain('fmt:check');

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBuilder } from 'vite-plus';
 import { build as packBuild } from 'vite-plus/pack';
-import { buildZipArchive, type ZipInputFile } from '../src/shared/zipBuilder.ts';
+// Programmatic equivalent of `vsce package` (types in scripts/vsce.d.ts).
+import { createVSIX } from '@vscode/vsce';
 
 type BuildMode = 'web' | 'extension';
 
@@ -39,65 +40,6 @@ async function buildWebCompanion(): Promise<void> {
   console.log('[vite-plus builder] Web companion app packaged in dist/');
 }
 
-function collectFilesRecursive(dir: string, baseDir: string): ZipInputFile[] {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  const files: ZipInputFile[] = [];
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...collectFilesRecursive(fullPath, baseDir));
-    } else if (entry.isFile()) {
-      const rel = path.relative(baseDir, fullPath).split(path.sep).join('/');
-      files.push({
-        path: `extension/${rel}`,
-        content: fs.readFileSync(fullPath, 'utf8'),
-      });
-    }
-  }
-  return files;
-}
-
-function createVsixContentTypesXml(): string {
-  return `<?xml version="1.0" encoding="utf-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension=".json" ContentType="application/json" />
-  <Default Extension=".js" ContentType="application/javascript" />
-  <Default Extension=".css" ContentType="text/css" />
-  <Default Extension=".md" ContentType="text/markdown" />
-  <Default Extension=".txt" ContentType="text/plain" />
-  <Default Extension=".vsixmanifest" ContentType="text/xml" />
-</Types>
-`;
-}
-
-function createVsixManifestXml(pkg: {
-  name: string;
-  publisher: string;
-  version: string;
-  displayName: string;
-  description: string;
-}): string {
-  return `<?xml version="1.0" encoding="utf-8"?>
-<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
-  <Metadata>
-    <Identity Language="en-US" Id="${pkg.name}" Version="${pkg.version}" Publisher="${pkg.publisher}" />
-    <DisplayName>${pkg.displayName}</DisplayName>
-    <Description xml:space="preserve">${pkg.description}</Description>
-    <Categories>Other,Formatters,Visualization</Categories>
-    <Tags>svg,xml,preview,optimizer</Tags>
-  </Metadata>
-  <Installation>
-    <InstallationTarget Id="Microsoft.VisualStudio.Code" />
-  </Installation>
-  <Dependencies />
-  <Assets>
-    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
-    <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />
-  </Assets>
-</PackageManifest>
-`;
-}
-
 async function buildVsCodeExtension(): Promise<void> {
   const extSourceDir = path.join(ROOT_DIR, 'extension');
   const outRoot = path.join(ROOT_DIR, 'dist-extension');
@@ -107,6 +49,9 @@ async function buildVsCodeExtension(): Promise<void> {
   fs.mkdirSync(path.join(unpackedDir, 'dist', 'webview'), { recursive: true });
 
   console.log('[vite-plus builder] Mode: VS Code extension -> dist-extension/');
+
+  // Shared optimizer sources live in src/shared/ (outside extension/), so the extension
+  // can only be built from this repository, not from the extension/ folder alone.
 
   // 1. Bundle Extension Host using Vite+ pack (Rolldown/tsdown) with vscode externalized
   await packBuild({
@@ -154,40 +99,56 @@ async function buildVsCodeExtension(): Promise<void> {
   });
   await webviewBuilder.build(webviewBuilder.environments.client);
 
-  // 3. Stage extension manifest and docs (keeping package clean per .vscodeignore)
+  // 3. Stage manifest, marketplace README and .vscodeignore next to the bundles
   const pkgRaw = fs.readFileSync(path.join(extSourceDir, 'package.json'), 'utf8');
-  const pkg = JSON.parse(pkgRaw) as {
-    name: string;
-    publisher: string;
-    version: string;
-    displayName: string;
-    description: string;
-  };
-
+  const pkg = JSON.parse(pkgRaw) as { name: string; version: string };
   fs.writeFileSync(path.join(unpackedDir, 'package.json'), pkgRaw, 'utf8');
-  fs.copyFileSync(
-    path.join(extSourceDir, '.vscodeignore'),
-    path.join(unpackedDir, '.vscodeignore'),
-  );
-  const readmeSrc = path.join(ROOT_DIR, 'README.md');
-  if (fs.existsSync(readmeSrc)) {
-    fs.copyFileSync(readmeSrc, path.join(unpackedDir, 'README.md'));
+  for (const file of ['.vscodeignore', 'README.md', 'CHANGELOG.md']) {
+    const src = path.join(extSourceDir, file);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(unpackedDir, file));
+    }
   }
 
-  // 4. Package ready-to-install .vsix OPC archive
-  const extensionAssets = collectFilesRecursive(unpackedDir, unpackedDir);
-  const vsixFiles: ZipInputFile[] = [
-    { path: '[Content_Types].xml', content: createVsixContentTypesXml() },
-    { path: 'extension.vsixmanifest', content: createVsixManifestXml(pkg) },
-    ...extensionAssets,
-  ];
-  const vsixBytes = buildZipArchive(vsixFiles);
+  // 4. Package with Microsoft's official packager (the same code path as `vsce package`):
+  //    it validates the manifest, applies .vscodeignore and writes a correct VSIX.
   const vsixPath = path.join(outRoot, `${pkg.name}-${pkg.version}.vsix`);
-  fs.writeFileSync(vsixPath, vsixBytes);
-
+  await createVSIX({
+    cwd: unpackedDir,
+    packagePath: vsixPath,
+    // Everything is bundled into dist/, so no node_modules are shipped.
+    dependencies: false,
+    // No LICENSE file is in the repository yet; add one before publishing publicly.
+    skipLicense: true,
+  });
   console.log(
     `[vite-plus builder] Packaged ready-to-install extension: ${path.relative(ROOT_DIR, vsixPath)}`,
   );
+
+  // 5. Bundle the Extension Development Host tests (not part of the VSIX)
+  const testDir = path.join(extSourceDir, 'src', 'test');
+  const testEntries = Object.fromEntries(
+    fs
+      .readdirSync(testDir)
+      .filter((f) => f.endsWith('.test.ts'))
+      .map((f) => [f.replace(/\.ts$/, ''), path.join(testDir, f)]),
+  );
+  await packBuild({
+    entry: testEntries,
+    outDir: path.join(outRoot, 'test'),
+    tsconfig: path.join(extSourceDir, 'tsconfig.test.json'),
+    format: ['cjs'],
+    fixedExtension: false,
+    platform: 'node',
+    target: 'node18',
+    clean: true,
+    dts: false,
+    deps: {
+      neverBundle: ['vscode'],
+    },
+  });
+  // Test bundles keep the .cjs extension: the root package.json is "type": "module",
+  // so a .js file here would be loaded as ESM and fail on require().
 }
 
 async function main(): Promise<void> {

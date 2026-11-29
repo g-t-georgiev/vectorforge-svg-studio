@@ -51,13 +51,16 @@ export function XmlCodeEditor({
     if (e.key === 'Tab') {
       e.preventDefault();
       const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const next = value.slice(0, start) + '  ' + value.slice(end);
-      onChange(next);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
-      });
+      // insertText goes through the browser's editing pipeline, so Ctrl+Z still works.
+      // execCommand is deprecated but remains the only way to keep the native undo stack.
+      if (!document.execCommand('insertText', false, '  ')) {
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        onChange(value.slice(0, start) + '  ' + value.slice(end));
+        requestAnimationFrame(() => {
+          ta.selectionStart = ta.selectionEnd = start + 2;
+        });
+      }
     }
   };
 
@@ -132,7 +135,7 @@ export function XmlCodeEditor({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-slate-200/80 dark:border-[#262C36] bg-slate-50/50 dark:bg-[#0D1117] font-mono text-[12px] leading-[1.6] text-slate-400 dark:text-slate-600 tabular-nums"
+          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-slate-200/80 dark:border-[#262C36] bg-slate-50/50 dark:bg-[#0D1117] font-mono text-[13px] leading-[1.6] text-slate-400 dark:text-slate-600 tabular-nums"
         >
           {lines.map((_, idx) => {
             const lineNum = idx + 1;
