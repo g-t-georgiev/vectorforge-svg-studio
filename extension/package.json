@@ -15,6 +15,7 @@
     "svg",
     "xml"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/g-t-georgiev/vectorforge-svg-studio.git"

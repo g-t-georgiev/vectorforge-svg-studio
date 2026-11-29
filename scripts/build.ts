@@ -109,6 +109,8 @@ async function buildVsCodeExtension(): Promise<void> {
       fs.copyFileSync(src, path.join(unpackedDir, file));
     }
   }
+  // The repository-wide LICENSE also covers the extension; vsce expects it next to package.json.
+  fs.copyFileSync(path.join(ROOT_DIR, 'LICENSE'), path.join(unpackedDir, 'LICENSE'));
 
   // 4. Package with Microsoft's official packager (the same code path as `vsce package`):
   //    it validates the manifest, applies .vscodeignore and writes a correct VSIX.
@@ -118,8 +120,6 @@ async function buildVsCodeExtension(): Promise<void> {
     packagePath: vsixPath,
     // Everything is bundled into dist/, so no node_modules are shipped.
     dependencies: false,
-    // No LICENSE file is in the repository yet; add one before publishing publicly.
-    skipLicense: true,
   });
   console.log(
     `[vite-plus builder] Packaged ready-to-install extension: ${path.relative(ROOT_DIR, vsixPath)}`,

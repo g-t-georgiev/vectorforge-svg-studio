@@ -87,7 +87,7 @@ This:
 3. Stages `extension/package.json`, `extension/README.md` (the Marketplace page) and `.vscodeignore`, then packages `dist-extension/vectorforge-svg-studio-1.0.0.vsix` with Microsoft's `@vscode/vsce` (the same code path as `vsce package --no-dependencies`).
 4. Bundles the extension host tests into `dist-extension/test/` (not included in the `.vsix`).
 
-There is no `LICENSE` file yet, so packaging skips the license check. Add one before publishing publicly.
+The repository's MIT `LICENSE` is copied into the package as well.
 
 ### 2. Install locally
 
@@ -165,3 +165,9 @@ Project-local VS Code extension rules for AI coding agents:
 - `.agents/skills/vscode-extension-architect/SKILL.md`
 - `.claude/skills/vscode-extension-architect/SKILL.md` (mirror)
 - `AGENTS.md`
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 Georgi Toni Georgiev
