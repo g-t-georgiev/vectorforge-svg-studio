@@ -149,6 +149,13 @@ bunx ovsx publish dist-extension/vectorforge-svg-studio-1.0.0.vsix -p <OPEN_VSX_
 
 `bun run test:extension` downloads a VS Code build into `.vscode-test/` on first run (git-ignored) and briefly opens a VS Code window.
 
+### Continuous Integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+
+- **checks**: `typecheck`, `lint`, `fmt:check`, `test:integration`, `build:web`
+- **extension**: `test:extension` under `xvfb-run` (packages the `.vsix` and runs the VS Code host tests), then uploads the `.vsix` as a build artifact
+
 ### Automated Hooks
 
 - **`.vite-hooks/pre-commit`**: Runs `vp staged` (`vp check --fix` on staged files).
