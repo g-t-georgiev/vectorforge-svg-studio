@@ -1,0 +1,86 @@
+{
+  "name": "vectorforge-svg-studio",
+  "displayName": "VectorForge SVG Studio",
+  "version": "1.0.0",
+  "description": "Unified split-pane SVG live preview, real-time XML editor, and AST optimizer for VS Code.",
+  "categories": [
+    "Formatters",
+    "Other",
+    "Visualization"
+  ],
+  "publisher": "vectorforge",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "test:integration": "vscode-test"
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "vectorforge.svgStudio",
+        "displayName": "SVG Studio (Split Preview & XML)",
+        "selector": [
+          {
+            "filenamePattern": "*.svg"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "vectorforge.openSplitStudio",
+        "title": "SVG Studio: Open Split Preview & XML",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "vectorforge.openNativeText",
+        "title": "SVG Studio: Toggle XML Source View",
+        "icon": "$(code)"
+      },
+      {
+        "command": "vectorforge.optimizeActiveSvg",
+        "title": "SVG Studio: Optimize Active SVG"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "resourceExtname == .svg",
+          "command": "vectorforge.openSplitStudio",
+          "group": "navigation"
+        },
+        {
+          "when": "resourceExtname == .svg",
+          "command": "vectorforge.openNativeText",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "VectorForge SVG Studio",
+      "properties": {
+        "vectorforge.defaultLayout": {
+          "type": "string",
+          "enum": [
+            "split",
+            "code",
+            "preview",
+            "diff"
+          ],
+          "default": "split",
+          "description": "Default pane layout when opening an SVG file."
+        },
+        "vectorforge.optimization.floatPrecision": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Decimal precision used when rounding SVG coordinates and path data."
+        }
+      }
+    }
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  }
+}

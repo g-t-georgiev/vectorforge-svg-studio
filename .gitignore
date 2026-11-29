@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+dist-extension/
+coverage/
+.vite-hooks/_/
+extension/dist/
+.vscode-test/
+.DS_Store
+*.log
+.env*
+!.env.example
