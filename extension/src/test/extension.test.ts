@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-const EXTENSION_ID = 'vectorforge.vectorforge-svg-studio';
+const EXTENSION_ID = 'g-t-georgiev.vectorforge-svg-studio';
 const VIEW_TYPE = 'vectorforge.svgStudio';
 
 function fixtureUri(): vscode.Uri {

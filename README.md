@@ -107,11 +107,11 @@ Open the repository root in VS Code and press `F5` (**Run VectorForge Extension*
 
 **Visual Studio Marketplace (VS Code):**
 
-1. Create a publisher at the [Marketplace management page](https://marketplace.visualstudio.com/manage) whose ID matches `"publisher"` in `extension/package.json` (currently `vectorforge`; change it to your own ID).
+1. The extension is published under the publisher ID `g-t-georgiev` (display name **VectorForge**), set as `"publisher"` in `extension/package.json`. Manage it at the [Marketplace management page](https://marketplace.visualstudio.com/manage). The extension's full ID is `g-t-georgiev.vectorforge-svg-studio`.
 2. In Azure DevOps (`dev.azure.com`), create a Personal Access Token with organization **All accessible organizations** and scope **Marketplace → Manage**.
 3. Log in and publish the built package:
    ```bash
-   bunx @vscode/vsce login <your-publisher-id>
+   bunx @vscode/vsce login g-t-georgiev
    bun run build:extension
    bunx @vscode/vsce publish --packagePath dist-extension/vectorforge-svg-studio-1.0.0.vsix
    ```
@@ -119,7 +119,7 @@ Open the repository root in VS Code and press `F5` (**Run VectorForge Extension*
 **Open VSX (VSCodium, Cursor, Windsurf and other non-Microsoft builds):** create an access token at [open-vsx.org](https://open-vsx.org), create the namespace once, then publish:
 
 ```bash
-bunx ovsx create-namespace <your-publisher-id> -p <OPEN_VSX_TOKEN>
+bunx ovsx create-namespace g-t-georgiev -p <OPEN_VSX_TOKEN>
 bunx ovsx publish dist-extension/vectorforge-svg-studio-1.0.0.vsix -p <OPEN_VSX_TOKEN>
 ```
 
