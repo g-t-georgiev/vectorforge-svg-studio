@@ -20,7 +20,7 @@
     "type": "git",
     "url": "https://github.com/g-t-georgiev/vectorforge-svg-studio.git"
   },
-  "publisher": "vectorforge",
+  "publisher": "g-t-georgiev",
   "main": "./dist/extension.js",
   "contributes": {
     "customEditors": [
