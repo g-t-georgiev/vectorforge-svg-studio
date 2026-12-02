@@ -141,6 +141,21 @@ export function StudioShell({
     [analysis.tree, selectedElementId],
   );
 
+  /**
+   * Selects an element from the canvas or the tree: the code editor selects and reveals
+   * its opening tag. (A selection made in the code editor arrives via handleCursorChange.)
+   */
+  const selectElement = useCallback(
+    (id: string | null) => {
+      setSelectedElementId(id);
+      const node = id ? findElementById(analysis.tree, id) : null;
+      if (node) {
+        setReveal({ from: node.source.start, to: node.source.openEnd, nonce: Date.now() });
+      }
+    },
+    [analysis.tree],
+  );
+
   const handleCursorChange = useCallback(
     (offset: number) => {
       setSelectedElementId(findElementAtOffset(analysis.tree, offset)?.id ?? null);
@@ -204,7 +219,14 @@ export function StudioShell({
     />
   );
   const preview = (
-    <SvgPreviewCanvas svg={text} filename={filename} metrics={analysis.originalMetrics} />
+    <SvgPreviewCanvas
+      svg={text}
+      filename={filename}
+      metrics={analysis.originalMetrics}
+      selectedElementId={selectedElementId}
+      selectedElementTag={selectedElement?.tag ?? null}
+      onSelectElement={selectElement}
+    />
   );
 
   const compact = variant === 'compact';
@@ -339,9 +361,8 @@ export function StudioShell({
               tree={analysis.tree}
               selectedElement={selectedElement}
               onSelectElement={(node) => {
-                setSelectedElementId(node.id);
-                setReveal({ from: node.source.start, to: node.source.openEnd, nonce: Date.now() });
-                if (layoutMode === 'preview' || layoutMode === 'diff') setLayoutMode('split');
+                selectElement(node.id);
+                if (layoutMode === 'diff') setLayoutMode('split');
               }}
             />
           </div>
