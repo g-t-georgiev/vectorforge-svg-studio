@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { diffText } from '../../src/shared/textChanges.ts';
 import { optimizeSvgSource } from './optimizer';
 import { SvgStudioEditorProvider } from './svgEditorProvider';
 
@@ -86,12 +87,18 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      const fullRange = new vscode.Range(
-        document.positionAt(0),
-        document.positionAt(original.length),
-      );
+      // Replace only the span that changed, so the rest of the document keeps its markers.
+      const change = diffText(original, result.optimizedSvg);
+      if (!change) {
+        void vscode.window.showInformationMessage('SVG is already optimized.');
+        return;
+      }
       const edit = new vscode.WorkspaceEdit();
-      edit.replace(document.uri, fullRange, result.optimizedSvg);
+      edit.replace(
+        document.uri,
+        new vscode.Range(document.positionAt(change.from), document.positionAt(change.to)),
+        change.insert,
+      );
       await vscode.workspace.applyEdit(edit);
 
       const saved = Math.max(0, result.originalBytes - result.optimizedBytes);

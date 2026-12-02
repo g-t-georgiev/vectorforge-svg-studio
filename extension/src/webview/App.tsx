@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileCode2 } from 'lucide-react';
+import { applyTextChanges, type TextChange } from '../../../src/shared/textChanges.ts';
 import { DEFAULT_OPTIMIZATION_OPTIONS } from '../../../src/shared/types.ts';
 import { StudioHostContext, type StudioHost } from '../../../src/studio/host.ts';
 import { StudioShell, type StudioUiState } from '../../../src/studio/StudioShell.tsx';
@@ -43,6 +44,8 @@ interface OpenDocument {
 export function App() {
   const [doc, setDoc] = useState<OpenDocument | null>(null);
   const [text, setText] = useState('');
+  /** Sync version of the text we hold; sent with every edit (see protocol.ts). */
+  const versionRef = useRef(0);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<ExtensionMessage>) => {
@@ -59,10 +62,12 @@ export function App() {
               options: { ...DEFAULT_OPTIMIZATION_OPTIONS, floatPrecision: msg.floatPrecision },
             },
           });
+          versionRef.current = msg.version;
           setText(msg.content);
           break;
         }
         case 'document:externalChange':
+          versionRef.current = msg.version;
           setText(msg.content);
           break;
       }
@@ -74,10 +79,15 @@ export function App() {
   }, []);
 
   // The TextDocument is the source of truth: every change (typing, Format XML, applying
-  // an optimization) goes to the extension as an edit, so VS Code undo/redo and save work.
-  const handleChangeText = useCallback((next: string) => {
-    setText(next);
-    vscode.postMessage({ type: 'document:edit', content: next });
+  // an optimization) goes to the extension as range edits, so VS Code undo/redo and save
+  // work and the rest of the document is left untouched.
+  const handleEdit = useCallback((changes: readonly TextChange[]) => {
+    setText((prev) => applyTextChanges(prev, changes));
+    vscode.postMessage({
+      type: 'document:edit',
+      changes: [...changes],
+      baseVersion: versionRef.current,
+    });
   }, []);
 
   const handleUiStateChange = useCallback((ui: StudioUiState) => {
@@ -96,7 +106,7 @@ export function App() {
           documentKey={doc.uri}
           filename={doc.fileName}
           text={text}
-          onChangeText={handleChangeText}
+          onEdit={handleEdit}
           initialUiState={doc.initialUi}
           onUiStateChange={handleUiStateChange}
           toolbarStart={

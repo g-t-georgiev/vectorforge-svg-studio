@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal, Layers } from 'lucide-react';
 import {
   MAX_FLOAT_PRECISION,
@@ -19,7 +19,9 @@ interface OptimizerInspectorProps {
   onApply: () => void;
   onRevert: () => void;
   tree: SvgElementNode | null;
-  onSelectElementLine: (line: number) => void;
+  /** Selected in this tree or under the code editor's cursor. */
+  selectedElement: SvgElementNode | null;
+  onSelectElement: (node: SvgElementNode) => void;
 }
 
 type InspectorTab = 'optimize' | 'elements';
@@ -38,11 +40,23 @@ function ElementTreeRow({
   const [expanded, setExpanded] = useState(depth < 2);
   const hasChildren = node.children.length > 0;
   const isSelected = selectedId === node.id;
+  const containsSelection = selectedId?.startsWith(`${node.id}.`) ?? false;
+  const rowRef = useRef<HTMLButtonElement>(null);
+
+  // Follow a selection made elsewhere (the code cursor): open ancestors, show the row.
+  useEffect(() => {
+    if (containsSelection) setExpanded(true);
+  }, [containsSelection]);
+  useEffect(() => {
+    if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [isSelected]);
 
   return (
     <div>
       <button
+        ref={rowRef}
         type="button"
+        aria-current={isSelected ? 'true' : undefined}
         onClick={() => {
           onSelect(node);
           if (hasChildren) setExpanded((e) => !e);
@@ -100,10 +114,10 @@ export function OptimizerInspector({
   onApply,
   onRevert,
   tree,
-  onSelectElementLine,
+  selectedElement: selectedNode,
+  onSelectElement,
 }: OptimizerInspectorProps) {
   const [tab, setTab] = useState<InspectorTab>('optimize');
-  const [selectedNode, setSelectedNode] = useState<SvgElementNode | null>(null);
 
   const bytesSaved = Math.max(0, originalMetrics.bytes - optimizedMetrics.bytes);
   const percentSaved =
@@ -310,10 +324,7 @@ export function OptimizerInspector({
                 node={tree}
                 depth={0}
                 selectedId={selectedNode?.id ?? null}
-                onSelect={(node) => {
-                  setSelectedNode(node);
-                  onSelectElementLine(node.line);
-                }}
+                onSelect={onSelectElement}
               />
             ) : (
               <div className="p-4 text-xs text-vf-muted">

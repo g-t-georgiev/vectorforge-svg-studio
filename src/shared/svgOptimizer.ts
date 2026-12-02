@@ -3,17 +3,31 @@ import {
   type OptimizationOptions,
   type OptimizationPassResult,
   type OptimizationResponse,
+  type SvgAttributeSource,
   type SvgElementNode,
   type SvgMetrics,
   type SvgValidationError,
 } from './types.ts';
 
+interface AttributeAst {
+  name: string;
+  value: string;
+  /** Where the attribute was written in the parsed input (absent on synthesized attributes). */
+  source?: SvgAttributeSource;
+}
+
 interface ElementAst {
   kind: 'element';
   tag: string;
-  attributes: Array<{ name: string; value: string }>;
+  attributes: AttributeAst[];
   children: AstNode[];
   line: number;
+  /** Offset of the opening `<` in the parsed input. */
+  start: number;
+  /** Offset just past the opening tag's `>`. */
+  openEnd: number;
+  /** Offset just past the closing tag (equals openEnd when self-closing); -1 while unclosed. */
+  end: number;
 }
 
 interface TextAst {
@@ -115,25 +129,50 @@ export function utf8Bytes(str: string): number {
   return Buffer.byteLength(str, 'utf8');
 }
 
-function parseAttributes(raw: string): {
-  attrs: Array<{ name: string; value: string }>;
+/**
+ * Parses the attribute section of an opening tag. `base` is the offset of `raw` in the
+ * whole input, so every attribute records where its name and value were written.
+ */
+function parseAttributes(
+  raw: string,
+  base: number,
+): {
+  attrs: AttributeAst[];
   selfClosing: boolean;
 } {
-  let trimmed = raw.trim();
+  let body = raw;
   let selfClosing = false;
-  if (trimmed.endsWith('/')) {
+  const trimmedEnd = body.trimEnd();
+  if (trimmedEnd.endsWith('/')) {
     selfClosing = true;
-    trimmed = trimmed.slice(0, -1).trim();
+    body = trimmedEnd.slice(0, -1);
   }
 
-  const attrs: Array<{ name: string; value: string }> = [];
-  const attrRegex = /([^\s=/>]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let match: RegExpExecArray | null;
-  while ((match = attrRegex.exec(trimmed)) !== null) {
+  const attrs: AttributeAst[] = [];
+  // The `d` flag records group offsets, which give each value's exact position.
+  const attrRegex = /([^\s=/>]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/dg;
+  for (const match of body.matchAll(attrRegex)) {
     const name = match[1];
     if (!name) continue;
-    const value = match[2] ?? match[3] ?? match[4] ?? '';
-    attrs.push({ name, value });
+    const group =
+      match[2] !== undefined ? 2 : match[3] !== undefined ? 3 : match[4] !== undefined ? 4 : 0;
+    const value = group ? match[group] : '';
+    const nameStart = base + match.index;
+    const indices = group ? match.indices?.[group] : undefined;
+    const valueStart = indices ? base + indices[0] : nameStart + match[0].length;
+    const valueEnd = indices ? base + indices[1] : valueStart;
+    attrs.push({
+      name,
+      value,
+      source: {
+        name,
+        value,
+        nameStart,
+        valueStart,
+        valueEnd,
+        quote: group === 2 ? '"' : group === 3 ? "'" : null,
+      },
+    });
   }
   return { attrs, selfClosing };
 }
@@ -251,6 +290,7 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
         };
       }
       const top = stack.pop()!;
+      top.end = gt + 1;
       if (top.tag !== closeTag) {
         return {
           nodes: rootChildren,
@@ -275,13 +315,16 @@ export function parseSvgAst(input: string): { nodes: AstNode[]; error: SvgValida
     }
 
     const attrRaw = spaceIdx === -1 ? '' : inside.slice(spaceIdx);
-    const { attrs, selfClosing } = parseAttributes(attrRaw);
+    const { attrs, selfClosing } = parseAttributes(attrRaw, lt + 1 + spaceIdx);
     const el: ElementAst = {
       kind: 'element',
       tag,
       attributes: attrs,
       children: [],
       line: pos.line,
+      start: lt,
+      openEnd: gt + 1,
+      end: selfClosing ? gt + 1 : -1,
     };
 
     pushNode(el);
@@ -767,6 +810,13 @@ function buildElementTree(el: ElementAst, prefix = '0'): SvgElementNode {
     attributes,
     children,
     line: el.line,
+    source: {
+      start: el.start,
+      openEnd: el.openEnd,
+      // An unclosed element (the document has a syntax error) ends where its tag ends.
+      end: el.end >= 0 ? el.end : el.openEnd,
+      attributes: el.attributes.flatMap((a) => (a.source ? [a.source] : [])),
+    },
   };
 }
 

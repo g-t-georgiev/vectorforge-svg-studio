@@ -43,6 +43,28 @@ export interface SvgValidationError {
   column: number;
 }
 
+/** Where an attribute was written in the source text (offsets are UTF-16 indices). */
+export interface SvgAttributeSource {
+  name: string;
+  value: string;
+  nameStart: number;
+  /** Start of the value, inside the quotes. Equals valueEnd for a bare attribute. */
+  valueStart: number;
+  valueEnd: number;
+  quote: '"' | "'" | null;
+}
+
+/** Where an element was written in the source text. */
+export interface SvgElementSource {
+  /** Offset of the opening `<`. */
+  start: number;
+  /** Offset just past the opening tag's `>`. */
+  openEnd: number;
+  /** Offset just past the closing tag; equals openEnd for a self-closing element. */
+  end: number;
+  attributes: SvgAttributeSource[];
+}
+
 export interface SvgElementNode {
   id: string;
   tag: string;
@@ -50,6 +72,7 @@ export interface SvgElementNode {
   attributes: Record<string, string>;
   children: SvgElementNode[];
   line: number;
+  source: SvgElementSource;
 }
 
 export interface SvgMetrics {
