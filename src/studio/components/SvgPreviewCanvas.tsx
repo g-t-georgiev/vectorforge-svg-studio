@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   Download,
@@ -8,14 +8,26 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { ensureSvgNamespaces, svgToDataUri } from '../../shared/svgPreview';
+import { ensureSvgNamespaces } from '../../shared/svgPreview';
 import type { PreviewBackground, SvgMetrics } from '../../shared/types';
+import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from '../canvas/LiveSvgStage';
 import { useStudioHost } from '../host';
 
 interface SvgPreviewCanvasProps {
   svg: string;
   filename: string;
   metrics: SvgMetrics;
+  /** SvgElementNode.id of the selected element (shared with the code editor and tree). */
+  selectedElementId: string | null;
+  /** Tag of the selected element, for the readout. */
+  selectedElementTag: string | null;
+  onSelectElement: (id: string | null) => void;
+}
+
+const DEFAULT_VIEWPORT: Viewport = { zoom: 1, pan: { x: 0, y: 0 } };
+
+function formatUnits(value: number): string {
+  return Number(value.toFixed(2)).toString();
 }
 
 const BG_OPTIONS: Array<{ id: PreviewBackground; label: string }> = [
@@ -25,17 +37,22 @@ const BG_OPTIONS: Array<{ id: PreviewBackground; label: string }> = [
   { id: 'blueprint', label: 'Grid' },
 ];
 
-export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasProps) {
+export function SvgPreviewCanvas({
+  svg,
+  filename,
+  metrics,
+  selectedElementId,
+  selectedElementTag,
+  onSelectElement,
+}: SvgPreviewCanvasProps) {
   const host = useStudioHost();
   const [lastValidSvg, setLastValidSvg] = useState(svg);
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
+  const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
+  const [scale, setScale] = useState(1);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [selectionBox, setSelectionBox] = useState<{ width: number; height: number } | null>(null);
   const [bg, setBg] = useState<PreviewBackground>('checker');
   const [showBounds, setShowBounds] = useState(true);
-
-  const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
-  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (metrics.valid) {
@@ -43,47 +60,19 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
     }
   }, [svg, metrics.valid]);
 
-  const previewSrc = useMemo(() => svgToDataUri(lastValidSvg), [lastValidSvg]);
-
-  // React registers wheel listeners as passive, which ignores preventDefault() and lets
-  // the page scroll while zooming. Attach a non-passive native listener instead.
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      setZoom((z) => Math.min(8, Math.max(0.2, Number((z * factor).toFixed(2)))));
-    };
-    stage.addEventListener('wheel', onWheel, { passive: false });
-    return () => stage.removeEventListener('wheel', onWheel);
-  }, []);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    setIsPanning(true);
-    panStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      panX: pan.x,
-      panY: pan.y,
-    };
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isPanning) return;
-    setPan({
-      x: panStartRef.current.panX + (e.clientX - panStartRef.current.x),
-      y: panStartRef.current.panY + (e.clientY - panStartRef.current.y),
+  const zoomBy = (factor: number) =>
+    setViewport((v) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.zoom * factor));
+      const k = zoom / v.zoom;
+      // Zoom around the stage center: the pan scales with the drawing.
+      return { zoom, pan: { x: v.pan.x * k, y: v.pan.y * k } };
     });
-  };
 
-  const stopPanning = () => setIsPanning(false);
-
-  const resetViewport = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
+  const resetViewport = () => setViewport(DEFAULT_VIEWPORT);
+  const handleSelectionBox = useCallback(
+    (box: { width: number; height: number } | null) => setSelectionBox(box),
+    [],
+  );
 
   const handleDownloadSvg = () => {
     const blob = new Blob([lastValidSvg], { type: 'image/svg+xml;charset=utf-8' });
@@ -190,7 +179,7 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.25).toFixed(2))))}
+            onClick={() => zoomBy(1 / 1.25)}
             aria-label="Zoom out"
             className="p-1 text-vf-muted hover:text-vf-fg hover:bg-vf-hover rounded cursor-pointer"
           >
@@ -199,14 +188,14 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
           <button
             type="button"
             onClick={resetViewport}
-            title="Reset zoom and pan"
+            title="Scale of one document unit. Click to fit."
             className="px-2 py-0.5 text-xs font-mono tabular-nums text-vf-fg hover:bg-vf-hover rounded cursor-pointer"
           >
-            {Math.round(zoom * 100)}%
+            {Math.round(scale * 100)}%
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(8, Number((z + 0.25).toFixed(2))))}
+            onClick={() => zoomBy(1.25)}
             aria-label="Zoom in"
             className="p-1 text-vf-muted hover:text-vf-fg hover:bg-vf-hover rounded cursor-pointer"
           >
@@ -252,46 +241,44 @@ export function SvgPreviewCanvas({ svg, filename, metrics }: SvgPreviewCanvasPro
         </div>
       )}
 
-      {/* Interactive Pan/Zoom Stage */}
-      <div
-        ref={stageRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={stopPanning}
-        onMouseLeave={stopPanning}
-        className={`relative flex-1 min-h-0 overflow-hidden flex items-center justify-center select-none ${canvasBgClass} ${
-          isPanning ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
-      >
-        <div
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-          }}
-          className="transition-transform duration-75 ease-out flex items-center justify-center"
-        >
-          <div
-            className={`relative flex items-center justify-center ${
-              showBounds ? 'outline-1 outline-dashed outline-vf-accent-text/60' : ''
-            }`}
-          >
-            <img
-              src={previewSrc}
-              alt={`Preview of ${filename}`}
-              draggable={false}
-              className="block max-w-[min(460px,80cqw)] max-h-[420px]"
-            />
-          </div>
-        </div>
+      {/* Live, selectable drawing */}
+      <div className="relative flex-1 min-h-0 flex">
+        <LiveSvgStage
+          svg={lastValidSvg}
+          className={canvasBgClass}
+          showBounds={showBounds}
+          viewport={viewport}
+          onViewportChange={setViewport}
+          selectedId={selectedElementId}
+          onSelect={onSelectElement}
+          onPointerUserPoint={setPointer}
+          onSelectionBox={handleSelectionBox}
+          onScaleChange={setScale}
+        />
 
-        {/* Quiet Corner Canvas Readout */}
-        <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] font-mono tabular-nums text-vf-muted pointer-events-none flex items-center gap-2">
-          <span>{metrics.viewBox ? `viewBox ${metrics.viewBox}` : 'No viewBox'}</span>
-          <span aria-hidden="true">·</span>
-          <span>{metrics.elementCount} nodes</span>
+        {/* Quiet corner readout */}
+        <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] font-mono tabular-nums text-vf-muted pointer-events-none flex items-center gap-2 overflow-hidden whitespace-nowrap">
+          {selectedElementTag ? (
+            <span className="text-vf-accent-text">
+              &lt;{selectedElementTag}&gt;
+              {selectionBox &&
+                ` ${formatUnits(selectionBox.width)} × ${formatUnits(selectionBox.height)}`}
+            </span>
+          ) : (
+            <span>{metrics.viewBox ? `viewBox ${metrics.viewBox}` : 'No viewBox'}</span>
+          )}
+          {pointer && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                x {formatUnits(pointer.x)}, y {formatUnits(pointer.y)}
+              </span>
+            </>
+          )}
           <span aria-hidden="true" className="hidden @sm:inline">
             ·
           </span>
-          <span className="hidden @sm:inline">{metrics.pathCount} paths</span>
+          <span className="hidden @sm:inline">{metrics.elementCount} nodes</span>
         </div>
       </div>
     </div>

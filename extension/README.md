@@ -6,6 +6,7 @@ Open `.svg` files in a split view: an XML source editor next to a live preview, 
 
 - **Custom editor for `*.svg`**: edits in the XML pane are written to the underlying document as small range edits, so undo/redo (`Ctrl+Z` is VS Code's), save, dirty state and the rest of the file stay intact.
 - **XML editor**: syntax highlighting in your theme's colors, folding, search (`Ctrl+F`), tag matching. Moving the cursor selects the element in the inspector, and picking an element there selects its source.
+- **Live canvas**: click an element in the preview to select it (its source and tree row follow), scroll to zoom toward the cursor, drag or middle-drag to pan, `Esc` to deselect. The pointer position is shown in document units.
 - **Layouts**: `split`, `code`, `preview` and `diff`. In narrow editor groups the split stacks vertically and the inspector opens as an overlay.
 - **Inspector**: optimizer presets and passes with per-pass byte savings, plus an element tree that jumps to the element's line.
 - **Export**: save a PNG (2x) render or an SVG copy next to the file.
