@@ -1,0 +1,83 @@
+/*
+ * Studio design tokens, shared by the web app and the VS Code webview.
+ *
+ * Components only use the `vf-*` utilities generated below (bg-vf-surface, text-vf-muted,
+ * border-vf-border, ...), never raw palette colors or `dark:` variants. Each host supplies
+ * the `--vf-*` values: themes/web.css (light + .dark palettes) and themes/vscode.css
+ * (mapped to the user's VS Code theme). `inline` makes utilities reference the variables
+ * directly, so opacity modifiers such as `bg-vf-accent/10` keep working.
+ */
+@theme inline {
+  --color-vf-app: var(--vf-app);
+  --color-vf-chrome: var(--vf-chrome);
+  --color-vf-surface: var(--vf-surface);
+  --color-vf-toolbar: var(--vf-toolbar);
+  --color-vf-stage: var(--vf-stage);
+  --color-vf-hover: var(--vf-hover);
+  --color-vf-input: var(--vf-input);
+  --color-vf-segment: var(--vf-segment);
+  --color-vf-segment-active: var(--vf-segment-active);
+  --color-vf-border: var(--vf-border);
+  --color-vf-control-border: var(--vf-control-border);
+
+  --color-vf-fg: var(--vf-fg);
+  --color-vf-muted: var(--vf-muted);
+  --color-vf-subtle: var(--vf-subtle);
+
+  --color-vf-accent: var(--vf-accent);
+  --color-vf-accent-hover: var(--vf-accent-hover);
+  --color-vf-accent-fg: var(--vf-accent-fg);
+  --color-vf-accent-text: var(--vf-accent-text);
+  --color-vf-focus: var(--vf-focus);
+
+  --color-vf-success: var(--vf-success);
+  --color-vf-warning: var(--vf-warning);
+  --color-vf-danger: var(--vf-danger);
+
+  --color-vf-syn-tag: var(--vf-syn-tag);
+  --color-vf-syn-attr: var(--vf-syn-attr);
+  --color-vf-syn-value: var(--vf-syn-value);
+  --color-vf-syn-punct: var(--vf-syn-punct);
+  --color-vf-syn-comment: var(--vf-syn-comment);
+}
+
+.vf-checkerboard {
+  background-color: var(--vf-checker-a);
+  background-image:
+    linear-gradient(45deg, var(--vf-checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--vf-checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--vf-checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--vf-checker-b) 75%);
+  background-size: 20px 20px;
+  background-position:
+    0 0,
+    0 10px,
+    10px -10px,
+    -10px 0px;
+}
+
+.vf-blueprint {
+  background-color: #0b1628;
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.vf-studio ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.vf-studio ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vf-studio ::-webkit-scrollbar-thumb {
+  background: var(--vf-scrollbar);
+  border-radius: 4px;
+}
+
+.vf-studio ::-webkit-scrollbar-thumb:hover {
+  background: var(--vf-scrollbar-hover);
+}

@@ -1,0 +1,60 @@
+/*
+ * VS Code palette for the studio tokens (see ../theme.css). VS Code sets its theme colors
+ * as --vscode-* variables on <html> and a theme-kind class on <body>, so the studio follows
+ * whatever theme the user runs. Fallbacks match the web dark palette.
+ */
+:root {
+  --vf-app: var(--vscode-editor-background, #0d1117);
+  --vf-chrome: var(--vscode-editorGroupHeader-tabsBackground, #11161d);
+  --vf-surface: var(--vscode-editor-background, #0d1117);
+  --vf-toolbar: var(--vscode-sideBar-background, #161b22);
+  --vf-stage: var(--vscode-editor-background, #0b0f14);
+  --vf-hover: var(--vscode-toolbar-hoverBackground, #1c222b);
+  --vf-input: var(--vscode-input-background, #0d1117);
+  --vf-segment: var(--vscode-input-background, #0d1117);
+  --vf-segment-active: var(--vscode-button-secondaryBackground, #1f2630);
+  --vf-border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #262c36));
+  --vf-control-border: var(--vscode-input-border, var(--vf-border));
+
+  --vf-fg: var(--vscode-foreground, #e6edf3);
+  --vf-muted: var(--vscode-descriptionForeground, #94a3b8);
+  --vf-subtle: var(--vscode-disabledForeground, #64748b);
+
+  --vf-accent: var(--vscode-button-background, #2563eb);
+  --vf-accent-hover: var(--vscode-button-hoverBackground, #3b82f6);
+  --vf-accent-fg: var(--vscode-button-foreground, #ffffff);
+  --vf-accent-text: var(--vscode-textLink-foreground, #60a5fa);
+  --vf-focus: var(--vscode-focusBorder, #3b82f6);
+
+  --vf-success: var(--vscode-testing-iconPassed, #34d399);
+  --vf-warning: var(--vscode-editorWarning-foreground, #fbbf24);
+  --vf-danger: var(--vscode-errorForeground, #f87171);
+
+  --vf-scrollbar: var(--vscode-scrollbarSlider-background, rgb(148 163 184 / 0.25));
+  --vf-scrollbar-hover: var(--vscode-scrollbarSlider-hoverBackground, rgb(148 163 184 / 0.45));
+
+  --font-sans: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, sans-serif);
+  --font-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* VS Code exposes no syntax token colors to webviews, so pick a palette per theme kind. */
+body {
+  --vf-syn-tag: #60a5fa;
+  --vf-syn-attr: #7dd3fc;
+  --vf-syn-value: #fcd34d;
+  --vf-syn-punct: #64748b;
+  --vf-syn-comment: #6a9955;
+  --vf-checker-a: #11161d;
+  --vf-checker-b: #1a212b;
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --vf-syn-tag: #1d4ed8;
+  --vf-syn-attr: #0284c7;
+  --vf-syn-value: #b45309;
+  --vf-syn-punct: #94a3b8;
+  --vf-syn-comment: #008000;
+  --vf-checker-a: #f8fafc;
+  --vf-checker-b: #e2e8f0;
+}

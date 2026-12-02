@@ -14,7 +14,7 @@ function highlightAttributes(rest: string): string {
   for (const m of rest.matchAll(ATTR_PATTERN)) {
     const index = m.index ?? 0;
     out += escapeHtml(rest.slice(last, index));
-    out += `<span class="text-sky-600 dark:text-sky-300">${escapeHtml(m[1])}</span>${escapeHtml(m[2])}<span class="text-amber-700 dark:text-amber-300">${escapeHtml(m[3])}</span>`;
+    out += `<span class="text-vf-syn-attr">${escapeHtml(m[1])}</span>${escapeHtml(m[2])}<span class="text-vf-syn-value">${escapeHtml(m[3])}</span>`;
     last = index + m[0].length;
   }
   return out + escapeHtml(rest.slice(last));
@@ -24,7 +24,7 @@ function highlightTag(rawTag: string): string {
   const m = TAG_PATTERN.exec(rawTag);
   if (!m) return escapeHtml(rawTag);
   const [, openBracket, tagName = '', rest = '', closeBracket = ''] = m;
-  return `<span class="text-slate-400 dark:text-slate-500">${escapeHtml(openBracket)}</span><span class="text-blue-700 dark:text-blue-400 font-medium">${escapeHtml(tagName)}</span>${highlightAttributes(rest)}<span class="text-slate-400 dark:text-slate-500">${escapeHtml(closeBracket)}</span>`;
+  return `<span class="text-vf-syn-punct">${escapeHtml(openBracket)}</span><span class="text-vf-syn-tag font-medium">${escapeHtml(tagName)}</span>${highlightAttributes(rest)}<span class="text-vf-syn-punct">${escapeHtml(closeBracket)}</span>`;
 }
 
 export function highlightXmlLine(line: string): string {
@@ -37,7 +37,7 @@ export function highlightXmlLine(line: string): string {
     if (line.startsWith('<!--', idx)) {
       const end = line.indexOf('-->', idx + 4);
       const slice = end === -1 ? line.slice(idx) : line.slice(idx, end + 3);
-      tokens.push(`<span class="text-slate-500 italic">${escapeHtml(slice)}</span>`);
+      tokens.push(`<span class="text-vf-syn-comment italic">${escapeHtml(slice)}</span>`);
       idx += slice.length;
       continue;
     }

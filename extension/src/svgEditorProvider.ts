@@ -1,7 +1,6 @@
 import * as crypto from 'crypto';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { optimizeSvgSource } from './optimizer';
 import type { ExtensionMessage, LayoutMode, WebviewMessage } from './shared/protocol';
 
 /**
@@ -53,6 +52,29 @@ class DocumentEditQueue {
       this.running = false;
     }
   }
+}
+
+/**
+ * Saves an SVG copy or PNG render from the webview. Webviews cannot trigger downloads,
+ * so the extension asks where to save, defaulting to the document's folder.
+ */
+async function exportDerivedFile(
+  documentUri: vscode.Uri,
+  suggestedName: string,
+  base64: string,
+): Promise<void> {
+  // The name comes from the webview; keep only a bare file name.
+  const safeName = path.basename(suggestedName) || 'export.svg';
+  const isPng = safeName.toLowerCase().endsWith('.png');
+  const target = await vscode.window.showSaveDialog({
+    defaultUri: vscode.Uri.joinPath(documentUri, '..', safeName),
+    filters: isPng ? { 'PNG image': ['png'] } : { 'SVG image': ['svg'] },
+  });
+  if (!target) {
+    return;
+  }
+  await vscode.workspace.fs.writeFile(target, Buffer.from(base64, 'base64'));
+  void vscode.window.showInformationMessage(`Saved ${path.basename(target.fsPath)}.`);
 }
 
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
@@ -124,24 +146,8 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
             editQueue.enqueue(message.content);
             break;
           }
-          case 'optimize:request': {
-            const result = optimizeSvgSource(message.content, message.settings);
-            void postMessage({
-              type: 'optimize:result',
-              optimizedSvg: result.optimizedSvg,
-              originalBytes: result.originalBytes,
-              optimizedBytes: result.optimizedBytes,
-              error: result.error,
-            });
-            break;
-          }
-          case 'optimize:apply': {
-            editQueue.enqueue(message.optimizedContent);
-            // The webview does not track the optimized text as its own edit; sync it back.
-            void postMessage({
-              type: 'document:externalChange',
-              content: message.optimizedContent,
-            });
+          case 'file:export': {
+            void exportDerivedFile(document.uri, message.suggestedName, message.base64);
             break;
           }
           case 'editor:openNativeText': {

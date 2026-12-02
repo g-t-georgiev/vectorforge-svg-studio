@@ -1,5 +1,6 @@
 export type LayoutMode = 'split' | 'code' | 'preview' | 'diff';
 
+/** Settings for the `vectorforge.optimizeActiveSvg` command (extension host side). */
 export interface OptimizationSettings {
   removeComments: boolean;
   stripMetadata: boolean;
@@ -19,21 +20,22 @@ export type ExtensionMessage =
       floatPrecision: number;
     }
   | {
+      /** The TextDocument changed outside the webview (undo, git, another editor). */
       type: 'document:externalChange';
       content: string;
-    }
-  | {
-      type: 'optimize:result';
-      optimizedSvg: string;
-      originalBytes: number;
-      optimizedBytes: number;
-      /** Set when the document is not well-formed XML and was left unchanged. */
-      error: string | null;
     };
 
+/**
+ * The webview runs the shared optimizer itself (src/shared/svgOptimizer.ts), so applying
+ * an optimization is an ordinary `document:edit`.
+ */
 export type WebviewMessage =
   | { type: 'webview:ready' }
   | { type: 'document:edit'; content: string }
-  | { type: 'optimize:request'; content: string; settings: OptimizationSettings }
-  | { type: 'optimize:apply'; optimizedContent: string }
-  | { type: 'editor:openNativeText' };
+  | { type: 'editor:openNativeText' }
+  | {
+      /** Save a derived file (SVG copy or PNG render); bytes are base64-encoded. */
+      type: 'file:export';
+      suggestedName: string;
+      base64: string;
+    };

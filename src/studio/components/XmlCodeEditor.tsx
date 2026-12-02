@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
-import type { SvgValidationError } from '../shared/types';
-import { highlightXmlLine } from '../shared/xmlHighlight';
+import type { SvgValidationError } from '../../shared/types';
+import { highlightXmlLine } from '../xmlHighlight';
 
 interface XmlCodeEditorProps {
   value: string;
@@ -75,12 +75,14 @@ export function XmlCodeEditor({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-white dark:bg-[#0D1117]">
+    <div className="@container flex flex-col h-full min-h-0 bg-vf-surface">
       {/* Editor Sub-Toolbar */}
-      <div className="h-10 shrink-0 px-3 border-b border-slate-200 dark:border-[#262C36] bg-slate-50/70 dark:bg-[#161B22] flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <span className="font-medium text-slate-700 dark:text-slate-200">XML Source</span>
-          <span aria-hidden="true">·</span>
+      <div className="h-10 shrink-0 px-3 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 text-xs text-vf-muted">
+          <span className="hidden @sm:inline font-medium text-vf-fg">XML Source</span>
+          <span aria-hidden="true" className="hidden @sm:inline">
+            ·
+          </span>
           <span className="font-mono tabular-nums">
             Ln {cursorPos.line}, Col {cursorPos.col}
           </span>
@@ -90,25 +92,27 @@ export function XmlCodeEditor({
           <button
             type="button"
             onClick={onFormat}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="Format XML"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-            Format XML
+            <Sparkles className="w-3.5 h-3.5 text-vf-accent-text" />
+            <span className="hidden @md:inline">Format XML</span>
           </button>
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="Copy XML"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                Copied
+                <Check className="w-3.5 h-3.5 text-vf-success" />
+                <span className="hidden @md:inline">Copied</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                Copy
+                <span className="hidden @md:inline">Copy</span>
               </>
             )}
           </button>
@@ -119,7 +123,7 @@ export function XmlCodeEditor({
       {validationError && (
         <div
           role="alert"
-          className="shrink-0 px-3 py-2 border-b border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 flex items-center gap-2 text-xs"
+          className="shrink-0 px-3 py-2 border-b border-vf-danger/30 bg-vf-danger/10 text-vf-danger flex items-center gap-2 text-xs"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span className="font-mono tabular-nums shrink-0 font-semibold">
@@ -135,7 +139,7 @@ export function XmlCodeEditor({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-slate-200/80 dark:border-[#262C36] bg-slate-50/50 dark:bg-[#0D1117] font-mono text-[13px] leading-[1.6] text-slate-400 dark:text-slate-600 tabular-nums"
+          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-vf-border bg-vf-surface font-mono text-[13px] leading-[1.6] text-vf-subtle tabular-nums"
         >
           {lines.map((_, idx) => {
             const lineNum = idx + 1;
@@ -146,9 +150,9 @@ export function XmlCodeEditor({
                 key={lineNum}
                 className={
                   isError
-                    ? 'text-red-500 font-semibold'
+                    ? 'text-vf-danger font-semibold'
                     : isHighlighted
-                      ? 'text-blue-500 font-semibold'
+                      ? 'text-vf-accent-text font-semibold'
                       : ''
                 }
               >
@@ -163,7 +167,7 @@ export function XmlCodeEditor({
           <pre
             ref={preRef}
             aria-hidden="true"
-            className="absolute inset-0 m-0 py-3 px-4 overflow-hidden pointer-events-none font-mono text-[13px] leading-[1.6] whitespace-pre text-slate-800 dark:text-slate-200"
+            className="absolute inset-0 m-0 py-3 px-4 overflow-hidden pointer-events-none font-mono text-[13px] leading-[1.6] whitespace-pre text-vf-fg"
           >
             {highlightedLines.map((html, idx) => {
               const lineNum = idx + 1;
@@ -173,7 +177,7 @@ export function XmlCodeEditor({
                 <div
                   key={lineNum}
                   className={
-                    isError ? 'bg-red-500/10' : isHighlighted ? 'bg-blue-500/10' : undefined
+                    isError ? 'bg-vf-danger/10' : isHighlighted ? 'bg-vf-accent/10' : undefined
                   }
                   dangerouslySetInnerHTML={{ __html: html }}
                 />
@@ -194,7 +198,7 @@ export function XmlCodeEditor({
             autoComplete="off"
             autoCorrect="off"
             aria-label="SVG XML source editor"
-            className="relative z-10 w-full h-full py-3 px-4 resize-none bg-transparent text-transparent caret-slate-900 dark:caret-blue-400 font-mono text-[13px] leading-[1.6] whitespace-pre overflow-auto focus:outline-none selection:bg-blue-500/25"
+            className="relative z-10 w-full h-full py-3 px-4 resize-none bg-transparent text-transparent caret-vf-fg font-mono text-[13px] leading-[1.6] whitespace-pre overflow-auto focus:outline-none selection:bg-vf-accent/25"
           />
         </div>
       </div>

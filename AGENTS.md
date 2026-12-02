@@ -24,4 +24,5 @@ Before editing files inside `extension/` or changing extension manifest/webview/
 ## Notes
 
 - The SVG optimizer in `src/shared/svgOptimizer.ts` is shared by the web app and the extension; change it once and both targets pick it up.
+- The studio UI in `src/studio/` (`StudioShell` and its components) is rendered by both targets: `variant="full"` in the web app, `variant="compact"` in the extension webview. Style it only with the `vf-*` token utilities from `src/studio/theme.css` (no raw palette colors or `dark:` variants), and route target-specific side effects through `StudioHost` (`src/studio/host.ts`).
 - Never render SVG markup with `innerHTML`; use `svgToDataUri` from `src/shared/svgPreview.ts` with an `<img>`.

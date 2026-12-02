@@ -1,0 +1,76 @@
+/* Web companion palette for the studio tokens (see ../theme.css). Light by default, dark under .dark. */
+:root {
+  --vf-app: #f8fafc;
+  --vf-chrome: #f1f5f9;
+  --vf-surface: #ffffff;
+  --vf-toolbar: #f8fafc;
+  --vf-stage: #f8fafc;
+  --vf-hover: rgb(226 232 240 / 0.7);
+  --vf-input: #ffffff;
+  --vf-segment: rgb(226 232 240 / 0.7);
+  --vf-segment-active: #ffffff;
+  --vf-border: #e2e8f0;
+  --vf-control-border: #e2e8f0;
+
+  --vf-fg: #0f172a;
+  --vf-muted: #475569;
+  --vf-subtle: #94a3b8;
+
+  --vf-accent: #2563eb;
+  --vf-accent-hover: #3b82f6;
+  --vf-accent-fg: #ffffff;
+  --vf-accent-text: #2563eb;
+  --vf-focus: #3b82f6;
+
+  --vf-success: #059669;
+  --vf-warning: #b45309;
+  --vf-danger: #dc2626;
+
+  --vf-syn-tag: #1d4ed8;
+  --vf-syn-attr: #0284c7;
+  --vf-syn-value: #b45309;
+  --vf-syn-punct: #94a3b8;
+  --vf-syn-comment: #64748b;
+
+  --vf-checker-a: #f8fafc;
+  --vf-checker-b: #e2e8f0;
+  --vf-scrollbar: rgb(148 163 184 / 0.25);
+  --vf-scrollbar-hover: rgb(148 163 184 / 0.45);
+}
+
+.dark {
+  --vf-app: #0d1117;
+  --vf-chrome: #11161d;
+  --vf-surface: #0d1117;
+  --vf-toolbar: #161b22;
+  --vf-stage: #0b0f14;
+  --vf-hover: #1c222b;
+  --vf-input: #0d1117;
+  --vf-segment: #0d1117;
+  --vf-segment-active: #1f2630;
+  --vf-border: #262c36;
+  --vf-control-border: #2b323d;
+
+  --vf-fg: #e6edf3;
+  --vf-muted: #94a3b8;
+  --vf-subtle: #64748b;
+
+  --vf-accent: #2563eb;
+  --vf-accent-hover: #3b82f6;
+  --vf-accent-fg: #ffffff;
+  --vf-accent-text: #60a5fa;
+  --vf-focus: #3b82f6;
+
+  --vf-success: #34d399;
+  --vf-warning: #fbbf24;
+  --vf-danger: #f87171;
+
+  --vf-syn-tag: #60a5fa;
+  --vf-syn-attr: #7dd3fc;
+  --vf-syn-value: #fcd34d;
+  --vf-syn-punct: #64748b;
+  --vf-syn-comment: #64748b;
+
+  --vf-checker-a: #11161d;
+  --vf-checker-b: #1a212b;
+}
