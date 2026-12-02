@@ -4,6 +4,7 @@ import { ArchitectureGuideView } from './components/ArchitectureGuideView';
 import { ExtensionBlueprintView } from './components/ExtensionBlueprintView';
 import { TopBar } from './components/TopBar';
 import { SAMPLE_SVGS } from './shared/sampleSvgs';
+import { applyTextChanges, type TextChange } from './shared/textChanges';
 import type { AppSection } from './shared/types';
 import { StudioHostContext, webStudioHost } from './studio/host';
 import { StudioShell } from './studio/StudioShell';
@@ -42,9 +43,13 @@ export default function App() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
-  const updateActiveSvg = useCallback(
-    (nextSvg: string) => {
-      setTabs((prev) => prev.map((t) => (t.id === activeTab.id ? { ...t, svg: nextSvg } : t)));
+  const editActiveSvg = useCallback(
+    (changes: readonly TextChange[]) => {
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.id === activeTab.id ? { ...t, svg: applyTextChanges(t.svg, changes) } : t,
+        ),
+      );
     },
     [activeTab.id],
   );
@@ -153,7 +158,7 @@ export default function App() {
             documentKey={activeTab.id}
             filename={activeTab.filename}
             text={activeTab.svg}
-            onChangeText={updateActiveSvg}
+            onEdit={editActiveSvg}
             toolbarStart={documentTabs}
             toolbarEnd={themeToggle}
           />

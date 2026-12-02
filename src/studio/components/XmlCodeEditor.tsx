@@ -1,68 +1,127 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { EditorState } from '@codemirror/state';
+import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
+import { diffText, type TextChange } from '../../shared/textChanges';
 import type { SvgValidationError } from '../../shared/types';
-import { highlightXmlLine } from '../xmlHighlight';
+import { externalSync, setLineMarks, studioEditorExtensions } from '../codemirror/studioCodeMirror';
+
+/** A source range to select and scroll to; `nonce` re-triggers the same range. */
+export interface RevealRequest {
+  from: number;
+  to: number;
+  nonce: number;
+}
 
 interface XmlCodeEditorProps {
+  /** Identity of the open document; a new one starts a fresh editor state (and history). */
+  documentKey: string;
   value: string;
-  onChange: (next: string) => void;
+  onEdit: (changes: TextChange[]) => void;
   validationError: SvgValidationError | null;
   onFormat: () => void;
-  highlightedLine?: number | null;
+  reveal: RevealRequest | null;
+  onCursorChange?: (offset: number) => void;
+  undoHistory: boolean;
 }
 
 export function XmlCodeEditor({
+  documentKey,
   value,
-  onChange,
+  onEdit,
   validationError,
   onFormat,
-  highlightedLine,
+  reveal,
+  onCursorChange,
+  undoHistory,
 }: XmlCodeEditorProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const preRef = useRef<HTMLPreElement>(null);
-  const gutterRef = useRef<HTMLDivElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const [copied, setCopied] = useState(false);
 
-  const lines = useMemo(() => value.split('\n'), [value]);
-  const highlightedLines = useMemo(() => lines.map(highlightXmlLine), [lines]);
+  // Latest callbacks for the long-lived CodeMirror listener.
+  const onEditRef = useRef(onEdit);
+  const onCursorChangeRef = useRef(onCursorChange);
+  onEditRef.current = onEdit;
+  onCursorChangeRef.current = onCursorChange;
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
-  const syncScroll = () => {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    if (preRef.current) {
-      preRef.current.scrollTop = ta.scrollTop;
-      preRef.current.scrollLeft = ta.scrollLeft;
-    }
-    if (gutterRef.current) {
-      gutterRef.current.scrollTop = ta.scrollTop;
-    }
-  };
+  const createState = (doc: string) =>
+    EditorState.create({
+      doc,
+      extensions: studioEditorExtensions({
+        undoHistory,
+        onUpdate: (update: ViewUpdate) => {
+          if (update.docChanged) {
+            const fromHost = update.transactions.some((tr) => tr.annotation(externalSync));
+            if (!fromHost) {
+              const changes: TextChange[] = [];
+              update.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+                changes.push({ from: fromA, to: toA, insert: inserted.toString() });
+              });
+              if (changes.length > 0) onEditRef.current(changes);
+            }
+          }
+          if (update.docChanged || update.selectionSet) {
+            const head = update.state.selection.main.head;
+            const line = update.state.doc.lineAt(head);
+            setCursorPos({ line: line.number, col: head - line.from + 1 });
+            onCursorChangeRef.current?.(head);
+          }
+        },
+      }),
+    });
 
-  const updateCursor = () => {
-    const ta = textareaRef.current;
-    if (!ta) return;
-    const before = value.slice(0, ta.selectionStart);
-    const split = before.split('\n');
-    setCursorPos({ line: split.length, col: split[split.length - 1].length + 1 });
-  };
+  // One EditorView for the component's lifetime; a new document swaps in a fresh state.
+  useEffect(() => {
+    const view = new EditorView({ state: createState(valueRef.current), parent: hostRef.current! });
+    viewRef.current = view;
+    return () => {
+      view.destroy();
+      viewRef.current = null;
+    };
+  }, [undoHistory]);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      // insertText goes through the browser's editing pipeline, so Ctrl+Z still works.
-      // execCommand is deprecated but remains the only way to keep the native undo stack.
-      if (!document.execCommand('insertText', false, '  ')) {
-        const start = ta.selectionStart;
-        const end = ta.selectionEnd;
-        onChange(value.slice(0, start) + '  ' + value.slice(end));
-        requestAnimationFrame(() => {
-          ta.selectionStart = ta.selectionEnd = start + 2;
-        });
-      }
+  const lastDocumentKey = useRef(documentKey);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || lastDocumentKey.current === documentKey) return;
+    lastDocumentKey.current = documentKey;
+    view.setState(createState(value));
+    setCursorPos({ line: 1, col: 1 });
+  }, [documentKey]);
+
+  // Bring the editor in line with text changed outside it, as one minimal change.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const current = view.state.doc.toString();
+    const change = diffText(current, value);
+    if (change) {
+      view.dispatch({ changes: change, annotations: externalSync.of(true) });
     }
-  };
+  }, [value]);
+
+  const errorLine = validationError?.line ?? null;
+  const lastReveal = useRef<RevealRequest | null>(null);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const isNewReveal = reveal !== null && reveal !== lastReveal.current;
+    lastReveal.current = reveal;
+    const length = view.state.doc.length;
+    const range = reveal && reveal.to <= length ? { from: reveal.from, to: reveal.to } : null;
+    view.dispatch({
+      effects: [
+        setLineMarks.of({ errorLine, reveal: range }),
+        ...(isNewReveal && range ? [EditorView.scrollIntoView(range.from, { y: 'center' })] : []),
+      ],
+      ...(isNewReveal && range ? { selection: { anchor: range.from } } : {}),
+    });
+    // documentKey: a fresh editor state starts without marks.
+  }, [errorLine, reveal, documentKey]);
 
   const handleCopy = async () => {
     try {
@@ -70,7 +129,7 @@ export function XmlCodeEditor({
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard fallback ignored silently
+      // Clipboard access can be denied; nothing to recover.
     }
   };
 
@@ -133,75 +192,8 @@ export function XmlCodeEditor({
         </div>
       )}
 
-      {/* Code Surface */}
-      <div className="relative flex-1 min-h-0 flex overflow-hidden">
-        {/* Line Numbers Gutter */}
-        <div
-          ref={gutterRef}
-          aria-hidden="true"
-          className="w-12 shrink-0 py-3 pr-2.5 text-right select-none overflow-hidden border-r border-vf-border bg-vf-surface font-mono text-[13px] leading-[1.6] text-vf-subtle tabular-nums"
-        >
-          {lines.map((_, idx) => {
-            const lineNum = idx + 1;
-            const isError = validationError?.line === lineNum;
-            const isHighlighted = highlightedLine === lineNum;
-            return (
-              <div
-                key={lineNum}
-                className={
-                  isError
-                    ? 'text-vf-danger font-semibold'
-                    : isHighlighted
-                      ? 'text-vf-accent-text font-semibold'
-                      : ''
-                }
-              >
-                {lineNum}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Overlay Syntax Highlight + Native Textarea */}
-        <div className="relative flex-1 min-w-0 h-full overflow-hidden">
-          <pre
-            ref={preRef}
-            aria-hidden="true"
-            className="absolute inset-0 m-0 py-3 px-4 overflow-hidden pointer-events-none font-mono text-[13px] leading-[1.6] whitespace-pre text-vf-fg"
-          >
-            {highlightedLines.map((html, idx) => {
-              const lineNum = idx + 1;
-              const isError = validationError?.line === lineNum;
-              const isHighlighted = highlightedLine === lineNum;
-              return (
-                <div
-                  key={lineNum}
-                  className={
-                    isError ? 'bg-vf-danger/10' : isHighlighted ? 'bg-vf-accent/10' : undefined
-                  }
-                  dangerouslySetInnerHTML={{ __html: html }}
-                />
-              );
-            })}
-          </pre>
-
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onScroll={syncScroll}
-            onClick={updateCursor}
-            onKeyUp={updateCursor}
-            onKeyDown={handleKeyDown}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            autoCorrect="off"
-            aria-label="SVG XML source editor"
-            className="relative z-10 w-full h-full py-3 px-4 resize-none bg-transparent text-transparent caret-vf-fg font-mono text-[13px] leading-[1.6] whitespace-pre overflow-auto focus:outline-none selection:bg-vf-accent/25"
-          />
-        </div>
-      </div>
+      {/* CodeMirror surface */}
+      <div ref={hostRef} className="relative flex-1 min-h-0 overflow-hidden" />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import type { TextChange } from '../../../src/shared/textChanges.ts';
+
 export type LayoutMode = 'split' | 'code' | 'preview' | 'diff';
 
 /** Settings for the `vectorforge.optimizeActiveSvg` command (extension host side). */
@@ -16,6 +18,8 @@ export type ExtensionMessage =
       uri: string;
       fileName: string;
       content: string;
+      /** Sync version of `content`; see `document:edit`. */
+      version: number;
       defaultLayout: LayoutMode;
       floatPrecision: number;
     }
@@ -23,6 +27,8 @@ export type ExtensionMessage =
       /** The TextDocument changed outside the webview (undo, git, another editor). */
       type: 'document:externalChange';
       content: string;
+      /** Increases with every externalChange; the webview echoes it in later edits. */
+      version: number;
     };
 
 /**
@@ -31,7 +37,16 @@ export type ExtensionMessage =
  */
 export type WebviewMessage =
   | { type: 'webview:ready' }
-  | { type: 'document:edit'; content: string }
+  | {
+      /**
+       * Range edits against the text the webview had at `baseVersion`. Edits made before
+       * the webview received a newer externalChange are dropped instead of being applied
+       * at offsets that no longer match.
+       */
+      type: 'document:edit';
+      changes: TextChange[];
+      baseVersion: number;
+    }
   | { type: 'editor:openNativeText' }
   | {
       /** Save a derived file (SVG copy or PNG render); bytes are base64-encoded. */

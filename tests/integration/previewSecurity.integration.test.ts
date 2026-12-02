@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { optimizeSvgSource } from '../../extension/src/optimizer';
 import { ensureSvgNamespaces, svgToDataUri } from '../../src/shared/svgPreview';
-import { highlightXmlLine } from '../../src/studio/xmlHighlight';
 
 const EXT_SETTINGS = {
   removeComments: true,
@@ -11,29 +10,6 @@ const EXT_SETTINGS = {
   minifyPaths: true,
   preferViewBox: true,
 };
-
-/** Strips the highlighter's own <span class="..."> wrappers; anything left that looks like a tag is injected markup. */
-function injectedTags(html: string): string[] {
-  return html.replace(/<span class="[^"]*">|<\/span>/g, '').match(/<[a-z!/?]/gi) ?? [];
-}
-
-describe('XML editor highlighter escaping', () => {
-  it.each([
-    '<a <img src=x onerror=alert(1)// >',
-    '<svg <script>alert(1)</script>',
-    '<rect x=1 <iframe srcdoc=x>',
-    '<!-- <img src=x onerror=alert(1)> -->',
-    'text <b>bold</b> & more',
-  ])('never emits raw markup for %s', (line) => {
-    expect(injectedTags(highlightXmlLine(line))).toEqual([]);
-  });
-
-  it('still highlights attributes', () => {
-    const html = highlightXmlLine('<rect width="10"/>');
-    expect(html).toContain('text-vf-syn-attr');
-    expect(html).toContain('"10"');
-  });
-});
 
 describe('Isolated <img> preview', () => {
   it('adds missing svg/xlink namespaces so <img> can parse the document', () => {

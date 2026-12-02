@@ -15,7 +15,9 @@ import {
   PanelRightClose,
   PanelRightOpen,
 } from 'lucide-react';
+import { findElementAtOffset, findElementById } from '../shared/svgSource';
 import { formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
+import { diffText, type TextChange } from '../shared/textChanges';
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
   type EditorLayoutMode,
@@ -24,7 +26,8 @@ import {
 import { DiffViewerPane } from './components/DiffViewerPane';
 import { OptimizerInspector } from './components/OptimizerInspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
-import { XmlCodeEditor } from './components/XmlCodeEditor';
+import { XmlCodeEditor, type RevealRequest } from './components/XmlCodeEditor';
+import { useStudioHost } from './host';
 import { useElementSize } from './useElementSize';
 
 /**
@@ -48,7 +51,11 @@ export interface StudioShellProps {
   documentKey: string;
   filename: string;
   text: string;
-  onChangeText: (next: string) => void;
+  /**
+   * Every document change arrives here as TextChanges against `text`: typing, Format XML,
+   * applying or reverting an optimization. Hosts apply them as range edits.
+   */
+  onEdit: (changes: readonly TextChange[]) => void;
   initialUiState?: Partial<StudioUiState>;
   onUiStateChange?: (state: StudioUiState) => void;
   /** Host controls at the start of the toolbar (web: document tabs; VS Code: file name). */
@@ -74,7 +81,7 @@ export function StudioShell({
   documentKey,
   filename,
   text,
-  onChangeText,
+  onEdit,
   initialUiState,
   onUiStateChange,
   toolbarStart,
@@ -94,7 +101,10 @@ export function StudioShell({
     initialUiState?.options ?? DEFAULT_OPTIMIZATION_OPTIONS,
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
-  const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
+  /** Element selected in the inspector or under the code cursor (SvgElementNode.id). */
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<RevealRequest | null>(null);
+  const host = useStudioHost();
   const [undoSnapshot, setUndoSnapshot] = useState<{ documentKey: string; svg: string } | null>(
     null,
   );
@@ -106,7 +116,8 @@ export function StudioShell({
   const inspectorDocked = width === 0 || width >= DOCK_INSPECTOR_FROM_PX;
 
   useEffect(() => {
-    setHighlightedLine(null);
+    setSelectedElementId(null);
+    setReveal(null);
   }, [documentKey]);
 
   useEffect(() => {
@@ -117,19 +128,37 @@ export function StudioShell({
   // match the current text and options.
   const analysis = useMemo(() => optimizeSvg(text, options), [text, options]);
 
-  const handleFormatXml = () => onChangeText(formatSvgXml(text, 2));
+  /** Whole-text producers (format, optimize, revert) still reach hosts as one range edit. */
+  const replaceText = (next: string) => {
+    const change = diffText(text, next);
+    if (change) onEdit([change]);
+  };
+
+  const handleFormatXml = () => replaceText(formatSvgXml(text, 2));
+
+  const selectedElement = useMemo(
+    () => (selectedElementId ? findElementById(analysis.tree, selectedElementId) : null),
+    [analysis.tree, selectedElementId],
+  );
+
+  const handleCursorChange = useCallback(
+    (offset: number) => {
+      setSelectedElementId(findElementAtOffset(analysis.tree, offset)?.id ?? null);
+    },
+    [analysis.tree],
+  );
 
   const canApply = analysis.originalMetrics.valid && analysis.optimizedSvg !== text;
   const handleApplyOptimization = () => {
     if (!canApply) return;
     setUndoSnapshot({ documentKey, svg: text });
-    onChangeText(analysis.optimizedSvg);
+    replaceText(analysis.optimizedSvg);
   };
 
   const canRevert = undoSnapshot?.documentKey === documentKey;
   const handleRevertOptimization = () => {
     if (!undoSnapshot || !canRevert) return;
-    onChangeText(undoSnapshot.svg);
+    replaceText(undoSnapshot.svg);
     setUndoSnapshot(null);
   };
 
@@ -163,11 +192,15 @@ export function StudioShell({
 
   const editor = (
     <XmlCodeEditor
+      documentKey={documentKey}
       value={text}
-      onChange={onChangeText}
+      onEdit={onEdit}
       validationError={analysis.originalMetrics.error}
       onFormat={handleFormatXml}
-      highlightedLine={highlightedLine}
+      reveal={reveal}
+      onCursorChange={handleCursorChange}
+      // In VS Code, undo/redo belongs to the TextDocument.
+      undoHistory={host.kind === 'web'}
     />
   );
   const preview = (
@@ -304,8 +337,10 @@ export function StudioShell({
               onApply={handleApplyOptimization}
               onRevert={handleRevertOptimization}
               tree={analysis.tree}
-              onSelectElementLine={(line) => {
-                setHighlightedLine(line);
+              selectedElement={selectedElement}
+              onSelectElement={(node) => {
+                setSelectedElementId(node.id);
+                setReveal({ from: node.source.start, to: node.source.openEnd, nonce: Date.now() });
                 if (layoutMode === 'preview' || layoutMode === 'diff') setLayoutMode('split');
               }}
             />

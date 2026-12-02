@@ -17,6 +17,7 @@ import studioShellRaw from '../studio/StudioShell.tsx?raw';
 import studioThemeRaw from '../studio/theme.css?raw';
 import studioVscodeThemeRaw from '../studio/themes/vscode.css?raw';
 import svgOptimizerRaw from './svgOptimizer.ts?raw';
+import textChangesRaw from './textChanges.ts?raw';
 import svgPreviewRaw from './svgPreview.ts?raw';
 import typesRaw from './types.ts?raw';
 import type { ExtensionFileEntry } from './types';
@@ -87,6 +88,13 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     category: 'shared',
     summary: 'Optimizer option and result types.',
     content: typesRaw,
+  },
+  {
+    path: '../src/shared/textChanges.ts',
+    language: 'typescript',
+    category: 'shared',
+    summary: 'TextChange edit model: apply range edits and diff whole texts to one minimal change.',
+    content: textChangesRaw,
   },
   {
     path: '../src/studio/StudioShell.tsx',
