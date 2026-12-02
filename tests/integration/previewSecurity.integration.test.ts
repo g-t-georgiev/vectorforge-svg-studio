@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { optimizeSvgSource } from '../../extension/src/optimizer';
 import { ensureSvgNamespaces, svgToDataUri } from '../../src/shared/svgPreview';
-import { highlightXmlLine } from '../../src/shared/xmlHighlight';
+import { highlightXmlLine } from '../../src/studio/xmlHighlight';
 
 const EXT_SETTINGS = {
   removeComments: true,
@@ -30,7 +30,7 @@ describe('XML editor highlighter escaping', () => {
 
   it('still highlights attributes', () => {
     const html = highlightXmlLine('<rect width="10"/>');
-    expect(html).toContain('text-sky-600');
+    expect(html).toContain('text-vf-syn-attr');
     expect(html).toContain('"10"');
   });
 });

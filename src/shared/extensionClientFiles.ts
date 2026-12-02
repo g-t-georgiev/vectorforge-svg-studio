@@ -12,6 +12,10 @@ import webviewAppRaw from '../../extension/src/webview/App.tsx?raw';
 import webviewCssRaw from '../../extension/src/webview/index.css?raw';
 import webviewMainRaw from '../../extension/src/webview/main.tsx?raw';
 import tsconfigRaw from '../../extension/tsconfig.json?raw';
+import studioHostRaw from '../studio/host.ts?raw';
+import studioShellRaw from '../studio/StudioShell.tsx?raw';
+import studioThemeRaw from '../studio/theme.css?raw';
+import studioVscodeThemeRaw from '../studio/themes/vscode.css?raw';
 import svgOptimizerRaw from './svgOptimizer.ts?raw';
 import svgPreviewRaw from './svgPreview.ts?raw';
 import typesRaw from './types.ts?raw';
@@ -85,10 +89,40 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     content: typesRaw,
   },
   {
+    path: '../src/studio/StudioShell.tsx',
+    language: 'tsx',
+    category: 'shared',
+    summary:
+      'Studio UI shared with the web app: toolbar, split/code/preview/diff layouts, inspector; full and compact variants.',
+    content: studioShellRaw,
+  },
+  {
+    path: '../src/studio/host.ts',
+    language: 'typescript',
+    category: 'shared',
+    summary: 'StudioHost interface: per-target side effects such as saving exported files.',
+    content: studioHostRaw,
+  },
+  {
+    path: '../src/studio/theme.css',
+    language: 'css',
+    category: 'shared',
+    summary: 'Design tokens (--vf-*) exposed as Tailwind vf-* color utilities.',
+    content: studioThemeRaw,
+  },
+  {
+    path: '../src/studio/themes/vscode.css',
+    language: 'css',
+    category: 'shared',
+    summary: 'Maps the studio tokens onto the active VS Code theme variables.',
+    content: studioVscodeThemeRaw,
+  },
+  {
     path: 'src/webview/App.tsx',
     language: 'tsx',
     category: 'webview',
-    summary: 'React webview client wired to acquireVsCodeApi() and VS Code theme variables.',
+    summary:
+      'Webview host: renders the shared StudioShell (compact) and bridges edits, exports and UI state to VS Code.',
     content: webviewAppRaw,
   },
   {
@@ -102,7 +136,7 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     path: 'src/webview/index.css',
     language: 'css',
     category: 'webview',
-    summary: 'Tailwind CSS v4 stylesheet mapped to VS Code theme tokens.',
+    summary: 'Tailwind CSS v4 entry: shared studio tokens plus the VS Code theme mapping.',
     content: webviewCssRaw,
   },
   {

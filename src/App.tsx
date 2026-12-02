@@ -1,31 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Code2,
-  Columns2,
-  Eye,
-  FilePlus2,
-  GitCompareArrows,
-  Moon,
-  PanelRightClose,
-  PanelRightOpen,
-  Sun,
-  Upload,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FilePlus2, Moon, Sun, Upload } from 'lucide-react';
 import { ArchitectureGuideView } from './components/ArchitectureGuideView';
-import { DiffViewerPane } from './components/DiffViewerPane';
 import { ExtensionBlueprintView } from './components/ExtensionBlueprintView';
-import { OptimizerInspector } from './components/OptimizerInspector';
-import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
 import { TopBar } from './components/TopBar';
-import { XmlCodeEditor } from './components/XmlCodeEditor';
 import { SAMPLE_SVGS } from './shared/sampleSvgs';
-import { formatSvgXml, optimizeSvg } from './shared/svgOptimizer';
-import {
-  DEFAULT_OPTIMIZATION_OPTIONS,
-  type AppSection,
-  type EditorLayoutMode,
-  type OptimizationOptions,
-} from './shared/types';
+import type { AppSection } from './shared/types';
+import { StudioHostContext, webStudioHost } from './studio/host';
+import { StudioShell } from './studio/StudioShell';
 
 interface WorkspaceTab {
   id: string;
@@ -41,44 +22,25 @@ const INITIAL_TABS: WorkspaceTab[] = SAMPLE_SVGS.map((s) => ({
   initialSvg: s.svg,
 }));
 
+const BLANK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">\n  <rect x="20" y="20" width="120" height="120" rx="20" fill="#1E293B" stroke="#3B82F6" stroke-width="4" />\n  <circle cx="80" cy="80" r="28" fill="#60A5FA" />\n</svg>`;
+
 export default function App() {
   const [section, setSection] = useState<AppSection>('studio');
   const [tabs, setTabs] = useState<WorkspaceTab[]>(INITIAL_TABS);
   const [activeTabId, setActiveTabId] = useState<string>(INITIAL_TABS[0].id);
-  const [layoutMode, setLayoutMode] = useState<EditorLayoutMode>('split');
-  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [isDark, setIsDark] = useState(true);
-  const [options, setOptions] = useState<OptimizationOptions>(DEFAULT_OPTIMIZATION_OPTIONS);
-  const [splitPercent, setSplitPercent] = useState(48);
-  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
-  const [undoSnapshot, setUndoSnapshot] = useState<{ tabId: string; svg: string } | null>(null);
-
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const splitContainerRef = useRef<HTMLDivElement>(null);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? tabs[0],
     [tabs, activeTabId],
   );
 
-  // Sync Tailwind dark mode class on <html>
+  // Sync Tailwind dark mode class on <html>; the studio tokens switch with it.
   useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
-
-  // The optimizer is pure TypeScript and runs locally, so results always match the
-  // current text and options (no network round trip, no out-of-order responses).
-  const effectiveAnalysis = useMemo(
-    () => optimizeSvg(activeTab.svg, options),
-    [activeTab.svg, options],
-  );
 
   const updateActiveSvg = useCallback(
     (nextSvg: string) => {
@@ -87,69 +49,80 @@ export default function App() {
     [activeTab.id],
   );
 
-  const handleFormatXml = () => {
-    updateActiveSvg(formatSvgXml(activeTab.svg, 2));
-  };
-
-  const handleApplyOptimization = () => {
-    if (!effectiveAnalysis.originalMetrics.valid) return;
-    if (effectiveAnalysis.optimizedSvg === activeTab.svg) return;
-    setUndoSnapshot({ tabId: activeTab.id, svg: activeTab.svg });
-    updateActiveSvg(effectiveAnalysis.optimizedSvg);
-  };
-
-  const handleRevertOptimization = () => {
-    if (!undoSnapshot || undoSnapshot.tabId !== activeTab.id) return;
-    updateActiveSvg(undoSnapshot.svg);
-    setUndoSnapshot(null);
-  };
-
-  const loadSvgFile = async (file: File) => {
-    const text = await file.text();
-    const id = `file-${Date.now()}`;
-    const nextTab: WorkspaceTab = {
-      id,
-      filename: file.name || 'imported.svg',
-      svg: text,
-      initialSvg: text,
-    };
-    setTabs((prev) => [...prev, nextTab]);
+  const openTab = (filename: string, svg: string, idPrefix: string) => {
+    const id = `${idPrefix}-${Date.now()}`;
+    setTabs((prev) => [...prev, { id, filename, svg, initialSvg: svg }]);
     setActiveTabId(id);
     setSection('studio');
   };
 
-  const handleCreateBlankSvg = () => {
-    const id = `new-${Date.now()}`;
-    const starter = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">\n  <rect x="20" y="20" width="120" height="120" rx="20" fill="#1E293B" stroke="#3B82F6" stroke-width="4" />\n  <circle cx="80" cy="80" r="28" fill="#60A5FA" />\n</svg>`;
-    const nextTab: WorkspaceTab = {
-      id,
-      filename: `untitled-${tabs.length + 1}.svg`,
-      svg: starter,
-      initialSvg: starter,
-    };
-    setTabs((prev) => [...prev, nextTab]);
-    setActiveTabId(id);
+  const loadSvgFile = async (file: File) => {
+    openTab(file.name || 'imported.svg', await file.text(), 'file');
   };
 
-  // Resizable split drag handling
-  useEffect(() => {
-    if (!isDraggingSplit) return;
-    const onMove = (e: MouseEvent) => {
-      const container = splitContainerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();
-      const raw = ((e.clientX - rect.left) / rect.width) * 100;
-      setSplitPercent(Math.min(72, Math.max(28, raw)));
-    };
-    const onUp = () => setIsDraggingSplit(false);
+  const documentTabs = (
+    <>
+      {tabs.map((tab) => {
+        const isActive = tab.id === activeTab.id;
+        const isDirty = tab.svg !== tab.initialSvg;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTabId(tab.id)}
+            className={`h-8 px-3 rounded-t text-xs font-mono flex items-center gap-2 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              isActive
+                ? 'bg-vf-surface border-vf-border border-b-transparent text-vf-fg font-medium'
+                : 'border-transparent text-vf-muted hover:text-vf-fg hover:bg-vf-hover'
+            }`}
+          >
+            <span className="truncate max-w-[140px]">{tab.filename}</span>
+            {isDirty && <span className="text-[10px] text-vf-warning font-sans">Modified</span>}
+          </button>
+        );
+      })}
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-  }, [isDraggingSplit]);
+      <button
+        type="button"
+        onClick={() => openTab(`untitled-${tabs.length + 1}.svg`, BLANK_SVG, 'new')}
+        title="New SVG file"
+        className="p-1.5 ml-1 text-vf-muted hover:text-vf-fg rounded hover:bg-vf-hover cursor-pointer shrink-0"
+      >
+        <FilePlus2 className="w-3.5 h-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 ml-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+      >
+        <Upload className="w-3.5 h-3.5" />
+        Open .svg
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void loadSvgFile(file);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+
+  const themeToggle = (
+    <button
+      type="button"
+      onClick={() => setIsDark((d) => !d)}
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      className="p-1.5 rounded border border-vf-control-border bg-vf-input text-vf-muted hover:bg-vf-hover transition-colors cursor-pointer"
+    >
+      {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+    </button>
+  );
 
   return (
     <div
@@ -174,245 +147,17 @@ export default function App() {
       <TopBar activeSection={section} onSelectSection={setSection} />
 
       {section === 'studio' && (
-        <div className="flex-1 min-h-0 flex flex-col">
-          {/* VS Code Editor Tab Strip & Workspace Mode Toolbar */}
-          <div className="h-11 shrink-0 border-b border-slate-200 dark:border-[#262C36] bg-slate-100/80 dark:bg-[#11161D] px-3 flex items-center justify-between gap-4 overflow-x-auto">
-            {/* Left: Open SVG Document Tabs */}
-            <div className="flex items-center gap-1 min-w-0">
-              {tabs.map((tab) => {
-                const isActive = tab.id === activeTab.id;
-                const isDirty = tab.svg !== tab.initialSvg;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTabId(tab.id);
-                      setHighlightedLine(null);
-                    }}
-                    className={`h-8 px-3 rounded-t text-xs font-mono flex items-center gap-2 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      isActive
-                        ? 'bg-white dark:bg-[#0D1117] border-slate-200 dark:border-[#262C36] border-b-transparent text-slate-900 dark:text-white font-medium'
-                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-[#161B22]'
-                    }`}
-                  >
-                    <span className="truncate max-w-[140px]">{tab.filename}</span>
-                    {isDirty && (
-                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-sans">
-                        Modified
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={handleCreateBlankSvg}
-                title="New SVG file"
-                className="p-1.5 ml-1 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded hover:bg-slate-200/60 dark:hover:bg-[#1C222B] cursor-pointer shrink-0"
-              >
-                <FilePlus2 className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 ml-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-[#1C222B] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Open .svg
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".svg,image/svg+xml"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void loadSvgFile(file);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-
-            {/* Right: Layout Mode Switcher + Theme + Inspector Toggle */}
-            <div className="flex items-center gap-2 shrink-0">
-              <div
-                className="flex items-center p-0.5 rounded-md border border-slate-200 dark:border-[#2B323D] bg-white dark:bg-[#0D1117]"
-                role="tablist"
-                aria-label="Editor layout mode"
-              >
-                {(
-                  [
-                    { id: 'split', label: 'Split', icon: Columns2 },
-                    { id: 'code', label: 'Code', icon: Code2 },
-                    { id: 'preview', label: 'Preview', icon: Eye },
-                    { id: 'diff', label: 'Diff', icon: GitCompareArrows },
-                  ] as const
-                ).map((mode) => {
-                  const Icon = mode.icon;
-                  const active = layoutMode === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setLayoutMode(mode.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-blue-600 text-white'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {mode.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsDark((d) => !d)}
-                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-                className="p-1.5 rounded border border-slate-200 dark:border-[#2B323D] bg-white dark:bg-[#0D1117] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1C222B] transition-colors cursor-pointer"
-              >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setInspectorOpen((o) => !o)}
-                aria-label={inspectorOpen ? 'Hide optimizer panel' : 'Show optimizer panel'}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border border-slate-200 dark:border-[#2B323D] bg-white dark:bg-[#0D1117] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1C222B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {inspectorOpen ? (
-                  <PanelRightClose className="w-3.5 h-3.5" />
-                ) : (
-                  <PanelRightOpen className="w-3.5 h-3.5" />
-                )}
-                Inspector
-              </button>
-            </div>
-          </div>
-
-          {/* Main Workspace Area */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-            {/* Primary Editor / Preview / Diff Container */}
-            <div
-              ref={splitContainerRef}
-              className="flex-1 min-w-0 min-h-0 flex flex-col md:flex-row overflow-hidden"
-            >
-              {layoutMode === 'split' && (
-                <>
-                  <div
-                    style={{ width: `${splitPercent}%` }}
-                    className="hidden md:flex flex-col min-w-0 h-full"
-                  >
-                    <XmlCodeEditor
-                      value={activeTab.svg}
-                      onChange={updateActiveSvg}
-                      validationError={effectiveAnalysis.originalMetrics.error}
-                      onFormat={handleFormatXml}
-                      highlightedLine={highlightedLine}
-                    />
-                  </div>
-
-                  {/* Mobile stacked code pane */}
-                  <div className="flex md:hidden flex-col h-1/2 min-h-0 border-b border-slate-200 dark:border-[#262C36]">
-                    <XmlCodeEditor
-                      value={activeTab.svg}
-                      onChange={updateActiveSvg}
-                      validationError={effectiveAnalysis.originalMetrics.error}
-                      onFormat={handleFormatXml}
-                      highlightedLine={highlightedLine}
-                    />
-                  </div>
-
-                  {/* Resizable Sash */}
-                  <div
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="Resize XML editor and preview panes"
-                    onMouseDown={() => setIsDraggingSplit(true)}
-                    className={`hidden md:block w-1 shrink-0 cursor-col-resize transition-colors ${
-                      isDraggingSplit
-                        ? 'bg-blue-500'
-                        : 'bg-slate-200 dark:bg-[#262C36] hover:bg-blue-500/70'
-                    }`}
-                  />
-
-                  <div className="flex-1 min-w-0 h-1/2 md:h-full">
-                    <SvgPreviewCanvas
-                      svg={activeTab.svg}
-                      filename={activeTab.filename}
-                      metrics={effectiveAnalysis.originalMetrics}
-                    />
-                  </div>
-                </>
-              )}
-
-              {layoutMode === 'code' && (
-                <div className="flex-1 min-w-0 h-full">
-                  <XmlCodeEditor
-                    value={activeTab.svg}
-                    onChange={updateActiveSvg}
-                    validationError={effectiveAnalysis.originalMetrics.error}
-                    onFormat={handleFormatXml}
-                    highlightedLine={highlightedLine}
-                  />
-                </div>
-              )}
-
-              {layoutMode === 'preview' && (
-                <div className="flex-1 min-w-0 h-full">
-                  <SvgPreviewCanvas
-                    svg={activeTab.svg}
-                    filename={activeTab.filename}
-                    metrics={effectiveAnalysis.originalMetrics}
-                  />
-                </div>
-              )}
-
-              {layoutMode === 'diff' && (
-                <div className="flex-1 min-w-0 h-full">
-                  <DiffViewerPane
-                    originalSvg={activeTab.svg}
-                    optimizedSvg={effectiveAnalysis.optimizedSvg}
-                    originalMetrics={effectiveAnalysis.originalMetrics}
-                    optimizedMetrics={effectiveAnalysis.optimizedMetrics}
-                    onApplyOptimized={handleApplyOptimization}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Docked Optimization & Elements Inspector */}
-            {inspectorOpen && (
-              <OptimizerInspector
-                options={options}
-                onChangeOptions={setOptions}
-                passes={effectiveAnalysis.passes}
-                originalMetrics={effectiveAnalysis.originalMetrics}
-                optimizedMetrics={effectiveAnalysis.optimizedMetrics}
-                canApply={
-                  effectiveAnalysis.originalMetrics.valid &&
-                  effectiveAnalysis.optimizedSvg !== activeTab.svg
-                }
-                canRevert={undoSnapshot?.tabId === activeTab.id}
-                onApply={handleApplyOptimization}
-                onRevert={handleRevertOptimization}
-                tree={effectiveAnalysis.tree}
-                onSelectElementLine={(line) => {
-                  setHighlightedLine(line);
-                  if (layoutMode === 'preview') setLayoutMode('split');
-                }}
-              />
-            )}
-          </div>
-        </div>
+        <StudioHostContext.Provider value={webStudioHost}>
+          <StudioShell
+            variant="full"
+            documentKey={activeTab.id}
+            filename={activeTab.filename}
+            text={activeTab.svg}
+            onChangeText={updateActiveSvg}
+            toolbarStart={documentTabs}
+            toolbarEnd={themeToggle}
+          />
+        </StudioHostContext.Provider>
       )}
 
       {section === 'extension' && <ExtensionBlueprintView />}

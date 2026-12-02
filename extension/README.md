@@ -1,11 +1,13 @@
 # VectorForge SVG Studio
 
-Open `.svg` files in a split view: an XML source editor next to a live preview, with a built-in optimizer and a before/after diff.
+Open `.svg` files in a split view: an XML source editor next to a live preview, with a built-in optimizer and a before/after diff. The studio follows your VS Code color theme.
 
 ## Features
 
 - **Custom editor for `*.svg`**: edits in the XML pane are written straight to the underlying document, so undo, save and dirty state work as usual.
-- **Layouts**: `split`, `code`, `preview` and `diff`.
+- **Layouts**: `split`, `code`, `preview` and `diff`. In narrow editor groups the split stacks vertically and the inspector opens as an overlay.
+- **Inspector**: optimizer presets and passes with per-pass byte savings, plus an element tree that jumps to the element's line.
+- **Export**: save a PNG (2x) render or an SVG copy next to the file.
 - **Optimizer**: strips comments, editor metadata (Inkscape, Sketch, Illustrator), rounds coordinates, compacts path data and removes redundant default attributes. Preview the diff and byte savings before applying.
 - **Quick switch**: title-bar buttons toggle between the studio and VS Code's built-in text editor.
 

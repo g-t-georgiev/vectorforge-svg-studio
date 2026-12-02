@@ -7,7 +7,7 @@ The repository ships two targets built from a shared TypeScript toolchain powere
 1. **Web Companion App (`src/` + `server.ts`)**: Express + React + Tailwind studio for opening, editing, inspecting, optimizing, and exporting `.svg` files in the browser.
 2. **VS Code Extension (`extension/`)**: `CustomTextEditorProvider` for `*.svg` with `editor/title` quick-switching to the built-in text editor, a nonce-based CSP webview, and `WorkspaceEdit` synchronization.
 
-Both targets use the same optimizer (`src/shared/svgOptimizer.ts`), so they produce identical output. Because the extension imports it from `src/shared/`, the extension is built from the repository root, not from `extension/` alone.
+Both targets render the same studio UI (`src/studio/`: `StudioShell`, the code editor, preview canvas, inspector and diff) and use the same optimizer (`src/shared/svgOptimizer.ts`), so they look alike and produce identical output. The web app uses the `full` variant; the extension uses the denser `compact` variant, and both adapt to their measured width (the split stacks and the inspector becomes an overlay in narrow panes). Colors come from `--vf-*` design tokens (`src/studio/theme.css`): `src/studio/themes/web.css` supplies the web palette and `src/studio/themes/vscode.css` maps them to the user's VS Code theme. Because the extension imports these sources from `src/`, it is built from the repository root, not from `extension/` alone.
 
 ---
 

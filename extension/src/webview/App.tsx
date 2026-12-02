@@ -1,47 +1,69 @@
-import { useEffect, useMemo, useState } from 'react';
-import { svgToDataUri } from '../../../src/shared/svgPreview.ts';
-import type { ExtensionMessage, LayoutMode, WebviewMessage } from '../shared/protocol';
+import { useCallback, useEffect, useState } from 'react';
+import { FileCode2 } from 'lucide-react';
+import { DEFAULT_OPTIMIZATION_OPTIONS } from '../../../src/shared/types.ts';
+import { StudioHostContext, type StudioHost } from '../../../src/studio/host.ts';
+import { StudioShell, type StudioUiState } from '../../../src/studio/StudioShell.tsx';
+import type { ExtensionMessage, WebviewMessage } from '../shared/protocol';
+
+interface PersistedState {
+  ui?: StudioUiState;
+}
 
 declare function acquireVsCodeApi(): {
   postMessage: (message: WebviewMessage) => void;
+  getState: () => PersistedState | undefined;
+  setState: (state: PersistedState) => void;
 };
 
 const vscode = acquireVsCodeApi();
 
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+const vscodeStudioHost: StudioHost = {
+  kind: 'vscode',
+  exportFile: async ({ data, suggestedName }) => {
+    vscode.postMessage({ type: 'file:export', suggestedName, base64: await blobToBase64(data) });
+  },
+};
+
+interface OpenDocument {
+  uri: string;
+  fileName: string;
+  initialUi: Partial<StudioUiState>;
+}
+
 export function App() {
-  const [fileName, setFileName] = useState('untitled.svg');
-  const [code, setCode] = useState('');
-  const [layout, setLayout] = useState<LayoutMode>('split');
-  const [floatPrecision, setFloatPrecision] = useState(2);
-  const [optimizedInfo, setOptimizedInfo] = useState<{
-    svg: string;
-    originalBytes: number;
-    optimizedBytes: number;
-    error: string | null;
-  } | null>(null);
-  // Rendered via <img>, so SVG <style>/ids cannot leak into the webview UI.
-  const previewSrc = useMemo(() => svgToDataUri(code), [code]);
+  const [doc, setDoc] = useState<OpenDocument | null>(null);
+  const [text, setText] = useState('');
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<ExtensionMessage>) => {
       const msg = event.data;
       switch (msg.type) {
-        case 'document:init':
-          setFileName(msg.fileName);
-          setCode(msg.content);
-          setLayout(msg.defaultLayout);
-          setFloatPrecision(msg.floatPrecision);
-          break;
-        case 'document:externalChange':
-          setCode(msg.content);
-          break;
-        case 'optimize:result':
-          setOptimizedInfo({
-            svg: msg.optimizedSvg,
-            originalBytes: msg.originalBytes,
-            optimizedBytes: msg.optimizedBytes,
-            error: msg.error,
+        case 'document:init': {
+          // UI state saved by this webview wins over the configured defaults.
+          const saved = vscode.getState()?.ui;
+          setDoc({
+            uri: msg.uri,
+            fileName: msg.fileName,
+            initialUi: saved ?? {
+              layoutMode: msg.defaultLayout,
+              options: { ...DEFAULT_OPTIMIZATION_OPTIONS, floatPrecision: msg.floatPrecision },
+            },
           });
+          setText(msg.content);
+          break;
+        }
+        case 'document:externalChange':
+          setText(msg.content);
           break;
       }
     };
@@ -51,118 +73,50 @@ export function App() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const handleCodeChange = (next: string) => {
-    setCode(next);
+  // The TextDocument is the source of truth: every change (typing, Format XML, applying
+  // an optimization) goes to the extension as an edit, so VS Code undo/redo and save work.
+  const handleChangeText = useCallback((next: string) => {
+    setText(next);
     vscode.postMessage({ type: 'document:edit', content: next });
-  };
+  }, []);
 
-  const requestOptimize = () => {
-    vscode.postMessage({
-      type: 'optimize:request',
-      content: code,
-      settings: {
-        removeComments: true,
-        stripMetadata: true,
-        roundPrecision: true,
-        floatPrecision,
-        minifyPaths: true,
-        preferViewBox: false,
-      },
-    });
-    setLayout('diff');
-  };
+  const handleUiStateChange = useCallback((ui: StudioUiState) => {
+    vscode.setState({ ui });
+  }, []);
+
+  if (!doc) {
+    return null;
+  }
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-(--vscode-editor-background,#0d1117) text-(--vscode-editor-foreground,#e6edf3)">
-      <header className="h-10 shrink-0 px-3 border-b border-(--vscode-panel-border,#262c36) flex items-center justify-between gap-4">
-        <span className="text-xs font-mono truncate">{fileName}</span>
-
-        <div className="flex items-center gap-1">
-          {(['split', 'code', 'preview', 'diff'] as LayoutMode[]).map((mode) => (
+    <StudioHostContext.Provider value={vscodeStudioHost}>
+      <div className="h-full flex flex-col">
+        <StudioShell
+          variant="compact"
+          documentKey={doc.uri}
+          filename={doc.fileName}
+          text={text}
+          onChangeText={handleChangeText}
+          initialUiState={doc.initialUi}
+          onUiStateChange={handleUiStateChange}
+          toolbarStart={
+            <span className="px-1 text-xs font-mono text-vf-muted truncate" title={doc.fileName}>
+              {doc.fileName}
+            </span>
+          }
+          toolbarEnd={
             <button
-              key={mode}
               type="button"
-              onClick={() => setLayout(mode)}
-              className={`px-2.5 py-1 text-xs rounded capitalize cursor-pointer ${
-                layout === mode
-                  ? 'bg-(--vscode-button-background,#2563eb) text-(--vscode-button-foreground,#ffffff)'
-                  : 'opacity-75 hover:opacity-100'
-              }`}
+              onClick={() => vscode.postMessage({ type: 'editor:openNativeText' })}
+              title="Open in the VS Code text editor"
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium rounded border border-vf-control-border bg-vf-input text-vf-fg hover:bg-vf-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {mode}
+              <FileCode2 className="w-3.5 h-3.5" />
+              <span className="hidden @3xl:inline">Text Editor</span>
             </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={requestOptimize}
-            className="px-2.5 py-1 text-xs rounded bg-(--vscode-button-background,#2563eb) text-(--vscode-button-foreground,#ffffff) cursor-pointer"
-          >
-            Optimize
-          </button>
-          <button
-            type="button"
-            onClick={() => vscode.postMessage({ type: 'editor:openNativeText' })}
-            className="px-2.5 py-1 text-xs rounded border border-(--vscode-panel-border,#262c36) cursor-pointer"
-          >
-            Native XML
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1 min-h-0 flex overflow-hidden">
-        {(layout === 'split' || layout === 'code') && (
-          <textarea
-            value={code}
-            onChange={(e) => handleCodeChange(e.target.value)}
-            spellCheck={false}
-            className="flex-1 h-full p-3 font-mono text-xs leading-relaxed bg-transparent border-r border-(--vscode-panel-border,#262c36) resize-none focus:outline-none"
-          />
-        )}
-
-        {(layout === 'split' || layout === 'preview') && (
-          <div className="flex-1 h-full flex items-center justify-center p-6 overflow-auto">
-            <img src={previewSrc} alt={fileName} className="max-w-full max-h-full" />
-          </div>
-        )}
-
-        {layout === 'diff' && (
-          <div className="flex-1 h-full p-4 overflow-auto space-y-4">
-            {optimizedInfo?.error ? (
-              <p className="text-xs text-(--vscode-errorForeground,#f85149)">
-                Cannot optimize: {optimizedInfo.error}
-              </p>
-            ) : optimizedInfo ? (
-              <>
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span>
-                    {optimizedInfo.originalBytes} B -&gt; {optimizedInfo.optimizedBytes} B
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      vscode.postMessage({
-                        type: 'optimize:apply',
-                        optimizedContent: optimizedInfo.svg,
-                      })
-                    }
-                    className="px-3 py-1 rounded bg-(--vscode-button-background,#2563eb) text-(--vscode-button-foreground,#ffffff) cursor-pointer"
-                  >
-                    Apply Optimization
-                  </button>
-                </div>
-                <pre className="p-3 rounded border border-(--vscode-panel-border,#262c36) font-mono text-xs overflow-auto">
-                  {optimizedInfo.svg}
-                </pre>
-              </>
-            ) : (
-              <p className="text-xs opacity-75">Click Optimize to inspect byte savings.</p>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
+          }
+        />
+      </div>
+    </StudioHostContext.Provider>
   );
 }
