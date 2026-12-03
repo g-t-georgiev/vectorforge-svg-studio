@@ -11,3 +11,5 @@ extension/dist/
 .env*
 !.env.example
 test-results/
+_site/
+.pages-work/

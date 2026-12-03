@@ -1,0 +1,87 @@
+name: Pages
+
+# Publishes the web app to GitHub Pages: a landing page listing every active branch, and
+# each branch's build under /b/<branch>/ (see scripts/pages/build-site.ts).
+#
+# The github-pages environment only accepts deployments from the default branch, so a
+# push to any other branch dispatches this workflow on the default branch, which then
+# rebuilds the whole site. Branch deletions run on the default branch already.
+on:
+  push:
+    branches: ['**']
+  delete:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Request a site rebuild
+    if: github.event_name == 'push' && github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # Until this workflow exists on the default branch there is nothing to dispatch.
+      - run: |
+          if ! gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH"; then
+            echo "::notice::pages.yml is not on $DEFAULT_BRANCH yet; skipping the site rebuild."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+  build:
+    name: Build all branches
+    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Each run rebuilds every branch, so only the newest run matters.
+    concurrency:
+      group: pages-build
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Vite+ tooling needs Node >= 22.18
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Fetch all branches
+        run: git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+
+      - name: Build the site
+        run: bun run scripts/pages/build-site.ts
+        env:
+          SITE_DIR: _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
