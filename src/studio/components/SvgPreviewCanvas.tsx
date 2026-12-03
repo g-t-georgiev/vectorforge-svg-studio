@@ -9,6 +9,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { ensureSvgNamespaces } from '../../shared/svgPreview';
+import type { ElementGesture } from '../../shared/svgTransform';
 import type { PreviewBackground, SvgMetrics } from '../../shared/types';
 import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from '../canvas/LiveSvgStage';
 import { useStudioHost } from '../host';
@@ -22,6 +23,9 @@ interface SvgPreviewCanvasProps {
   /** Tag of the selected element, for the readout. */
   selectedElementTag: string | null;
   onSelectElement: (id: string | null) => void;
+  /** A finished canvas move/resize/rotate; the shell turns it into TextChanges. */
+  onElementGesture: (id: string, gesture: ElementGesture) => void;
+  onDeleteElement: (id: string) => void;
 }
 
 const DEFAULT_VIEWPORT: Viewport = { zoom: 1, pan: { x: 0, y: 0 } };
@@ -44,6 +48,8 @@ export function SvgPreviewCanvas({
   selectedElementId,
   selectedElementTag,
   onSelectElement,
+  onElementGesture,
+  onDeleteElement,
 }: SvgPreviewCanvasProps) {
   const host = useStudioHost();
   const [lastValidSvg, setLastValidSvg] = useState(svg);
@@ -251,6 +257,8 @@ export function SvgPreviewCanvas({
           onViewportChange={setViewport}
           selectedId={selectedElementId}
           onSelect={onSelectElement}
+          onGesture={onElementGesture}
+          onDelete={onDeleteElement}
           onPointerUserPoint={setPointer}
           onSelectionBox={handleSelectionBox}
           onScaleChange={setScale}

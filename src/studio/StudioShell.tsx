@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { findElementAtOffset, findElementById } from '../shared/svgSource';
 import { formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
+import { deleteElementChange, gestureChanges, type ElementGesture } from '../shared/svgTransform';
 import { diffText, type TextChange } from '../shared/textChanges';
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
@@ -156,6 +157,27 @@ export function StudioShell({
     [analysis.tree],
   );
 
+  /** Canvas gestures become one TextChange list each, so each is one undo step. */
+  const handleElementGesture = useCallback(
+    (id: string, gesture: ElementGesture) => {
+      const node = findElementById(analysis.tree, id);
+      if (!node) return;
+      const changes = gestureChanges(node, text, gesture);
+      if (changes.length > 0) onEdit(changes);
+    },
+    [analysis.tree, text, onEdit],
+  );
+
+  const handleDeleteElement = useCallback(
+    (id: string) => {
+      const node = findElementById(analysis.tree, id);
+      if (!node) return;
+      setSelectedElementId(null);
+      onEdit([deleteElementChange(node, text)]);
+    },
+    [analysis.tree, text, onEdit],
+  );
+
   const handleCursorChange = useCallback(
     (offset: number) => {
       setSelectedElementId(findElementAtOffset(analysis.tree, offset)?.id ?? null);
@@ -226,6 +248,8 @@ export function StudioShell({
       selectedElementId={selectedElementId}
       selectedElementTag={selectedElement?.tag ?? null}
       onSelectElement={selectElement}
+      onElementGesture={handleElementGesture}
+      onDeleteElement={handleDeleteElement}
     />
   );
 
