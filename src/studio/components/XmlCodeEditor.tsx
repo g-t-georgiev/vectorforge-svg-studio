@@ -54,8 +54,8 @@ export function XmlCodeEditor({
       extensions: studioEditorExtensions({
         undoHistory,
         onUpdate: (update: ViewUpdate) => {
+          const fromHost = update.transactions.some((tr) => tr.annotation(externalSync));
           if (update.docChanged) {
-            const fromHost = update.transactions.some((tr) => tr.annotation(externalSync));
             if (!fromHost) {
               const changes: TextChange[] = [];
               update.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
@@ -68,7 +68,9 @@ export function XmlCodeEditor({
             const head = update.state.selection.main.head;
             const line = update.state.doc.lineAt(head);
             setCursorPos({ line: line.number, col: head - line.from + 1 });
-            onCursorChangeRef.current?.(head);
+            // A cursor carried along by an edit made elsewhere (canvas gesture, delete,
+            // Format) is not the user picking an element, so it does not change selection.
+            if (!fromHost) onCursorChangeRef.current?.(head);
           }
         },
       }),
