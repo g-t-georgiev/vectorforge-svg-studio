@@ -5,12 +5,18 @@ import {
   Frame,
   Image as ImageIcon,
   Maximize2,
+  Circle,
+  MousePointer2,
+  PenTool,
+  Slash,
+  Square,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { ensureSvgNamespaces } from '../../shared/svgPreview';
 import type { ElementGesture } from '../../shared/svgTransform';
 import type { PreviewBackground, SvgMetrics } from '../../shared/types';
+import type { DrawTool } from '../canvas/drawTools';
 import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from '../canvas/LiveSvgStage';
 import { useStudioHost } from '../host';
 
@@ -26,7 +32,25 @@ interface SvgPreviewCanvasProps {
   /** A finished canvas move/resize/rotate; the shell turns it into TextChanges. */
   onElementGesture: (id: string, gesture: ElementGesture) => void;
   onDeleteElement: (id: string) => void;
+  onReorderElement: (id: string, direction: -1 | 1) => void;
+  /** Appends a drawn element (markup) to `parentId`. */
+  onInsertElement: (parentId: string, markup: string) => void;
 }
+
+const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Square }> = [
+  { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
+  { id: 'rect', label: 'Rectangle', key: 'R', icon: Square },
+  { id: 'ellipse', label: 'Ellipse', key: 'E', icon: Circle },
+  { id: 'line', label: 'Line', key: 'L', icon: Slash },
+  { id: 'pen', label: 'Pen', key: 'P', icon: PenTool },
+];
+
+const TOOL_HINTS: Partial<Record<DrawTool, string>> = {
+  rect: 'Drag to draw · Shift: square · Alt: from center',
+  ellipse: 'Drag to draw · Shift: circle · Alt: from center',
+  line: 'Drag to draw · Shift: 45° steps',
+  pen: 'Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels',
+};
 
 const DEFAULT_VIEWPORT: Viewport = { zoom: 1, pan: { x: 0, y: 0 } };
 
@@ -50,7 +74,10 @@ export function SvgPreviewCanvas({
   onSelectElement,
   onElementGesture,
   onDeleteElement,
+  onReorderElement,
+  onInsertElement,
 }: SvgPreviewCanvasProps) {
+  const [tool, setTool] = useState<DrawTool>('select');
   const host = useStudioHost();
   const [lastValidSvg, setLastValidSvg] = useState(svg);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
@@ -259,10 +286,47 @@ export function SvgPreviewCanvas({
           onSelect={onSelectElement}
           onGesture={onElementGesture}
           onDelete={onDeleteElement}
+          onReorder={onReorderElement}
+          tool={tool}
+          onToolChange={setTool}
+          onInsert={onInsertElement}
           onPointerUserPoint={setPointer}
           onSelectionBox={handleSelectionBox}
           onScaleChange={setScale}
         />
+
+        {/* Tool rail */}
+        <div
+          role="toolbar"
+          aria-label="Drawing tools"
+          aria-orientation="vertical"
+          className="absolute top-3 left-3 flex flex-col gap-0.5 p-0.5 rounded-md border border-vf-border bg-vf-surface/90 shadow-sm"
+        >
+          {TOOLS.map(({ id, label, key, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tool === id}
+              title={`${label} (${key})`}
+              aria-label={label}
+              onClick={() => setTool(id)}
+              className={`p-1.5 rounded cursor-pointer transition-colors ${
+                tool === id
+                  ? 'bg-vf-accent text-vf-accent-fg'
+                  : 'text-vf-muted hover:text-vf-fg hover:bg-vf-hover'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
+        {TOOL_HINTS[tool] && (
+          <div className="absolute top-3 left-14 right-3 flex pointer-events-none">
+            <span className="max-w-full truncate px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted">
+              {TOOL_HINTS[tool]}
+            </span>
+          </div>
+        )}
 
         {/* Quiet corner readout */}
         <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] font-mono tabular-nums text-vf-muted pointer-events-none flex items-center gap-2 overflow-hidden whitespace-nowrap">

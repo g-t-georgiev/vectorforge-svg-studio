@@ -15,7 +15,20 @@ import {
   PanelRightClose,
   PanelRightOpen,
 } from 'lucide-react';
-import { findElementAtOffset, findElementById } from '../shared/svgSource';
+import {
+  insertChildChange,
+  isHidden,
+  setHiddenChanges,
+  setPropertyChanges,
+  siblingOf,
+  swapSiblingsChanges,
+} from '../shared/svgDocumentEdits';
+import {
+  findElementAtOffset,
+  findElementById,
+  removeAttributeChange,
+  setAttributeChange,
+} from '../shared/svgSource';
 import { formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
 import { deleteElementChange, gestureChanges, type ElementGesture } from '../shared/svgTransform';
 import { diffText, type TextChange } from '../shared/textChanges';
@@ -25,7 +38,7 @@ import {
   type OptimizationOptions,
 } from '../shared/types';
 import { DiffViewerPane } from './components/DiffViewerPane';
-import { OptimizerInspector } from './components/OptimizerInspector';
+import { Inspector, type InspectorTab } from './components/Inspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
 import { XmlCodeEditor, type RevealRequest } from './components/XmlCodeEditor';
 import { useStudioHost } from './host';
@@ -43,6 +56,7 @@ export interface StudioUiState {
   layoutMode: EditorLayoutMode;
   inspectorOpen: boolean;
   splitPercent: number;
+  inspectorTab?: InspectorTab;
   options: OptimizationOptions;
 }
 
@@ -102,6 +116,9 @@ export function StudioShell({
     initialUiState?.options ?? DEFAULT_OPTIMIZATION_OPTIONS,
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>(
+    initialUiState?.inspectorTab ?? 'layers',
+  );
   /** Element selected in the inspector or under the code cursor (SvgElementNode.id). */
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealRequest | null>(null);
@@ -122,8 +139,8 @@ export function StudioShell({
   }, [documentKey]);
 
   useEffect(() => {
-    onUiStateChange?.({ layoutMode, inspectorOpen, splitPercent, options });
-  }, [onUiStateChange, layoutMode, inspectorOpen, splitPercent, options]);
+    onUiStateChange?.({ layoutMode, inspectorOpen, splitPercent, options, inspectorTab });
+  }, [onUiStateChange, layoutMode, inspectorOpen, splitPercent, options, inspectorTab]);
 
   // The optimizer is pure TypeScript and runs locally in both hosts, so results always
   // match the current text and options.
@@ -167,6 +184,46 @@ export function StudioShell({
     },
     [analysis.tree, text, onEdit],
   );
+
+  /** Swaps the element with its previous (-1) or next (+1) sibling; selection follows it. */
+  const handleReorder = useCallback(
+    (id: string, direction: -1 | 1) => {
+      const node = findElementById(analysis.tree, id);
+      const sibling = node ? siblingOf(analysis.tree, node, direction) : null;
+      if (!node || !sibling) return;
+      onEdit(swapSiblingsChanges(node, sibling, text));
+      setSelectedElementId(sibling.id);
+    },
+    [analysis.tree, text, onEdit],
+  );
+
+  /** Appends a drawn element to `parentId` and selects it. */
+  const handleInsertElement = useCallback(
+    (parentId: string, markup: string) => {
+      const parent = findElementById(analysis.tree, parentId);
+      if (!parent) return;
+      const { change, childId } = insertChildChange(parent, text, markup);
+      onEdit([change]);
+      setSelectedElementId(childId);
+    },
+    [analysis.tree, text, onEdit],
+  );
+
+  const handleSetProperty = (prop: string, value: string | null) => {
+    if (!selectedElement) return;
+    const changes = setPropertyChanges(selectedElement, text, prop, value);
+    if (changes.length > 0) onEdit(changes);
+  };
+
+  const handleSetAttribute = (name: string, value: string | null) => {
+    if (!selectedElement) return;
+    if (value === null) {
+      const removed = removeAttributeChange(selectedElement, name, text);
+      if (removed) onEdit([removed]);
+    } else if (selectedElement.attributes[name] !== value) {
+      onEdit([setAttributeChange(selectedElement, name, value)]);
+    }
+  };
 
   const handleDeleteElement = useCallback(
     (id: string) => {
@@ -250,6 +307,8 @@ export function StudioShell({
       onSelectElement={selectElement}
       onElementGesture={handleElementGesture}
       onDeleteElement={handleDeleteElement}
+      onReorderElement={handleReorder}
+      onInsertElement={handleInsertElement}
     />
   );
 
@@ -372,21 +431,35 @@ export function StudioShell({
                 : 'absolute inset-y-0 right-0 z-20 w-[min(20rem,88%)] border-l border-vf-border shadow-2xl min-h-0'
             }
           >
-            <OptimizerInspector
-              options={options}
-              onChangeOptions={setOptions}
-              passes={analysis.passes}
-              originalMetrics={analysis.originalMetrics}
-              optimizedMetrics={analysis.optimizedMetrics}
-              canApply={canApply}
-              canRevert={canRevert}
-              onApply={handleApplyOptimization}
-              onRevert={handleRevertOptimization}
+            <Inspector
+              tab={inspectorTab}
+              onTabChange={setInspectorTab}
+              elementCount={analysis.originalMetrics.elementCount}
               tree={analysis.tree}
-              selectedElement={selectedElement}
-              onSelectElement={(node) => {
-                selectElement(node.id);
-                if (layoutMode === 'diff') setLayoutMode('split');
+              selected={selectedElement}
+              layers={{
+                onSelect: (node) => {
+                  selectElement(node.id);
+                  if (layoutMode === 'diff') setLayoutMode('split');
+                },
+                onToggleHidden: (node) => onEdit(setHiddenChanges(node, text, !isHidden(node))),
+                onMove: (node, direction) => handleReorder(node.id, direction),
+              }}
+              properties={{
+                onSetProperty: handleSetProperty,
+                onSetAttribute: handleSetAttribute,
+                onDelete: () => selectedElement && handleDeleteElement(selectedElement.id),
+              }}
+              optimize={{
+                options,
+                onChangeOptions: setOptions,
+                passes: analysis.passes,
+                originalMetrics: analysis.originalMetrics,
+                optimizedMetrics: analysis.optimizedMetrics,
+                canApply,
+                canRevert,
+                onApply: handleApplyOptimization,
+                onRevert: handleRevertOptimization,
               }}
             />
           </div>

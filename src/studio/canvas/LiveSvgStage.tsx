@@ -17,6 +17,7 @@ import {
   toggleNode,
   type NodeModel,
 } from '../../shared/nodeEditing';
+import { elementMarkup } from '../../shared/svgDocumentEdits';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
 import { useElementSize } from '../useElementSize';
 import {
@@ -36,7 +37,16 @@ import {
   type Rect,
   type ResizeHandleKey,
 } from './canvasGeometry';
-import { SOURCE_ID_ATTR, sanitizeSvgForCanvas } from './sanitizeSvg';
+import {
+  dedupeAnchors,
+  DRAW_FILL,
+  DRAW_STROKE,
+  penPathData,
+  shapeFromDrag,
+  type DrawTool,
+  type PenAnchor,
+} from './drawTools';
+import { SOURCE_ID_ATTR, SVG_NS, sanitizeSvgForCanvas } from './sanitizeSvg';
 
 export interface Viewport {
   /** Multiplier on top of the fit-to-stage size. */
@@ -61,6 +71,13 @@ interface LiveSvgStageProps {
   /** A finished move/resize/rotate of element `id` (one undo step). */
   onGesture: (id: string, gesture: ElementGesture) => void;
   onDelete: (id: string) => void;
+  /** Swaps the element with its previous (-1) or next (+1) sibling. */
+  onReorder: (id: string, direction: -1 | 1) => void;
+  /** Active drawing tool; 'select' is the normal editing mode. */
+  tool: DrawTool;
+  onToolChange: (tool: DrawTool) => void;
+  /** Appends new element markup as the last child of `parentId`. */
+  onInsert: (parentId: string, markup: string) => void;
   /** Pointer position in the root <svg>'s user units (null when outside). */
   onPointerUserPoint?: (point: { x: number; y: number } | null) => void;
   /** Size of the selected element's box in its own user units, for the readout. */
@@ -102,6 +119,17 @@ interface SelectionOverlay {
 /** Tags whose points can be edited one by one. */
 const NODE_EDITABLE = new Set(['path', 'polygon', 'polyline', 'line']);
 const NODE_ATTRIBUTES = ['d', 'points', 'x1', 'y1', 'x2', 'y2'];
+/** Elements new shapes can be drawn into. */
+const CONTAINERS = new Set(['svg', 'g', 'a', 'switch']);
+/** Clicking within this many pixels of the first pen anchor closes the path. */
+const CLOSE_PATH_PX = 8;
+const TOOL_KEYS: Record<string, DrawTool> = {
+  v: 'select',
+  r: 'rect',
+  e: 'ellipse',
+  l: 'line',
+  p: 'pen',
+};
 /** How close (px) a double-click must be to the outline to add a node. */
 const INSERT_NODE_PX = 8;
 
@@ -220,6 +248,10 @@ export function LiveSvgStage({
   onSelect,
   onGesture,
   onDelete,
+  onReorder,
+  tool,
+  onToolChange,
+  onInsert,
   onPointerUserPoint,
   onSelectionBox,
   onScaleChange,
@@ -237,6 +269,25 @@ export function LiveSvgStage({
   const gestureRef = useRef<Gesture | null>(null);
   /** Node-edit mode for the selected element, and the selected node within it. */
   const [nodeEdit, setNodeEdit] = useState<{ id: string; key: string | null } | null>(null);
+  /** Shape being dragged out with the rect/ellipse/line tool. */
+  const drawRef = useRef<{
+    tool: 'rect' | 'ellipse' | 'line';
+    pointerId: number;
+    parentId: string;
+    parentEl: Element;
+    ctm: DOMMatrix;
+    start: Point;
+    temp: Element | null;
+  } | null>(null);
+  /** Path being placed with the pen tool. */
+  const penRef = useRef<{
+    parentId: string;
+    ctm: DOMMatrix;
+    anchors: PenAnchor[];
+    temp: SVGPathElement;
+    dragging: number | null;
+  } | null>(null);
+  const [penMarks, setPenMarks] = useState<Point[]>([]);
   const nodeEditRef = useRef(nodeEdit);
   nodeEditRef.current = nodeEdit;
   const spaceDownRef = useRef(false);
@@ -284,6 +335,82 @@ export function LiveSvgStage({
     holdPreview(() => restoreAttributes(el, original));
     onGesture(id, { kind: 'attributes', values });
   };
+
+  /**
+   * Where a drawn shape goes: into the selected group (or <svg>), next to the selected
+   * element otherwise, and into the root when nothing is selected.
+   */
+  const insertionParent = (): { id: string; el: SVGGraphicsElement } | null => {
+    let id: string | null = selectedId;
+    while (id) {
+      const el = findEl(id);
+      if (el instanceof SVGGraphicsElement && CONTAINERS.has(el.localName)) return { id, el };
+      const dot = id.lastIndexOf('.');
+      id = dot === -1 ? null : id.slice(0, dot);
+    }
+    return rootSvgRef.current ? { id: '0', el: rootSvgRef.current } : null;
+  };
+
+  /** About two screen pixels in the parent's units, rounded to a tidy number. */
+  const strokeWidthFor = (ctm: DOMMatrix): number => {
+    const v = inverseVector(ctm, { x: 2, y: 0 });
+    return Math.max(0.01, Math.round(Math.hypot(v.x, v.y) * 100) / 100);
+  };
+
+  const updatePenMarks = () => {
+    const pen = penRef.current;
+    const stage = stageRef.current;
+    if (!pen || !stage) {
+      setPenMarks([]);
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    setPenMarks(
+      pen.anchors.map((a) => {
+        const q = new DOMPoint(a.p.x, a.p.y).matrixTransform(pen.ctm);
+        return { x: q.x - rect.left, y: q.y - rect.top };
+      }),
+    );
+  };
+
+  const cancelPen = () => {
+    penRef.current?.temp.remove();
+    penRef.current = null;
+    setPenMarks([]);
+  };
+
+  /** Writes the pen path (if it has at least two anchors) and returns to Select. */
+  const finishPen = (closed: boolean) => {
+    const pen = penRef.current;
+    if (!pen) return;
+    const twoPx = inverseVector(pen.ctm, { x: 2, y: 0 });
+    const anchors = dedupeAnchors(pen.anchors, Math.hypot(twoPx.x, twoPx.y));
+    cancelPen();
+    if (anchors.length >= 2) {
+      onInsert(
+        pen.parentId,
+        elementMarkup('path', {
+          d: penPathData(anchors, closed),
+          fill: closed ? DRAW_FILL : 'none',
+          stroke: DRAW_STROKE,
+          'stroke-width': String(strokeWidthFor(pen.ctm)),
+          'stroke-linejoin': 'round',
+          'stroke-linecap': 'round',
+        }),
+      );
+    }
+    onToolChange('select');
+  };
+
+  // Switching tools abandons an unfinished pen path or shape.
+  useEffect(() => {
+    if (tool !== 'pen') cancelPen();
+    drawRef.current?.temp?.remove();
+    drawRef.current = null;
+    setHoverId(null);
+    if (tool !== 'select') setNodeEdit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool]);
 
   // Leaving the element (selecting another, deselecting) leaves node-edit mode.
   useEffect(() => {
@@ -541,6 +668,49 @@ export function LiveSvgStage({
       return;
     }
 
+    if (tool !== 'select') {
+      const parent = penRef.current ? null : insertionParent();
+      if (tool === 'pen') {
+        let pen = penRef.current;
+        if (!pen) {
+          const ctm = parent?.el.getScreenCTM();
+          if (!parent || !ctm) return;
+          const temp = document.createElementNS(SVG_NS, 'path');
+          temp.setAttribute('fill', 'none');
+          temp.setAttribute('stroke', DRAW_STROKE);
+          temp.setAttribute('stroke-width', String(strokeWidthFor(ctm)));
+          parent.el.appendChild(temp);
+          pen = { parentId: parent.id, ctm, anchors: [], temp, dragging: null };
+          penRef.current = pen;
+        }
+        const first = pen.anchors[0];
+        if (first && pen.anchors.length >= 2) {
+          const q = new DOMPoint(first.p.x, first.p.y).matrixTransform(pen.ctm);
+          if (Math.hypot(q.x - e.clientX, q.y - e.clientY) <= CLOSE_PATH_PX) {
+            finishPen(true);
+            return;
+          }
+        }
+        pen.anchors.push({ p: toLocal(pen.ctm, e.clientX, e.clientY), out: null });
+        pen.dragging = e.pointerId;
+        pen.temp.setAttribute('d', penPathData(pen.anchors, false));
+        updatePenMarks();
+        return;
+      }
+      const ctm = parent?.el.getScreenCTM();
+      if (!parent || !ctm) return;
+      drawRef.current = {
+        tool,
+        pointerId: e.pointerId,
+        parentId: parent.id,
+        parentEl: parent.el,
+        ctm,
+        start: toLocal(ctm, e.clientX, e.clientY),
+        temp: null,
+      };
+      return;
+    }
+
     const nodeKey = nodeUnder(e);
     const editing = nodeEditRef.current;
     if (nodeKey && editing && editing.id === selectedId) {
@@ -613,6 +783,42 @@ export function LiveSvgStage({
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     onPointerUserPoint?.(userPoint(e.clientX, e.clientY));
+
+    const draw = drawRef.current;
+    if (draw && draw.pointerId === e.pointerId) {
+      const shape = shapeFromDrag(draw.tool, draw.start, toLocal(draw.ctm, e.clientX, e.clientY), {
+        constrain: e.shiftKey,
+        fromCenter: e.altKey,
+        minSize: 0,
+        strokeWidth: strokeWidthFor(draw.ctm),
+      });
+      draw.temp?.remove();
+      draw.temp = null;
+      if (shape) {
+        const temp = document.createElementNS(SVG_NS, shape.tag);
+        for (const [name, value] of Object.entries(shape.attrs)) temp.setAttribute(name, value);
+        draw.parentEl.appendChild(temp);
+        draw.temp = temp;
+      }
+      return;
+    }
+    const pen = penRef.current;
+    if (pen) {
+      const p = toLocal(pen.ctm, e.clientX, e.clientY);
+      const last = pen.anchors[pen.anchors.length - 1];
+      if (pen.dragging === e.pointerId && last) {
+        // Dragging after placing an anchor pulls out a smooth curve handle.
+        const twoPx = inverseVector(pen.ctm, { x: 2, y: 0 });
+        last.out =
+          Math.hypot(p.x - last.p.x, p.y - last.p.y) > Math.hypot(twoPx.x, twoPx.y) ? p : null;
+        pen.temp.setAttribute('d', penPathData(pen.anchors, false));
+      } else {
+        pen.temp.setAttribute('d', penPathData(pen.anchors, false, p));
+      }
+      return;
+    }
+    if (tool !== 'select') return;
+
     const g = gestureRef.current;
     if (!g || g.pointerId !== e.pointerId) {
       const handle = handleUnder(e);
@@ -775,10 +981,36 @@ export function LiveSvgStage({
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const draw = drawRef.current;
+    if (draw && draw.pointerId === e.pointerId) {
+      drawRef.current = null;
+      draw.temp?.remove();
+      const twoPx = inverseVector(draw.ctm, { x: 2, y: 0 });
+      const shape = shapeFromDrag(draw.tool, draw.start, toLocal(draw.ctm, e.clientX, e.clientY), {
+        constrain: e.shiftKey,
+        fromCenter: e.altKey,
+        minSize: Math.hypot(twoPx.x, twoPx.y),
+        strokeWidth: strokeWidthFor(draw.ctm),
+      });
+      if (shape) {
+        onInsert(draw.parentId, elementMarkup(shape.tag, shape.attrs));
+        onToolChange('select');
+      }
+      return;
+    }
+    if (penRef.current?.dragging === e.pointerId) {
+      penRef.current.dragging = null;
+      return;
+    }
     if (gestureRef.current?.pointerId === e.pointerId) finishGesture(false);
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (tool === 'pen') {
+      finishPen(false);
+      return;
+    }
+    if (tool !== 'select') return;
     const editing = nodeEditRef.current;
     if (editing && editing.id === selectedId) {
       const loaded = loadModel(editing.id);
@@ -820,6 +1052,35 @@ export function LiveSvgStage({
   };
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (penRef.current && (e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault();
+      if (e.key === 'Enter') finishPen(false);
+      else {
+        cancelPen();
+        onToolChange('select');
+      }
+      return;
+    }
+    if (tool !== 'select' && e.key === 'Escape') {
+      onToolChange('select');
+      return;
+    }
+    const toolKey = TOOL_KEYS[e.key.toLowerCase()];
+    if (toolKey && !e.ctrlKey && !e.metaKey && !e.altKey && !gestureRef.current) {
+      onToolChange(toolKey);
+      return;
+    }
+    // Ctrl/Cmd+[ sends back, Ctrl/Cmd+] brings forward (one step in file order). Match the
+    // physical key or the character, so it works on any layout and with synthetic events.
+    const back = e.code === 'BracketLeft' || e.key === '[';
+    const forward = e.code === 'BracketRight' || e.key === ']';
+    if ((e.ctrlKey || e.metaKey) && (back || forward)) {
+      if (selectedId && selectedId !== '0') {
+        e.preventDefault();
+        onReorder(selectedId, back ? -1 : 1);
+      }
+      return;
+    }
     if (e.key === ' ') {
       spaceDownRef.current = true;
       e.preventDefault();
@@ -917,7 +1178,7 @@ export function LiveSvgStage({
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
-      style={{ cursor }}
+      style={{ cursor: tool === 'select' ? cursor : 'crosshair' }}
       className={`relative flex-1 min-h-0 overflow-hidden flex items-center justify-center select-none touch-none focus:outline-none ${className}`}
     >
       <div
@@ -943,6 +1204,18 @@ export function LiveSvgStage({
         className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
         aria-hidden="true"
       >
+        {penMarks.map((m, i) => (
+          <rect
+            key={`pen-${i}`}
+            x={m.x - 3.5}
+            y={m.y - 3.5}
+            width={7}
+            height={7}
+            fill={i === 0 && penMarks.length > 1 ? 'var(--vf-accent-text)' : 'var(--vf-surface)'}
+            stroke="var(--vf-accent-text)"
+            strokeWidth={1.5}
+          />
+        ))}
         {overlay.guides.map((g, i) => (
           <line
             key={i}
