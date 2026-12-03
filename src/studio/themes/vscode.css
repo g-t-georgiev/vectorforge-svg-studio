@@ -58,3 +58,15 @@ body.vscode-high-contrast-light {
   --vf-checker-a: #f8fafc;
   --vf-checker-b: #e2e8f0;
 }
+
+/*
+ * High-contrast themes have no button fill; they mark state with borders. Outline the
+ * selected tab, pressed toggles and the active tool with the theme's contrast border.
+ */
+body.vscode-high-contrast [aria-selected='true'],
+body.vscode-high-contrast [aria-pressed='true'],
+body.vscode-high-contrast-light [aria-selected='true'],
+body.vscode-high-contrast-light [aria-pressed='true'] {
+  outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}

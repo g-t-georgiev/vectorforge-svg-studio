@@ -136,16 +136,17 @@ bunx ovsx publish dist-extension/vectorforge-svg-studio-1.0.0.vsix -p <OPEN_VSX_
 
 ## Quality Checks, Tests & Git Hooks
 
-| Command                    | Tooling                                      | Purpose                                                                             |
-| -------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `bun run typecheck`        | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                 |
-| `bun run lint`             | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                            |
-| `bun run fmt`              | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                        |
-| `bun run fmt:check`        | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                           |
-| `bun run check`            | Vite+ (`vp check`)                           | Combined format + lint + type-aware check                                           |
-| `bun run test:integration` | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks |
-| `bun run test:extension`   | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the Mocha suite inside a downloaded VS Code           |
-| `bun run hooks:status`     | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                               |
+| Command                    | Tooling                                      | Purpose                                                                                            |
+| -------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bun run typecheck`        | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                                |
+| `bun run lint`             | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                                           |
+| `bun run fmt`              | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                                       |
+| `bun run fmt:check`        | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                                          |
+| `bun run check`            | Vite+ (`vp check`)                           | Combined format + lint + type-aware check                                                          |
+| `bun run test:integration` | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks                |
+| `bun run test:extension`   | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the Mocha suite inside a downloaded VS Code                          |
+| `bun run test:smoke`       | DevTools protocol (`tests/e2e/`)             | Drives the built extension in a real VS Code window: edits, undo/redo, save, exports, three themes |
+| `bun run hooks:status`     | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                                              |
 
 `bun run test:extension` downloads a VS Code build into `.vscode-test/` on first run (git-ignored) and briefly opens a VS Code window.
 

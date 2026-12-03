@@ -95,8 +95,13 @@ async function exportDerivedFile(
   suggestedName: string,
   base64: string,
 ): Promise<void> {
-  // The name comes from the webview; keep only a bare file name.
-  const safeName = path.basename(suggestedName) || 'export.svg';
+  // The name comes from the webview; keep only a bare file name. A copy proposed under
+  // the document's own name would replace the file being edited, so suggest "-copy".
+  let safeName = path.basename(suggestedName) || 'export.svg';
+  if (safeName.toLowerCase() === path.basename(documentUri.path).toLowerCase()) {
+    const ext = path.extname(safeName);
+    safeName = `${safeName.slice(0, safeName.length - ext.length)}-copy${ext}`;
+  }
   const isPng = safeName.toLowerCase().endsWith('.png');
   const target = await vscode.window.showSaveDialog({
     defaultUri: vscode.Uri.joinPath(documentUri, '..', safeName),
@@ -107,6 +112,38 @@ async function exportDerivedFile(
   }
   await vscode.workspace.fs.writeFile(target, Buffer.from(base64, 'base64'));
   void vscode.window.showInformationMessage(`Saved ${path.basename(target.fsPath)}.`);
+}
+
+const DEFAULT_PROMPT_KEY = 'vectorforge.defaultEditorPrompt';
+
+/**
+ * VS Code's built-in Image Preview also claims *.svg and wins over this editor, and an
+ * extension cannot change `workbench.editorAssociations` through `configurationDefaults`.
+ * So the first time the studio opens, offer to make it the default (a user setting the
+ * user approves); "Don't Ask Again" is remembered.
+ */
+async function offerDefaultEditor(context: vscode.ExtensionContext): Promise<void> {
+  if (context.globalState.get(DEFAULT_PROMPT_KEY) === 'dismissed') return;
+  const workbench = vscode.workspace.getConfiguration('workbench');
+  const associations = workbench.get<Record<string, string>>('editorAssociations') ?? {};
+  if (associations['*.svg'] === SvgStudioEditorProvider.viewType) return;
+
+  const makeDefault = 'Make Default';
+  const never = "Don't Ask Again";
+  const choice = await vscode.window.showInformationMessage(
+    'Open .svg files in SVG Studio by default? (VS Code otherwise opens them in Image Preview.)',
+    makeDefault,
+    never,
+  );
+  if (choice === makeDefault) {
+    await workbench.update(
+      'editorAssociations',
+      { ...associations, '*.svg': SvgStudioEditorProvider.viewType },
+      vscode.ConfigurationTarget.Global,
+    );
+  } else if (choice === never) {
+    await context.globalState.update(DEFAULT_PROMPT_KEY, 'dismissed');
+  }
 }
 
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
@@ -120,6 +157,7 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
     _token: vscode.CancellationToken,
   ): Promise<void> {
     const webviewRoot = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview');
+    void offerDefaultEditor(this.context);
 
     webviewPanel.webview.options = {
       enableScripts: true,

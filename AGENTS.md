@@ -17,6 +17,7 @@ Before editing files inside `extension/` or changing extension manifest/webview/
 - `bun run fmt` / `bun run fmt:check` — Format or check formatting with Vite+ Oxfmt (`vp fmt`).
 - `bun run test:integration` — Run Vitest integration tests via Vite+ (`vp test`).
 - `bun run test:extension` — Build the extension, then run the Mocha suite inside a downloaded VS Code (`@vscode/test-cli`).
+- `bun run test:smoke` — Build the extension, then drive it in a real VS Code window over the DevTools protocol (`tests/e2e/vscode-smoke.ts`): default-editor prompt, rendering under the webview CSP, canvas drag, undo/redo, save, exports, and dark/light/high-contrast themes. Needs a desktop session; screenshots go to `test-results/vscode-smoke/`.
 - `bun run build:web` — Build the web companion app (`dist/`) using the Vite+ custom builder.
 - `bun run build:extension` — Bundle the extension with Vite+ and package `dist-extension/*.vsix` with `@vscode/vsce`.
 - `bun run hooks:install` — Install Git `pre-commit` and `pre-push` hooks via `vp hooks enable`.
