@@ -20,6 +20,7 @@
     "test": "vp test",
     "test:integration": "vp test",
     "test:extension": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs",
+    "test:smoke": "bun run build:extension && tsx tests/e2e/vscode-smoke.ts",
     "hooks:install": "vp hooks enable",
     "hooks:status": "vp hooks status"
   },

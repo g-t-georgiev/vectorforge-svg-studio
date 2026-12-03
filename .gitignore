@@ -10,3 +10,4 @@ extension/dist/
 *.log
 .env*
 !.env.example
+test-results/

@@ -167,7 +167,7 @@ export function SvgPreviewCanvas({
       {/* Preview Toolbar */}
       <div className="h-10 shrink-0 px-3 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-3 overflow-x-auto">
         <div className="flex items-center gap-1.5 shrink-0">
-          <label className="@md:hidden">
+          <label className="@xl:hidden">
             <span className="sr-only">Canvas background</span>
             <select
               value={bg}
@@ -181,7 +181,7 @@ export function SvgPreviewCanvas({
               ))}
             </select>
           </label>
-          <div className="hidden @md:flex items-center rounded border border-vf-control-border bg-vf-surface p-0.5">
+          <div className="hidden @xl:flex items-center rounded border border-vf-control-border bg-vf-surface p-0.5">
             {BG_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
@@ -210,7 +210,7 @@ export function SvgPreviewCanvas({
             }`}
           >
             <Frame className="w-3.5 h-3.5" />
-            <span className="hidden @lg:inline">Bounds</span>
+            <span className="hidden @2xl:inline">Bounds</span>
           </button>
         </div>
 
@@ -257,7 +257,7 @@ export function SvgPreviewCanvas({
             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span className="hidden @lg:inline">PNG 2x</span>
+            <span className="hidden @2xl:inline">PNG 2x</span>
           </button>
           <button
             type="button"
@@ -266,7 +266,7 @@ export function SvgPreviewCanvas({
             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden @lg:inline">SVG</span>
+            <span className="hidden @2xl:inline">SVG</span>
           </button>
         </div>
       </div>

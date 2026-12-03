@@ -4,6 +4,7 @@ Open `.svg` files in a split view: an XML source editor next to a live preview, 
 
 ## Features
 
+- **Default editor prompt**: VS Code's built-in Image Preview also opens `.svg` files. The first time the studio opens, it offers to become the default for `.svg` (this writes `workbench.editorAssociations` in your user settings); you can always switch with **Reopen Editor With…** or the title-bar buttons.
 - **Custom editor for `*.svg`**: edits in the XML pane are written to the underlying document as small range edits, so undo/redo (`Ctrl+Z` is VS Code's), save, dirty state and the rest of the file stay intact.
 - **XML editor**: syntax highlighting in your theme's colors, folding, search (`Ctrl+F`), tag matching. Moving the cursor selects the element in the inspector, and picking an element there selects its source.
 - **Live canvas editing**: click to select (double-click enters groups, `Ctrl`/`Cmd`-click picks the innermost element), drag to move with smart guides, drag the handles to resize (`Shift` keeps the aspect ratio) or rotate (`Shift` snaps to 15°), arrow keys nudge (`Shift`: 10 units), `Delete` removes, `Esc` deselects.
