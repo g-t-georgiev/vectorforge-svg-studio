@@ -8,6 +8,8 @@ export interface PathSegment {
   /** Command letter as written (case = absolute/relative). */
   command: string;
   args: number[];
+  /** Where each argument was written in the parsed string, as [start, end) offsets. */
+  spans?: Array<[number, number]>;
 }
 
 const ARG_COUNTS: Record<string, number> = {
@@ -31,6 +33,7 @@ export function parsePathData(d: string): PathSegment[] | null {
   let i = 0;
   let command: string | null = null;
   let args: number[] = [];
+  let spans: Array<[number, number]> = [];
 
   const skipSeparators = () => {
     while (i < d.length && /[\s,]/.test(d[i])) i++;
@@ -59,18 +62,21 @@ export function parsePathData(d: string): PathSegment[] | null {
     if (lower === 'a' && (args.length === 3 || args.length === 4)) {
       if (ch !== '0' && ch !== '1') return null;
       args.push(Number(ch));
+      spans.push([i, i + 1]);
       i++;
     } else {
       NUMBER.lastIndex = i;
       const match = NUMBER.exec(d);
       if (!match) return null;
       args.push(Number(match[0]));
+      spans.push([i, NUMBER.lastIndex]);
       i = NUMBER.lastIndex;
     }
 
     if (args.length === ARG_COUNTS[lower]) {
-      segments.push({ command, args });
+      segments.push({ command, args, spans });
       args = [];
+      spans = [];
       // Extra coordinate pairs after a moveto are implicit linetos.
       if (lower === 'm') command = command === 'm' ? 'l' : 'L';
     }
@@ -139,6 +145,59 @@ export function scalePathData(
       default:
         out.push({ command, args: args.map((v, k) => (k % 2 === 0 ? X(v) : Y(v))) });
     }
+  }
+  return out;
+}
+
+/**
+ * Writes `next` back over `d` while keeping its formatting: when the command structure is
+ * unchanged, only the numbers whose value changed are replaced (with a separator added
+ * where the new text would otherwise run into a neighbour). Otherwise the path is
+ * serialized afresh.
+ */
+export function patchPathData(
+  d: string,
+  before: readonly PathSegment[],
+  next: readonly PathSegment[],
+): string {
+  const sameShape =
+    before.length === next.length &&
+    before.every(
+      (seg, i) =>
+        seg.command === next[i].command &&
+        seg.args.length === next[i].args.length &&
+        (seg.spans?.length ?? 0) === seg.args.length,
+    );
+  if (!sameShape) return serializePathData(next);
+
+  const replacements: Array<{ from: number; to: number; text: string }> = [];
+  before.forEach((seg, i) => {
+    seg.args.forEach((value, k) => {
+      const updated = next[i].args[k];
+      // Unchanged at the written precision (3 decimals): keep the original token.
+      if (formatNumber(updated) === formatNumber(value)) return;
+      const [from, to] = seg.spans![k];
+      replacements.push({ from, to, text: formatNumber(updated) });
+    });
+  });
+  return patchNumbers(d, replacements);
+}
+
+/** Replaces number tokens in `text`, keeping neighbouring tokens from merging. */
+export function patchNumbers(
+  text: string,
+  replacements: ReadonlyArray<{ from: number; to: number; text: string }>,
+): string {
+  let out = text;
+  for (const r of [...replacements].sort((a, b) => b.from - a.from)) {
+    let insert = r.text;
+    const prev = out[r.from - 1] ?? '';
+    const nextCh = out[r.to] ?? '';
+    if (/[0-9.eE]/.test(prev) && !/^[-+]/.test(insert)) insert = ` ${insert}`;
+    else if (/[0-9.eE]/.test(prev) && /^[-+]/.test(insert) && /[eE]/.test(prev))
+      insert = ` ${insert}`;
+    if (/[0-9.]/.test(nextCh)) insert = `${insert} `;
+    out = out.slice(0, r.from) + insert + out.slice(r.to);
   }
   return out;
 }

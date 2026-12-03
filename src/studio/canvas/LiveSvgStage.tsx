@@ -7,6 +7,16 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import {
+  deleteNode,
+  insertNode,
+  modelAttributes,
+  modelPoints,
+  moveNode,
+  nodeModelFor,
+  toggleNode,
+  type NodeModel,
+} from '../../shared/nodeEditing';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
 import { useElementSize } from '../useElementSize';
 import {
@@ -85,7 +95,15 @@ interface SelectionOverlay {
   points: string;
   handles: Array<{ key: ResizeHandleKey; x: number; y: number }>;
   rotate: { x: number; y: number; from: Point } | null;
+  /** Node-edit mode: anchors and curve handles, in stage pixels. */
+  nodes: Array<{ key: string; role: string; x: number; y: number; attached: Point | null }>;
 }
+
+/** Tags whose points can be edited one by one. */
+const NODE_EDITABLE = new Set(['path', 'polygon', 'polyline', 'line']);
+const NODE_ATTRIBUTES = ['d', 'points', 'x1', 'y1', 'x2', 'y2'];
+/** How close (px) a double-click must be to the outline to add a node. */
+const INSERT_NODE_PX = 8;
 
 interface Overlay {
   hover: string | null;
@@ -95,6 +113,19 @@ interface Overlay {
 
 type Gesture =
   | { kind: 'pan'; pointerId: number; start: Point; pan: Point; moved: boolean; hit: string | null }
+  | {
+      kind: 'node';
+      pointerId: number;
+      id: string;
+      el: SVGGraphicsElement;
+      key: string;
+      ctm: DOMMatrix;
+      start: Point;
+      moved: boolean;
+      model: NodeModel;
+      current: NodeModel;
+      originalAttributes: Record<string, string | null>;
+    }
   | {
       kind: 'move';
       pointerId: number;
@@ -204,6 +235,10 @@ export function LiveSvgStage({
   const [cursor, setCursor] = useState('default');
   const [overlay, setOverlay] = useState<Overlay>({ hover: null, selected: null, guides: [] });
   const gestureRef = useRef<Gesture | null>(null);
+  /** Node-edit mode for the selected element, and the selected node within it. */
+  const [nodeEdit, setNodeEdit] = useState<{ id: string; key: string | null } | null>(null);
+  const nodeEditRef = useRef(nodeEdit);
+  nodeEditRef.current = nodeEdit;
   const spaceDownRef = useRef(false);
   const previewTimerRef = useRef<number | undefined>(undefined);
   const viewportRef = useRef(viewport);
@@ -220,6 +255,40 @@ export function LiveSvgStage({
       ? el
       : null;
   };
+
+  /** The node model of an element, read from the live copy (same text as the source). */
+  const loadModel = (id: string | null): { el: SVGGraphicsElement; model: NodeModel } | null => {
+    const el = findEl(id);
+    if (!(el instanceof SVGGraphicsElement) || !NODE_EDITABLE.has(el.localName)) return null;
+    const attrs: Record<string, string | undefined> = {};
+    for (const name of NODE_ATTRIBUTES) attrs[name] = el.getAttribute(name) ?? undefined;
+    const model = nodeModelFor(el.localName, attrs);
+    return model ? { el, model } : null;
+  };
+
+  const snapshotAttributes = (el: Element): Record<string, string | null> =>
+    Object.fromEntries(NODE_ATTRIBUTES.map((n) => [n, el.getAttribute(n)]));
+
+  const restoreAttributes = (el: Element, original: Record<string, string | null>) => {
+    for (const [name, value] of Object.entries(original)) {
+      if (value === null) el.removeAttribute(name);
+      else el.setAttribute(name, value);
+    }
+  };
+
+  /** Writes a node edit: one attributes gesture, previewed on the copy until re-render. */
+  const commitNodeModel = (id: string, el: Element, model: NodeModel) => {
+    const original = snapshotAttributes(el);
+    const values = modelAttributes(model);
+    for (const [name, value] of Object.entries(values)) el.setAttribute(name, value);
+    holdPreview(() => restoreAttributes(el, original));
+    onGesture(id, { kind: 'attributes', values });
+  };
+
+  // Leaving the element (selecting another, deselecting) leaves node-edit mode.
+  useEffect(() => {
+    if (nodeEdit && nodeEdit.id !== selectedId) setNodeEdit(null);
+  }, [selectedId, nodeEdit]);
 
   // Render: rebuild the sanitized copy whenever the document text changes.
   useLayoutEffect(() => {
@@ -291,8 +360,26 @@ export function LiveSvgStage({
     const selectedEl = findEl(selectedId);
     const sel = outline(selectedEl);
     let selected: SelectionOverlay | null = null;
+    const editingNodes = nodeEditRef.current?.id === selectedId ? nodeEditRef.current : null;
     if (sel) {
-      const editable = transformableEl(selectedId) !== null;
+      let nodes: SelectionOverlay['nodes'] = [];
+      if (editingNodes) {
+        const g = gestureRef.current;
+        const model = g?.kind === 'node' ? g.current : loadModel(selectedId)?.model;
+        if (model) {
+          const toStage = (p: Point): Point => {
+            const q = new DOMPoint(p.x, p.y).matrixTransform(sel.ctm);
+            return { x: q.x - rect.left, y: q.y - rect.top };
+          };
+          nodes = modelPoints(model).map((pt) => ({
+            key: pt.key,
+            role: pt.role,
+            ...toStage(pt),
+            attached: pt.attachedTo ? toStage(pt.attachedTo) : null,
+          }));
+        }
+      }
+      const editable = !editingNodes && transformableEl(selectedId) !== null;
       const handles = editable
         ? RESIZE_HANDLES.map((h) => ({ key: h.key, ...boxPoint(sel.box, sel.ctm, rect, h.u, h.v) }))
         : [];
@@ -310,7 +397,7 @@ export function LiveSvgStage({
           };
         }
       }
-      selected = { points: polygonPoints(sel.points), handles, rotate };
+      selected = { points: polygonPoints(sel.points), handles, rotate, nodes };
     }
     setOverlay({ hover: hovered ? polygonPoints(hovered.points) : null, selected, guides });
     onSelectionBox?.(sel ? { width: sel.box.width, height: sel.box.height } : null);
@@ -321,7 +408,16 @@ export function LiveSvgStage({
   // Outlines follow selection, hover, re-renders, zoom/pan and stage resizes.
   useLayoutEffect(() => {
     measureRef.current();
-  }, [selectedId, hoverId, renderTick, viewport, stageSize.width, stageSize.height, baseWidth]);
+  }, [
+    selectedId,
+    hoverId,
+    renderTick,
+    viewport,
+    stageSize.width,
+    stageSize.height,
+    baseWidth,
+    nodeEdit,
+  ]);
 
   /** The innermost selectable source element under the event, if any. */
   const hitTest = (e: { nativeEvent: Event }): string | null => {
@@ -333,6 +429,11 @@ export function LiveSvgStage({
       if (id && id !== '0') return id;
     }
     return null;
+  };
+
+  const nodeUnder = (e: { nativeEvent: Event }): string | null => {
+    const first = e.nativeEvent.composedPath()[0];
+    return first instanceof Element ? first.getAttribute('data-node') : null;
   };
 
   const handleUnder = (e: { nativeEvent: Event }): string | null => {
@@ -372,10 +473,10 @@ export function LiveSvgStage({
   }, [onViewportChange]);
 
   /** Keeps a preview until the document re-renders; rolls it back if no update arrives. */
-  const holdPreview = (el: Element, original: string | null) => {
+  const holdPreview = (restore: () => void) => {
     window.clearTimeout(previewTimerRef.current);
     previewTimerRef.current = window.setTimeout(() => {
-      restoreTransform(el, original);
+      restore();
       measureRef.current();
     }, PREVIEW_TIMEOUT_MS);
   };
@@ -437,6 +538,29 @@ export function LiveSvgStage({
 
     if (e.button === 1 || spaceDownRef.current) {
       gestureRef.current = panGesture(null);
+      return;
+    }
+
+    const nodeKey = nodeUnder(e);
+    const editing = nodeEditRef.current;
+    if (nodeKey && editing && editing.id === selectedId) {
+      const loaded = loadModel(selectedId);
+      const ctm = loaded?.el.getScreenCTM();
+      if (!loaded || !ctm) return;
+      setNodeEdit({ id: editing.id, key: nodeKey });
+      gestureRef.current = {
+        kind: 'node',
+        pointerId: e.pointerId,
+        id: editing.id,
+        el: loaded.el,
+        key: nodeKey,
+        ctm,
+        start,
+        moved: false,
+        model: loaded.model,
+        current: loaded.model,
+        originalAttributes: snapshotAttributes(loaded.el),
+      };
       return;
     }
 
@@ -512,6 +636,18 @@ export function LiveSvgStage({
       }
       if (g.moved)
         onViewportChange({ zoom: viewport.zoom, pan: { x: g.pan.x + dx, y: g.pan.y + dy } });
+      return;
+    }
+
+    if (g.kind === 'node') {
+      if (!g.moved && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) <= CLICK_SLOP)
+        return;
+      g.moved = true;
+      g.current = moveNode(g.model, g.key, toLocal(g.ctm, e.clientX, e.clientY));
+      for (const [name, value] of Object.entries(modelAttributes(g.current))) {
+        g.el.setAttribute(name, value);
+      }
+      measureRef.current();
       return;
     }
 
@@ -594,13 +730,26 @@ export function LiveSvgStage({
       return;
     }
 
+    if (g.kind === 'node') {
+      if (!g.moved) return;
+      if (cancel) {
+        restoreAttributes(g.el, g.originalAttributes);
+        measureRef.current();
+        return;
+      }
+      holdPreview(() => restoreAttributes(g.el, g.originalAttributes));
+      measureRef.current();
+      onGesture(g.id, { kind: 'attributes', values: modelAttributes(g.current) });
+      return;
+    }
+
     const commit = (gesture: ElementGesture | null) => {
       if (cancel || !gesture) {
         restoreTransform(g.el, g.originalTransform);
         measureRef.current();
         return;
       }
-      holdPreview(g.el, g.originalTransform);
+      holdPreview(() => restoreTransform(g.el, g.originalTransform));
       measureRef.current();
       onGesture(g.id, gesture);
     };
@@ -630,8 +779,39 @@ export function LiveSvgStage({
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const editing = nodeEditRef.current;
+    if (editing && editing.id === selectedId) {
+      const loaded = loadModel(editing.id);
+      const ctm = loaded?.el.getScreenCTM();
+      if (!loaded || !ctm) return;
+      const nodeKey = nodeUnder(e);
+      if (nodeKey) {
+        // Double-click a node: its incoming segment switches between line and curve.
+        const next = toggleNode(loaded.model, nodeKey);
+        if (next) commitNodeModel(editing.id, loaded.el, next);
+        return;
+      }
+      // Double-click the outline: add a node there.
+      const reach = inverseVector(ctm, { x: INSERT_NODE_PX, y: 0 });
+      const inserted = insertNode(
+        loaded.model,
+        toLocal(ctm, e.clientX, e.clientY),
+        Math.hypot(reach.x, reach.y),
+      );
+      if (inserted) {
+        commitNodeModel(editing.id, loaded.el, inserted.model);
+        setNodeEdit({ id: editing.id, key: inserted.key });
+      }
+      return;
+    }
     const hit = hitTest(e);
-    if (hit) onSelect(drillDown(hit, selectedId));
+    if (!hit) return;
+    // Double-clicking the selected shape (rather than a group) edits its points.
+    if (selectedId && hit === selectedId && loadModel(selectedId)) {
+      setNodeEdit({ id: selectedId, key: null });
+      return;
+    }
+    onSelect(drillDown(hit, selectedId));
   };
 
   const onPointerLeave = () => {
@@ -647,10 +827,28 @@ export function LiveSvgStage({
     }
     if (e.key === 'Escape') {
       if (gestureRef.current) finishGesture(true);
+      else if (nodeEditRef.current) setNodeEdit(null);
       else onSelect(null);
       return;
     }
     if (!selectedId || gestureRef.current) return;
+    const editing = nodeEditRef.current?.id === selectedId ? nodeEditRef.current : null;
+    if (e.key === 'Enter' && !editing && loadModel(selectedId)) {
+      e.preventDefault();
+      setNodeEdit({ id: selectedId, key: null });
+      return;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && editing) {
+      // In node-edit mode Delete removes the selected node, never the whole element.
+      e.preventDefault();
+      const loaded = editing.key ? loadModel(selectedId) : null;
+      const next = loaded && editing.key ? deleteNode(loaded.model, editing.key) : null;
+      if (loaded && next) {
+        commitNodeModel(selectedId, loaded.el, next);
+        setNodeEdit({ id: selectedId, key: null });
+      }
+      return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId !== '0') {
       e.preventDefault();
       onDelete(selectedId);
@@ -663,6 +861,26 @@ export function LiveSvgStage({
       ArrowDown: { x: 0, y: 1 },
     };
     const dir = arrows[e.key];
+    if (dir && editing?.key) {
+      // Nudge the selected node one document unit (ten with Shift) along the screen axis.
+      const loaded = loadModel(selectedId);
+      const ctm = loaded?.el.getScreenCTM();
+      const rootCtmForNode = rootSvgRef.current?.getScreenCTM();
+      const point = loaded && modelPoints(loaded.model).find((pt) => pt.key === editing.key);
+      if (!loaded || !ctm || !rootCtmForNode || !point) return;
+      e.preventDefault();
+      const nodeStep = e.shiftKey ? 10 : 1;
+      const local = inverseVector(
+        ctm,
+        applyVector(rootCtmForNode, { x: dir.x * nodeStep, y: dir.y * nodeStep }),
+      );
+      commitNodeModel(
+        selectedId,
+        loaded.el,
+        moveNode(loaded.model, editing.key, { x: point.x + local.x, y: point.y + local.y }),
+      );
+      return;
+    }
     const el = transformableEl(selectedId);
     const parent = el?.parentNode;
     const rootCtm = rootSvgRef.current?.getScreenCTM();
@@ -690,7 +908,7 @@ export function LiveSvgStage({
       ref={stageRef}
       tabIndex={0}
       role="application"
-      aria-label="SVG canvas. Click to select, double-click to enter a group, drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, scroll to zoom, Space or middle-drag to pan."
+      aria-label="SVG canvas. Click to select, double-click to enter a group or to edit the points of a shape (Enter also edits points), drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, scroll to zoom, Space or middle-drag to pan."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -712,6 +930,13 @@ export function LiveSvgStage({
       >
         <div ref={hostRef} className="w-full h-full" />
       </div>
+
+      {nodeEdit && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
+          Editing points · drag to move · double-click the outline to add · double-click a point to
+          toggle curve · Delete removes · Esc exits
+        </div>
+      )}
 
       {/* Outlines, handles and smart guides, in stage pixels */}
       <svg
@@ -744,10 +969,46 @@ export function LiveSvgStage({
           <>
             <polygon
               points={overlay.selected.points}
-              fill="color-mix(in srgb, var(--vf-accent) 6%, transparent)"
+              fill={
+                overlay.selected.nodes.length > 0
+                  ? 'none'
+                  : 'color-mix(in srgb, var(--vf-accent) 6%, transparent)'
+              }
               stroke="var(--vf-accent-text)"
-              strokeWidth={1.5}
+              strokeOpacity={overlay.selected.nodes.length > 0 ? 0.35 : 1}
+              strokeWidth={overlay.selected.nodes.length > 0 ? 1 : 1.5}
+              strokeDasharray={overlay.selected.nodes.length > 0 ? '2 3' : undefined}
             />
+            {overlay.selected.nodes.map(
+              (n) =>
+                n.attached && (
+                  <line
+                    key={`line-${n.key}`}
+                    x1={n.attached.x}
+                    y1={n.attached.y}
+                    x2={n.x}
+                    y2={n.y}
+                    stroke="var(--vf-accent-text)"
+                    strokeOpacity={0.7}
+                    strokeWidth={1}
+                  />
+                ),
+            )}
+            {overlay.selected.nodes.map((n) => {
+              const active = nodeEdit?.key === n.key;
+              const common = {
+                'data-node': n.key,
+                fill: active ? 'var(--vf-accent-text)' : 'var(--vf-surface)',
+                stroke: 'var(--vf-accent-text)',
+                strokeWidth: 1.5,
+                style: { pointerEvents: 'all' as const, cursor: 'move' },
+              };
+              return n.role === 'anchor' ? (
+                <rect key={n.key} x={n.x - 4} y={n.y - 4} width={8} height={8} {...common} />
+              ) : (
+                <circle key={n.key} cx={n.x} cy={n.y} r={3.5} {...common} />
+              );
+            })}
             {overlay.selected.rotate && (
               <>
                 <line

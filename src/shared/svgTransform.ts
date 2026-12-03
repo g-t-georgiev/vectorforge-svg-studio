@@ -6,7 +6,7 @@
  * text, units the editor cannot convert, rotated arcs under non-uniform scale) gets a
  * merged `transform`. Every gesture is one list of changes, so it is one undo step.
  */
-import { parsePathData, scalePathData, serializePathData } from './pathData.ts';
+import { parsePathData, patchPathData, scalePathData } from './pathData.ts';
 import { removeAttributeChange, setAttributeChange } from './svgSource.ts';
 import { formatNumber, parseNumberList, parseUserLength } from './svgNumber.ts';
 import type { TextChange } from './textChanges.ts';
@@ -42,7 +42,9 @@ export type ElementGesture =
   /** Element's bounding box before and after, in its local user space. */
   | { kind: 'resize'; from: Box; to: Box }
   /** Degrees, clockwise in local space, about `center` (local). */
-  | { kind: 'rotate'; angle: number; center: Vec };
+  | { kind: 'rotate'; angle: number; center: Vec }
+  /** New attribute values computed by the canvas (node editing: d, points, x1...). */
+  | { kind: 'attributes'; values: Record<string, string> };
 
 /** Elements the canvas may move, resize or rotate. */
 const TRANSFORMABLE = new Set([
@@ -177,7 +179,7 @@ function moveChanges(node: SvgElementNode, text: string, local: Vec, parent: Vec
     case 'path': {
       const segments = parsePathData(a.d ?? '');
       const moved = segments && scalePathData(segments, 1, 1, dx, dy);
-      if (moved) return [setAttributeChange(node, 'd', serializePathData(moved))];
+      if (moved) return [setAttributeChange(node, 'd', patchPathData(a.d ?? '', segments, moved))];
       break;
     }
   }
@@ -248,7 +250,8 @@ function resizeChanges(node: SvgElementNode, text: string, from: Box, to: Box): 
     case 'path': {
       const segments = parsePathData(a.d ?? '');
       const scaled = segments && scalePathData(segments, sx, sy, tx, ty);
-      if (scaled) return [setAttributeChange(node, 'd', serializePathData(scaled))];
+      if (scaled)
+        return [setAttributeChange(node, 'd', patchPathData(a.d ?? '', segments, scaled))];
       break;
     }
   }
@@ -282,6 +285,10 @@ export function gestureChanges(
     case 'rotate':
       if (gesture.angle === 0) return [];
       return rotateChanges(node, text, gesture.angle, gesture.center);
+    case 'attributes':
+      return Object.entries(gesture.values)
+        .filter(([name, value]) => node.attributes[name] !== value)
+        .map(([name, value]) => setAttributeChange(node, name, value));
   }
 }
 
