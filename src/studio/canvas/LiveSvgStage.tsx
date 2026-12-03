@@ -19,6 +19,7 @@ import {
 } from '../../shared/nodeEditing';
 import { elementMarkup } from '../../shared/svgDocumentEdits';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
+import { hasFlagInChain } from '../useEditorFlags';
 import { useElementSize } from '../useElementSize';
 import {
   applyVector,
@@ -78,6 +79,10 @@ interface LiveSvgStageProps {
   onToolChange: (tool: DrawTool) => void;
   /** Appends new element markup as the last child of `parentId`. */
   onInsert: (parentId: string, markup: string) => void;
+  /** Editor-only: locked elements cannot be picked or changed on the canvas. */
+  lockedIds: ReadonlySet<string>;
+  /** Editor-only: hidden on the canvas, untouched in the file. */
+  hiddenIds: ReadonlySet<string>;
   /** Pointer position in the root <svg>'s user units (null when outside). */
   onPointerUserPoint?: (point: { x: number; y: number } | null) => void;
   /** Size of the selected element's box in its own user units, for the readout. */
@@ -119,6 +124,8 @@ interface SelectionOverlay {
 /** Tags whose points can be edited one by one. */
 const NODE_EDITABLE = new Set(['path', 'polygon', 'polyline', 'line']);
 const NODE_ATTRIBUTES = ['d', 'points', 'x1', 'y1', 'x2', 'y2'];
+/** Marks elements hidden in the editor only (see the shadow stylesheet). */
+const EDITOR_HIDDEN_ATTR = 'data-vf-editor-hidden';
 /** Elements new shapes can be drawn into. */
 const CONTAINERS = new Set(['svg', 'g', 'a', 'switch']);
 /** Clicking within this many pixels of the first pen anchor closes the path. */
@@ -252,6 +259,8 @@ export function LiveSvgStage({
   tool,
   onToolChange,
   onInsert,
+  lockedIds,
+  hiddenIds,
   onPointerUserPoint,
   onSelectionBox,
   onScaleChange,
@@ -300,7 +309,10 @@ export function LiveSvgStage({
       ? shadowRef.current.querySelector(`[${SOURCE_ID_ATTR}="${CSS.escape(id)}"]`)
       : null;
 
+  const isLocked = (id: string | null) => hasFlagInChain(lockedIds, id);
+
   const transformableEl = (id: string | null): SVGGraphicsElement | null => {
+    if (isLocked(id)) return null;
     const el = findEl(id);
     return el instanceof SVGGraphicsElement && isTransformableTag(el.localName, id === '0')
       ? el
@@ -309,6 +321,7 @@ export function LiveSvgStage({
 
   /** The node model of an element, read from the live copy (same text as the source). */
   const loadModel = (id: string | null): { el: SVGGraphicsElement; model: NodeModel } | null => {
+    if (isLocked(id)) return null;
     const el = findEl(id);
     if (!(el instanceof SVGGraphicsElement) || !NODE_EDITABLE.has(el.localName)) return null;
     const attrs: Record<string, string | undefined> = {};
@@ -344,7 +357,9 @@ export function LiveSvgStage({
     let id: string | null = selectedId;
     while (id) {
       const el = findEl(id);
-      if (el instanceof SVGGraphicsElement && CONTAINERS.has(el.localName)) return { id, el };
+      if (el instanceof SVGGraphicsElement && CONTAINERS.has(el.localName) && !isLocked(id)) {
+        return { id, el };
+      }
       const dot = id.lastIndexOf('.');
       id = dot === -1 ? null : id.slice(0, dot);
     }
@@ -438,7 +453,7 @@ export function LiveSvgStage({
     copy.style.width = '100%';
     copy.style.height = '100%';
     const style = document.createElement('style');
-    style.textContent = ':host { display: block; }';
+    style.textContent = `:host { display: block; } [${EDITOR_HIDDEN_ATTR}] { display: none !important; }`;
     shadow.replaceChildren(style, copy);
     rootSvgRef.current = copy;
     setDrawingSize((prev) =>
@@ -532,6 +547,16 @@ export function LiveSvgStage({
   const measureRef = useRef(measure);
   measureRef.current = measure;
 
+  // Editor-only hiding: mark the copies; the file and its own display values stay as is.
+  useLayoutEffect(() => {
+    const shadow = shadowRef.current;
+    if (!shadow) return;
+    for (const el of Array.from(shadow.querySelectorAll(`[${SOURCE_ID_ATTR}]`))) {
+      el.toggleAttribute(EDITOR_HIDDEN_ATTR, hiddenIds.has(el.getAttribute(SOURCE_ID_ATTR)!));
+    }
+    measureRef.current();
+  }, [hiddenIds, renderTick]);
+
   // Outlines follow selection, hover, re-renders, zoom/pan and stage resizes.
   useLayoutEffect(() => {
     measureRef.current();
@@ -547,13 +572,21 @@ export function LiveSvgStage({
   ]);
 
   /** The innermost selectable source element under the event, if any. */
-  const hitTest = (e: { nativeEvent: Event }): string | null => {
-    for (const node of e.nativeEvent.composedPath()) {
-      if (!(node instanceof Element)) continue;
-      if (node === hostRef.current) break;
-      const id = node.getAttribute(SOURCE_ID_ATTR);
+  /**
+   * The innermost selectable element under the pointer. Painted shapes are checked top to
+   * bottom, skipping locked ones (and anything inside a locked group), so a click falls
+   * through a locked background or overlay to the shape beneath it.
+   */
+  const hitTest = (e: { clientX: number; clientY: number }): string | null => {
+    const shadow = shadowRef.current;
+    if (!shadow) return null;
+    for (const el of shadow.elementsFromPoint(e.clientX, e.clientY)) {
+      if (CONTAINERS.has(el.localName)) continue;
+      const owner = el.closest(`[${SOURCE_ID_ATTR}]`);
+      const id = owner?.getAttribute(SOURCE_ID_ATTR) ?? null;
       // The root <svg> is the canvas itself: clicking its empty area deselects.
-      if (id && id !== '0') return id;
+      if (!id || id === '0' || isLocked(id)) continue;
+      return id;
     }
     return null;
   };
@@ -1110,7 +1143,11 @@ export function LiveSvgStage({
       }
       return;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId !== '0') {
+    if (
+      (e.key === 'Delete' || e.key === 'Backspace') &&
+      selectedId !== '0' &&
+      !isLocked(selectedId)
+    ) {
       e.preventDefault();
       onDelete(selectedId);
       return;

@@ -3,15 +3,16 @@ import {
   elementMarkup,
   insertChildChange,
   isHidden,
+  moveElementChanges,
   readProperty,
   setHiddenChanges,
   setPropertyChanges,
   siblingOf,
   swapSiblingsChanges,
 } from '../../src/shared/svgDocumentEdits';
-import { findElementById } from '../../src/shared/svgSource';
+import { findElementAtOffset, findElementById } from '../../src/shared/svgSource';
 import { analyzeSvgMetrics } from '../../src/shared/svgOptimizer';
-import { applyTextChanges, type TextChange } from '../../src/shared/textChanges';
+import { applyTextChanges, mapOffset, type TextChange } from '../../src/shared/textChanges';
 import { dedupeAnchors, penPathData, shapeFromDrag } from '../../src/studio/canvas/drawTools';
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -162,5 +163,80 @@ describe('Drawing tool geometry', () => {
         0.5,
       ),
     ).toHaveLength(2);
+  });
+});
+
+describe('Moving elements (Layers drag-and-drop)', () => {
+  const DOC = `<svg xmlns="http://www.w3.org/2000/svg">
+  <rect id="a"/>
+  <g id="group">
+    <circle id="c"/>
+  </g>
+  <path id="p" d="M0 0"/>
+</svg>
+`;
+  const move = (
+    id: string,
+    targetId: string,
+    position: 'before' | 'after' | 'inside',
+    text = DOC,
+  ) => {
+    const result = moveElementChanges(node(id, text), node(targetId, text), position, text);
+    if (!result) return null;
+    const next = apply(result.changes, text);
+    const moved = findElementAtOffset(analyzeSvgMetrics(next).tree, result.newStart);
+    return { next, moved };
+  };
+
+  it('moves after a sibling and reports where the element landed', () => {
+    const r = move('0.0', '0.2', 'after')!;
+    expect(r.next).toBe(
+      DOC.replace('  <rect id="a"/>\n', '').replace(
+        '<path id="p" d="M0 0"/>',
+        '<path id="p" d="M0 0"/>\n  <rect id="a"/>',
+      ),
+    );
+    expect(r.moved?.domId).toBe('a');
+  });
+
+  it('moves into a group, re-indenting multi-line elements for the new depth', () => {
+    const r = move('0.1', '0.0', 'before')!;
+    expect(r.next).toContain(
+      '<svg xmlns="http://www.w3.org/2000/svg">\n  <g id="group">\n    <circle id="c"/>\n  </g>\n  <rect id="a"/>',
+    );
+    expect(r.moved?.domId).toBe('group');
+    const inside = move('0.0', '0.1', 'inside')!;
+    expect(inside.next).toContain(
+      '<g id="group">\n    <circle id="c"/>\n    <rect id="a"/>\n  </g>',
+    );
+    const out = move('0.1.0', '0.1', 'before')!;
+    expect(out.next).toContain('  <circle id="c"/>\n  <g id="group">\n  </g>');
+    expect(out.moved?.domId).toBe('c');
+
+    const nested =
+      '<svg>\n  <g id="outer">\n    <g id="inner">\n      <rect/>\n    </g>\n  </g>\n  <g id="dest"/>\n</svg>';
+    const deeper = move('0.0', '0.1', 'inside', nested)!;
+    expect(deeper.next).toContain('<g id="dest"><g id="outer">\n    <g id="inner">');
+  });
+
+  it('refuses moves into itself, next to the root, or that change nothing', () => {
+    expect(move('0.1', '0.1.0', 'inside')).toBeNull();
+    expect(move('0.1', '0', 'before')).toBeNull();
+    expect(move('0.0', '0.1', 'before')).toBeNull();
+  });
+});
+
+describe('Offsets through edits (editor flags)', () => {
+  it('shifts positions after a change, keeps those before, drops replaced ones', () => {
+    const changes = [
+      { from: 10, to: 10, insert: 'xx' },
+      { from: 20, to: 25, insert: '' },
+    ];
+    expect(mapOffset(changes, 5)).toBe(5);
+    expect(mapOffset(changes, 10)).toBe(12); // insertion at the start goes before it
+    expect(mapOffset(changes, 15)).toBe(17);
+    expect(mapOffset(changes, 22)).toBeNull();
+    expect(mapOffset(changes, 25)).toBe(22);
+    expect(mapOffset(changes, 30)).toBe(27);
   });
 });

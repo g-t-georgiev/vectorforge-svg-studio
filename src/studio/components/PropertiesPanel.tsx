@@ -269,6 +269,24 @@ export function PropertiesPanel({
         </Section>
       )}
 
+      {PAINTED.has(node.tag) && !isRoot && (
+        <Section title="Visibility">
+          <label className="flex items-center gap-2 text-[11px] text-vf-fg cursor-pointer">
+            <input
+              type="checkbox"
+              checked={readProperty(node, 'display')?.trim() === 'none'}
+              onChange={(e) => onSetProperty('display', e.target.checked ? 'none' : null)}
+              className="accent-(--vf-accent) cursor-pointer"
+            />
+            Hidden in the file (<code className="font-mono">display="none"</code>)
+          </label>
+          <p className="text-[10px] leading-snug text-vf-subtle">
+            Affects every place the SVG is used. To hide it only while editing, use the eye in
+            Layers.
+          </p>
+        </Section>
+      )}
+
       {geometry.length > 0 && (
         <Section title="Geometry">
           <div className="grid grid-cols-2 gap-1.5">

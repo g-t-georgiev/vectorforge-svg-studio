@@ -35,6 +35,9 @@ interface SvgPreviewCanvasProps {
   onReorderElement: (id: string, direction: -1 | 1) => void;
   /** Appends a drawn element (markup) to `parentId`. */
   onInsertElement: (parentId: string, markup: string) => void;
+  /** Editor-only lock and visibility (see useEditorFlags). */
+  lockedIds: ReadonlySet<string>;
+  hiddenIds: ReadonlySet<string>;
 }
 
 const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Square }> = [
@@ -76,6 +79,8 @@ export function SvgPreviewCanvas({
   onDeleteElement,
   onReorderElement,
   onInsertElement,
+  lockedIds,
+  hiddenIds,
 }: SvgPreviewCanvasProps) {
   const [tool, setTool] = useState<DrawTool>('select');
   const host = useStudioHost();
@@ -290,6 +295,8 @@ export function SvgPreviewCanvas({
           tool={tool}
           onToolChange={setTool}
           onInsert={onInsertElement}
+          lockedIds={lockedIds}
+          hiddenIds={hiddenIds}
           onPointerUserPoint={setPointer}
           onSelectionBox={handleSelectionBox}
           onScaleChange={setScale}
