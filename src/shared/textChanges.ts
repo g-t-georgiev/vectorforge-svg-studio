@@ -69,3 +69,22 @@ function isHighSurrogate(code: number): boolean {
 function isLowSurrogate(code: number): boolean {
   return code >= 0xdc00 && code <= 0xdfff;
 }
+
+/**
+ * Where the element (or any position) that starts at `offset` ends up after `changes`
+ * (all made against the same text). Text inserted exactly at `offset` goes before it.
+ * Returns null when a change replaces or removes the position itself.
+ */
+export function mapOffset(changes: readonly TextChange[], offset: number): number | null {
+  let delta = 0;
+  for (const change of changes) {
+    if (change.from === change.to) {
+      if (change.from <= offset) delta += change.insert.length;
+    } else if (change.to <= offset) {
+      delta += change.insert.length - (change.to - change.from);
+    } else if (change.from <= offset) {
+      return null;
+    }
+  }
+  return offset + delta;
+}

@@ -20,8 +20,9 @@ import {
   isHidden,
   setHiddenChanges,
   setPropertyChanges,
+  moveElementChanges,
   siblingOf,
-  swapSiblingsChanges,
+  type DropPosition,
 } from '../shared/svgDocumentEdits';
 import {
   findElementAtOffset,
@@ -29,19 +30,21 @@ import {
   removeAttributeChange,
   setAttributeChange,
 } from '../shared/svgSource';
-import { formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
+import { analyzeSvgMetrics, formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
 import { deleteElementChange, gestureChanges, type ElementGesture } from '../shared/svgTransform';
-import { diffText, type TextChange } from '../shared/textChanges';
+import { applyTextChanges, diffText, type TextChange } from '../shared/textChanges';
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
   type EditorLayoutMode,
   type OptimizationOptions,
+  type SvgElementNode,
 } from '../shared/types';
 import { DiffViewerPane } from './components/DiffViewerPane';
 import { Inspector, type InspectorTab } from './components/Inspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
 import { XmlCodeEditor, type RevealRequest } from './components/XmlCodeEditor';
 import { useStudioHost } from './host';
+import { useEditorFlags } from './useEditorFlags';
 import { useElementSize } from './useElementSize';
 
 /**
@@ -96,7 +99,7 @@ export function StudioShell({
   documentKey,
   filename,
   text,
-  onEdit,
+  onEdit: hostEdit,
   initialUiState,
   onUiStateChange,
   toolbarStart,
@@ -146,6 +149,22 @@ export function StudioShell({
   // match the current text and options.
   const analysis = useMemo(() => optimizeSvg(text, options), [text, options]);
 
+  // Lock and editor-only visibility: never written to the file, carried through edits.
+  const { lockedIds, hiddenIds, toggleFlag, noteEdit } = useEditorFlags(
+    documentKey,
+    text,
+    analysis.tree,
+  );
+
+  /** Every edit goes through here, so editor flags follow their elements. */
+  const onEdit = useCallback(
+    (changes: readonly TextChange[], relocate?: (offset: number) => number | null | undefined) => {
+      noteEdit(changes, relocate);
+      hostEdit(changes);
+    },
+    [noteEdit, hostEdit],
+  );
+
   /** Whole-text producers (format, optimize, revert) still reach hosts as one range edit. */
   const replaceText = (next: string) => {
     const change = diffText(text, next);
@@ -185,16 +204,46 @@ export function StudioShell({
     [analysis.tree, text, onEdit],
   );
 
-  /** Swaps the element with its previous (-1) or next (+1) sibling; selection follows it. */
+  /**
+   * Moves an element before/after another or into a group (Layers drag-and-drop, and
+   * reordering, which is a move past the neighbouring sibling). Selection and editor
+   * flags follow the moved element and its descendants.
+   */
+  const handleMoveElement = useCallback(
+    (id: string, targetId: string, position: DropPosition) => {
+      const node = findElementById(analysis.tree, id);
+      const target = findElementById(analysis.tree, targetId);
+      if (!node || !target) return;
+      const moved = moveElementChanges(node, target, position, text);
+      if (!moved) return;
+      const nextTree = analyzeSvgMetrics(applyTextChanges(text, moved.changes)).tree;
+      const newNode = findElementAtOffset(nextTree, moved.newStart);
+      // Flags inside the moved subtree: same relative path under the element's new id.
+      const oldOffsets = new Map<number, string>();
+      const collect = (n: SvgElementNode) => {
+        oldOffsets.set(n.source.start, n.id.slice(node.id.length));
+        n.children.forEach(collect);
+      };
+      collect(node);
+      onEdit(moved.changes, (offset) => {
+        const suffix = oldOffsets.get(offset);
+        if (suffix === undefined) return undefined;
+        const relocated = newNode ? findElementById(nextTree, newNode.id + suffix) : null;
+        return relocated ? relocated.source.start : null;
+      });
+      if (newNode) setSelectedElementId(newNode.id);
+    },
+    [analysis.tree, text, onEdit],
+  );
+
+  /** Moves the element one step back (-1) or forward (+1) among its siblings. */
   const handleReorder = useCallback(
     (id: string, direction: -1 | 1) => {
       const node = findElementById(analysis.tree, id);
       const sibling = node ? siblingOf(analysis.tree, node, direction) : null;
-      if (!node || !sibling) return;
-      onEdit(swapSiblingsChanges(node, sibling, text));
-      setSelectedElementId(sibling.id);
+      if (node && sibling) handleMoveElement(id, sibling.id, direction < 0 ? 'before' : 'after');
     },
-    [analysis.tree, text, onEdit],
+    [analysis.tree, handleMoveElement],
   );
 
   /** Appends a drawn element to `parentId` and selects it. */
@@ -309,6 +358,8 @@ export function StudioShell({
       onDeleteElement={handleDeleteElement}
       onReorderElement={handleReorder}
       onInsertElement={handleInsertElement}
+      lockedIds={lockedIds}
+      hiddenIds={hiddenIds}
     />
   );
 
@@ -442,8 +493,13 @@ export function StudioShell({
                   selectElement(node.id);
                   if (layoutMode === 'diff') setLayoutMode('split');
                 },
-                onToggleHidden: (node) => onEdit(setHiddenChanges(node, text, !isHidden(node))),
+                lockedIds,
+                hiddenIds,
+                onToggleFlag: (node, flag) => toggleFlag(node.id, flag),
+                onToggleFileHidden: (node) => onEdit(setHiddenChanges(node, text, !isHidden(node))),
                 onMove: (node, direction) => handleReorder(node.id, direction),
+                onDropMove: (node, target, position) =>
+                  handleMoveElement(node.id, target.id, position),
               }}
               properties={{
                 onSetProperty: handleSetProperty,

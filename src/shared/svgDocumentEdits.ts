@@ -4,7 +4,7 @@
  * touching only what they change.
  */
 import { removeAttributeChange, setAttributeChange } from './svgSource.ts';
-import type { TextChange } from './textChanges.ts';
+import { applyTextChanges, type TextChange } from './textChanges.ts';
 import type { SvgElementNode } from './types.ts';
 
 function escapeAttribute(value: string): string {
@@ -26,6 +26,31 @@ function lineIndent(text: string, offset: number): string | null {
 }
 
 /**
+ * Where a new last child of `parent` goes: replace [from, to) with before + markup + after.
+ * `indent` is the child's line indentation, or null when it is written inline.
+ */
+function childInsertion(
+  parent: SvgElementNode,
+  text: string,
+): { from: number; to: number; before: string; after: string; indent: string | null } {
+  const { start, openEnd, end } = parent.source;
+  if (end === openEnd) {
+    // Self-closing parent (`<g/>`): open it up.
+    const slash = text.lastIndexOf('/', openEnd - 1);
+    return { from: slash, to: openEnd, before: '>', after: `</${parent.tag}>`, indent: null };
+  }
+  const closeStart = text.lastIndexOf(`</${parent.tag}`, end);
+  const closeIndent = closeStart > start ? lineIndent(text, closeStart) : null;
+  if (closeIndent === null) {
+    return { from: closeStart, to: closeStart, before: '', after: '', indent: null };
+  }
+  const last = parent.children[parent.children.length - 1];
+  const indent = (last && lineIndent(text, last.source.start)) ?? `${closeIndent}  `;
+  const lineStart = closeStart - closeIndent.length;
+  return { from: lineStart, to: lineStart, before: indent, after: '\n', indent };
+}
+
+/**
  * Appends `markup` as the last child of `parent`, on its own line with the siblings'
  * indentation when the document is indented. Returns the change and the new child's id
  * (SvgElementNode.id), which is valid once the change is applied.
@@ -35,27 +60,79 @@ export function insertChildChange(
   text: string,
   markup: string,
 ): { change: TextChange; childId: string } {
-  const childId = `${parent.id}.${parent.children.length}`;
-  const { start, openEnd, end } = parent.source;
+  const at = childInsertion(parent, text);
+  return {
+    change: { from: at.from, to: at.to, insert: `${at.before}${markup}${at.after}` },
+    childId: `${parent.id}.${parent.children.length}`,
+  };
+}
 
-  if (end === openEnd) {
-    // Self-closing parent (`<g/>`): open it up.
-    const slash = text.lastIndexOf('/', openEnd - 1);
-    return {
-      change: { from: slash, to: openEnd, insert: `>${markup}</${parent.tag}>` },
-      childId,
-    };
+/** Re-indents the continuation lines of a multi-line element for its new depth. */
+function reindent(block: string, from: string | null, to: string | null): string {
+  if (from === null || to === null || from === to) return block;
+  return block
+    .split('\n')
+    .map((line, i) => (i > 0 && line.startsWith(from) ? to + line.slice(from.length) : line))
+    .join('\n');
+}
+
+export type DropPosition = 'before' | 'after' | 'inside';
+
+/**
+ * Moves `node` before or after `target`, or to the end of `target`'s children. The element
+ * keeps its own text (re-indented for its new depth); its old line is removed. Returns the
+ * changes and the offset of the moved element's `<` in the new text, or null when the move
+ * is impossible (into itself, next to the root) or changes nothing.
+ */
+export function moveElementChanges(
+  node: SvgElementNode,
+  target: SvgElementNode,
+  position: DropPosition,
+  text: string,
+): { changes: TextChange[]; newStart: number } | null {
+  if (target.id === node.id || target.id.startsWith(`${node.id}.`)) return null;
+  if (!node.id.includes('.')) return null;
+  if (position !== 'inside' && !target.id.includes('.')) return null;
+
+  const { start, end } = node.source;
+  const oldIndent = lineIndent(text, start);
+  let removeFrom = start;
+  if (oldIndent !== null) {
+    removeFrom = start - oldIndent.length;
+    if (text[removeFrom - 1] === '\n') removeFrom--;
+    if (text[removeFrom - 1] === '\r') removeFrom--;
+  }
+  const removal: TextChange = { from: removeFrom, to: end, insert: '' };
+
+  let at: number;
+  let to: number;
+  let before: string;
+  let after: string;
+  let indent: string | null;
+  if (position === 'inside') {
+    ({ from: at, to, before, after, indent } = childInsertion(target, text));
+  } else {
+    const targetIndent = lineIndent(text, target.source.start);
+    indent = targetIndent;
+    if (position === 'before') {
+      at = targetIndent === null ? target.source.start : target.source.start - targetIndent.length;
+      before = targetIndent ?? '';
+      after = targetIndent === null ? '' : '\n';
+    } else {
+      at = target.source.end;
+      before = targetIndent === null ? '' : `\n${targetIndent}`;
+      after = '';
+    }
+    to = at;
   }
 
-  const closeStart = text.lastIndexOf(`</${parent.tag}`, end);
-  const closeIndent = closeStart > start ? lineIndent(text, closeStart) : null;
-  if (closeIndent === null) {
-    return { change: { from: closeStart, to: closeStart, insert: markup }, childId };
-  }
-  const last = parent.children[parent.children.length - 1];
-  const indent = (last && lineIndent(text, last.source.start)) ?? `${closeIndent}  `;
-  const lineStart = closeStart - closeIndent.length;
-  return { change: { from: lineStart, to: lineStart, insert: `${indent}${markup}\n` }, childId };
+  const block = reindent(text.slice(start, end), oldIndent, indent);
+  const insertion: TextChange = { from: at, to, insert: `${before}${block}${after}` };
+  const changes = [insertion, removal];
+  const removedBefore = removal.to <= at ? removal.to - removal.from : 0;
+  const newStart = at - removedBefore + before.length;
+  const next = applyTextChanges(text, changes);
+  return next === text ? null : { changes, newStart };
 }
 
 /** Swaps two sibling elements' source text (their order in the document). */
