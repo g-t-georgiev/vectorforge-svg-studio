@@ -51,6 +51,16 @@ The server also exposes an HTTP API (`POST /api/optimize`, `POST /api/format`, `
 
 ---
 
+## Branch previews on GitHub Pages
+
+`.github/workflows/pages.yml` publishes the web app to GitHub Pages: the site root is a landing page listing every active branch with its latest commit (message, hash, time, author), and each branch's build is served from `b/<branch>/` (`feat/x` becomes `b/feat-x/`). Every deploy rebuilds all branches from scratch with `scripts/pages/build-site.ts`, so deleted branches disappear and nothing is committed to git; a branch that fails to build is listed as failed.
+
+Deployments always run on the default branch (the `github-pages` environment only accepts those): a push to any other branch dispatches the workflow on `main`, and pushes to `main` and branch deletions run it directly.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Preview locally: `PAGES_LOCAL=1 bun run pages:build` builds your local branches into `_site/` (the checked-out branch from the working tree, uncommitted changes included). Serve `_site/` from any static server; the builds use relative asset URLs, so they work under any path.
+
 ## Building the Web App (`dist/`)
 
 ```bash

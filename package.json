@@ -9,6 +9,7 @@
     "build": "bun run scripts/build.ts --mode=web",
     "build:web": "bun run scripts/build.ts --mode=web",
     "build:extension": "bun run scripts/build.ts --mode=extension",
+    "pages:build": "bun run scripts/pages/build-site.ts",
     "start": "tsx server.ts",
     "preview": "vp preview",
     "clean": "rm -rf dist dist-extension .vscode-test",

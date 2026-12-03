@@ -5,6 +5,9 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig(() => {
   return {
+    // Relative asset URLs, so a build works under any sub-path (GitHub Pages serves each
+    // branch from /<repo>/b/<branch>/) as well as at the root.
+    base: './',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
