@@ -1,0 +1,349 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
+import { readProperty } from '../../shared/svgDocumentEdits';
+import type { SvgElementNode } from '../../shared/types';
+
+export interface PropertiesPanelProps {
+  node: SvgElementNode | null;
+  /** Presentation property (fill, stroke, ...): written where the element defines it. */
+  onSetProperty: (prop: string, value: string | null) => void;
+  /** Plain attribute; `null` removes it. */
+  onSetAttribute: (name: string, value: string | null) => void;
+  onDelete: () => void;
+}
+
+/** Geometry attributes shown as quick fields, per element. */
+const GEOMETRY: Record<string, string[]> = {
+  rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
+  image: ['x', 'y', 'width', 'height'],
+  use: ['x', 'y', 'width', 'height'],
+  svg: ['x', 'y', 'width', 'height', 'viewBox'],
+  circle: ['cx', 'cy', 'r'],
+  ellipse: ['cx', 'cy', 'rx', 'ry'],
+  line: ['x1', 'y1', 'x2', 'y2'],
+  text: ['x', 'y', 'font-size'],
+};
+
+/** Shapes the appearance section applies to. */
+const PAINTED = new Set([
+  'g',
+  'path',
+  'rect',
+  'circle',
+  'ellipse',
+  'line',
+  'polyline',
+  'polygon',
+  'text',
+  'tspan',
+  'use',
+  'svg',
+  'a',
+]);
+
+/** #rgb / #rrggbb as #rrggbb for <input type="color">, or null for anything else. */
+function toHexColor(value: string | null): string | null {
+  const v = value?.trim().toLowerCase() ?? '';
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  if (/^#[0-9a-f]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+  return null;
+}
+
+/**
+ * A text field that edits a draft and commits on Enter or blur (Escape reverts), so each
+ * committed value is one edit and one undo step.
+ */
+function DraftInput({
+  value,
+  onCommit,
+  label,
+  placeholder,
+  className = '',
+}: {
+  value: string;
+  onCommit: (next: string) => void;
+  label: string;
+  placeholder?: string;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    if (draft !== value) onCommit(draft);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      commit();
+      e.currentTarget.blur();
+    } else if (e.key === 'Escape') {
+      setDraft(value);
+      e.currentTarget.blur();
+    }
+  };
+  return (
+    <input
+      aria-label={label}
+      value={draft}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={onKeyDown}
+      className={`min-w-0 h-6 px-1.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] font-mono focus:outline-none focus:border-vf-focus ${className}`}
+    />
+  );
+}
+
+/** Color swatch + text value. Picker changes are coalesced into one commit. */
+function PaintField({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string;
+  value: string | null;
+  onCommit: (next: string | null) => void;
+}) {
+  const hex = toHexColor(value);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
+      <label
+        className={`relative w-6 h-6 shrink-0 rounded border border-vf-control-border overflow-hidden cursor-pointer ${hex ? '' : 'vf-checkerboard'}`}
+        style={hex ? { backgroundColor: hex } : undefined}
+        title={`${label} color`}
+      >
+        <input
+          type="color"
+          aria-label={`${label} color`}
+          value={hex ?? '#000000'}
+          onChange={(e) => {
+            const next = e.target.value;
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => onCommit(next), 250);
+          }}
+          className="absolute inset-0 opacity-0 cursor-pointer"
+        />
+      </label>
+      <DraftInput
+        label={label}
+        value={value ?? ''}
+        placeholder="not set"
+        onCommit={(next) => onCommit(next.trim() === '' ? null : next.trim())}
+        className="flex-1"
+      />
+      <button
+        type="button"
+        title={`Set ${label.toLowerCase()} to none`}
+        onClick={() => onCommit('none')}
+        className="h-6 px-1.5 text-[10px] rounded border border-vf-control-border text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer"
+      >
+        none
+      </button>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="px-3 py-2.5 border-b border-vf-border space-y-1.5">
+      <h3 className="text-[10px] font-semibold uppercase tracking-wide text-vf-subtle">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Appearance, geometry and the full attribute list of the selected element. */
+export function PropertiesPanel({
+  node,
+  onSetProperty,
+  onSetAttribute,
+  onDelete,
+}: PropertiesPanelProps) {
+  const [newName, setNewName] = useState('');
+  const [newValue, setNewValue] = useState('');
+
+  if (!node) {
+    return (
+      <div className="p-4 text-xs text-vf-muted">
+        Select an element on the canvas, in the code or in Layers to edit its properties.
+      </div>
+    );
+  }
+
+  const geometry = GEOMETRY[node.tag] ?? [];
+  const opacity = readProperty(node, 'opacity');
+  const opacityNumber = opacity === null ? 1 : Math.min(1, Math.max(0, Number(opacity) || 0));
+  const isRoot = !node.id.includes('.');
+
+  const addAttribute = () => {
+    const name = newName.trim();
+    if (!/^[A-Za-z_][\w:.-]*$/.test(name)) return;
+    onSetAttribute(name, newValue);
+    setNewName('');
+    setNewValue('');
+  };
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="px-3 py-2 border-b border-vf-border flex items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-vf-fg truncate">
+          &lt;{node.tag}&gt;
+          <span className="ml-2 font-normal text-[11px] text-vf-subtle">line {node.line}</span>
+        </span>
+        {!isRoot && (
+          <button
+            type="button"
+            onClick={onDelete}
+            title="Delete element"
+            className="inline-flex items-center gap-1 h-6 px-1.5 text-[11px] rounded text-vf-danger hover:bg-vf-danger/10 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Delete
+          </button>
+        )}
+      </div>
+
+      <Section title="Identity">
+        <div className="flex items-center gap-1.5">
+          <span className="w-16 shrink-0 text-[11px] text-vf-muted">id</span>
+          <DraftInput
+            label="id"
+            value={node.attributes.id ?? ''}
+            placeholder="none"
+            onCommit={(next) => onSetAttribute('id', next.trim() === '' ? null : next.trim())}
+            className="flex-1"
+          />
+        </div>
+      </Section>
+
+      {PAINTED.has(node.tag) && (
+        <Section title="Appearance">
+          <PaintField
+            label="Fill"
+            value={readProperty(node, 'fill')}
+            onCommit={(v) => onSetProperty('fill', v)}
+          />
+          <PaintField
+            label="Stroke"
+            value={readProperty(node, 'stroke')}
+            onCommit={(v) => onSetProperty('stroke', v)}
+          />
+          <div className="flex items-center gap-1.5">
+            <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
+            <DraftInput
+              label="Stroke width"
+              value={readProperty(node, 'stroke-width') ?? ''}
+              placeholder="1"
+              onCommit={(v) => onSetProperty('stroke-width', v.trim() === '' ? null : v.trim())}
+              className="flex-1"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-16 shrink-0 text-[11px] text-vf-muted">Opacity</span>
+            <input
+              type="range"
+              aria-label="Opacity"
+              min={0}
+              max={1}
+              step={0.05}
+              defaultValue={opacityNumber}
+              key={`${node.id}:${opacity ?? ''}`}
+              // Commit once, when the slider is released, so a drag is one undo step.
+              onPointerUp={(e) => {
+                const v = Number(e.currentTarget.value);
+                onSetProperty('opacity', v === 1 ? null : String(v));
+              }}
+              onKeyUp={(e) => {
+                const v = Number(e.currentTarget.value);
+                onSetProperty('opacity', v === 1 ? null : String(v));
+              }}
+              className="flex-1 accent-(--vf-accent) cursor-pointer"
+            />
+            <span className="w-8 text-right text-[11px] font-mono tabular-nums text-vf-muted">
+              {Math.round(opacityNumber * 100)}%
+            </span>
+          </div>
+        </Section>
+      )}
+
+      {geometry.length > 0 && (
+        <Section title="Geometry">
+          <div className="grid grid-cols-2 gap-1.5">
+            {geometry.map((name) => (
+              <label key={name} className="flex items-center gap-1.5 min-w-0">
+                <span className="w-10 shrink-0 text-[11px] text-vf-muted font-mono">{name}</span>
+                <DraftInput
+                  label={name}
+                  value={node.attributes[name] ?? ''}
+                  placeholder="—"
+                  onCommit={(v) => onSetAttribute(name, v.trim() === '' ? null : v.trim())}
+                  className="flex-1"
+                />
+              </label>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section title="Attributes">
+        {Object.entries(node.attributes).map(([name, value]) => (
+          <div key={name} className="flex items-center gap-1.5">
+            <span
+              className="w-24 shrink-0 truncate text-[11px] font-mono text-vf-syn-attr"
+              title={name}
+            >
+              {name}
+            </span>
+            <DraftInput
+              label={name}
+              value={value}
+              onCommit={(v) => onSetAttribute(name, v)}
+              className="flex-1"
+            />
+            <button
+              type="button"
+              title={`Remove ${name}`}
+              aria-label={`Remove ${name}`}
+              onClick={() => onSetAttribute(name, null)}
+              className="p-1 rounded text-vf-muted hover:text-vf-danger hover:bg-vf-hover cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5 pt-1">
+          <input
+            aria-label="New attribute name"
+            placeholder="name"
+            value={newName}
+            spellCheck={false}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addAttribute()}
+            className="w-24 shrink-0 h-6 px-1.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] font-mono focus:outline-none focus:border-vf-focus"
+          />
+          <input
+            aria-label="New attribute value"
+            placeholder="value"
+            value={newValue}
+            spellCheck={false}
+            onChange={(e) => setNewValue(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addAttribute()}
+            className="flex-1 min-w-0 h-6 px-1.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] font-mono focus:outline-none focus:border-vf-focus"
+          />
+          <button
+            type="button"
+            title="Add attribute"
+            aria-label="Add attribute"
+            onClick={addAttribute}
+            className="p-1 rounded text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </Section>
+    </div>
+  );
+}
