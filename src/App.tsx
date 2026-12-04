@@ -3,6 +3,7 @@ import { FilePlus2, Moon, Sun, Upload } from 'lucide-react';
 import { ArchitectureGuideView } from './components/ArchitectureGuideView';
 import { ExtensionBlueprintView } from './components/ExtensionBlueprintView';
 import { TopBar } from './components/TopBar';
+import { useInstallPrompt, useLaunchedFiles } from './pwa/pwa';
 import { SAMPLE_SVGS } from './shared/sampleSvgs';
 import { applyTextChanges, type TextChange } from './shared/textChanges';
 import type { AppSection } from './shared/types';
@@ -64,6 +65,10 @@ export default function App() {
   const loadSvgFile = async (file: File) => {
     openTab(file.name || 'imported.svg', await file.text(), 'file');
   };
+
+  // Installed app: .svg files opened with VectorForge from the operating system.
+  useLaunchedFiles((file) => void loadSvgFile(file));
+  const installPrompt = useInstallPrompt();
 
   const documentTabs = (
     <>
@@ -149,7 +154,11 @@ export default function App() {
         }
       }}
     >
-      <TopBar activeSection={section} onSelectSection={setSection} />
+      <TopBar
+        activeSection={section}
+        onSelectSection={setSection}
+        onInstall={installPrompt ? () => void installPrompt.install() : undefined}
+      />
 
       {section === 'studio' && (
         <StudioHostContext.Provider value={webStudioHost}>
