@@ -38,6 +38,9 @@ interface SvgPreviewCanvasProps {
   /** Editor-only lock and visibility (see useEditorFlags). */
   lockedIds: ReadonlySet<string>;
   hiddenIds: ReadonlySet<string>;
+  /** Web: undo/redo through the code editor's history (VS Code handles them itself). */
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Square }> = [
@@ -81,6 +84,8 @@ export function SvgPreviewCanvas({
   onInsertElement,
   lockedIds,
   hiddenIds,
+  onUndo,
+  onRedo,
 }: SvgPreviewCanvasProps) {
   const [tool, setTool] = useState<DrawTool>('select');
   const host = useStudioHost();
@@ -297,6 +302,8 @@ export function SvgPreviewCanvas({
           onInsert={onInsertElement}
           lockedIds={lockedIds}
           hiddenIds={hiddenIds}
+          onUndo={onUndo}
+          onRedo={onRedo}
           onPointerUserPoint={setPointer}
           onSelectionBox={handleSelectionBox}
           onScaleChange={setScale}

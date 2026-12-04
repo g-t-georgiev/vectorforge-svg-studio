@@ -395,6 +395,45 @@ async function run(label: string, theme: string, port: number, full: boolean) {
       );
     }
 
+    if (full) {
+      // The in-app manual: opens, follows a jump, and reopens at the same place.
+      await click(vs.page, await centerOf(studio, 'button[aria-label="Open the manual"]'));
+      await sleep(500);
+      const opened = await inStudio<{ chapters: number; select: boolean } | null>(
+        studio,
+        `(() => { const d = document.querySelector('[role=dialog][aria-label=Manual]'); return d ? { chapters: d.querySelectorAll('section[data-anchor=chapter]').length, select: !!d.querySelector('select') } : null; })()`,
+      );
+      check(
+        'the manual opens in the studio',
+        !!opened && opened.chapters >= 8,
+        JSON.stringify(opened),
+      );
+      await inStudio(
+        studio,
+        `(() => { const d = document.querySelector('[role=dialog][aria-label=Manual]'); const s = d.querySelector('select'); if (s) { s.value = 'layers-lock-hide'; s.dispatchEvent(new Event('change', { bubbles: true })); } else { [...d.querySelectorAll('nav button')].find((b) => b.textContent.endsWith('Layers')).click(); } })()`,
+      );
+      await sleep(900);
+      const before = await inStudio<number>(
+        studio,
+        `document.querySelector('[role=dialog][aria-label=Manual] [tabindex="-1"]').scrollTop`,
+      );
+      await vs.screenshot(`${label}-4-manual`);
+      await click(vs.page, await centerOf(studio, 'button[aria-label="Close the manual"]'));
+      await sleep(300);
+      await click(vs.page, await centerOf(studio, 'button[aria-label="Open the manual"]'));
+      await sleep(500);
+      const after = await inStudio<number>(
+        studio,
+        `document.querySelector('[role=dialog][aria-label=Manual] [tabindex="-1"]').scrollTop`,
+      );
+      check(
+        'the manual reopens where the reader left off',
+        before > 0 && Math.abs(after - before) < 2,
+        `${Math.round(before)} -> ${Math.round(after)}`,
+      );
+      await press(vs.page, 'Escape');
+    }
+
     const csp = studio.logs.filter((l) => /Content Security Policy|Refused to/i.test(l));
     check(`[${label}] no CSP violations`, csp.length === 0, csp.slice(0, 2).join(' | '));
     studio.session.close();

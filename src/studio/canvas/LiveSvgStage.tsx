@@ -83,6 +83,9 @@ interface LiveSvgStageProps {
   lockedIds: ReadonlySet<string>;
   /** Editor-only: hidden on the canvas, untouched in the file. */
   hiddenIds: ReadonlySet<string>;
+  /** Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z / Ctrl+Y on the canvas (web host). */
+  onUndo?: () => void;
+  onRedo?: () => void;
   /** Pointer position in the root <svg>'s user units (null when outside). */
   onPointerUserPoint?: (point: { x: number; y: number } | null) => void;
   /** Size of the selected element's box in its own user units, for the readout. */
@@ -261,6 +264,8 @@ export function LiveSvgStage({
   onInsert,
   lockedIds,
   hiddenIds,
+  onUndo,
+  onRedo,
   onPointerUserPoint,
   onSelectionBox,
   onScaleChange,
@@ -1085,6 +1090,20 @@ export function LiveSvgStage({
   };
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !gestureRef.current) {
+      const key = e.key.toLowerCase();
+      const redoKey = (key === 'z' && e.shiftKey) || key === 'y';
+      if (key === 'z' && !e.shiftKey && onUndo) {
+        e.preventDefault();
+        onUndo();
+        return;
+      }
+      if (redoKey && onRedo) {
+        e.preventDefault();
+        onRedo();
+        return;
+      }
+    }
     if (penRef.current && (e.key === 'Enter' || e.key === 'Escape')) {
       e.preventDefault();
       if (e.key === 'Enter') finishPen(false);

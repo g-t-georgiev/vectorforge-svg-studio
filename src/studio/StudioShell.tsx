@@ -14,6 +14,7 @@ import {
   GitCompareArrows,
   PanelRightClose,
   PanelRightOpen,
+  BookOpen,
 } from 'lucide-react';
 import {
   insertChildChange,
@@ -42,8 +43,10 @@ import {
 import { DiffViewerPane } from './components/DiffViewerPane';
 import { Inspector, type InspectorTab } from './components/Inspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
-import { XmlCodeEditor, type RevealRequest } from './components/XmlCodeEditor';
+import { XmlCodeEditor, type EditorCommands, type RevealRequest } from './components/XmlCodeEditor';
 import { useStudioHost } from './host';
+import { ManualPanel } from './manual/ManualPanel';
+import { readManualMemory, writeManualMemory } from './manual/manualState';
 import { useEditorFlags } from './useEditorFlags';
 import { useElementSize } from './useElementSize';
 
@@ -119,6 +122,31 @@ export function StudioShell({
     initialUiState?.options ?? DEFAULT_OPTIMIZATION_OPTIONS,
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  // The manual remembers, per document and browser session, whether it was open and where
+  // the reader was, so closing it to try something and reopening lands in the same place.
+  // Derived during render (not in an effect) so that switching documents never shows the
+  // panel for the new document before its own remembered state is read.
+  const [manualState, setManualState] = useState(() => ({
+    documentKey,
+    open: readManualMemory(documentKey).open,
+  }));
+  if (manualState.documentKey !== documentKey) {
+    setManualState({ documentKey, open: readManualMemory(documentKey).open });
+  }
+  const manualOpen =
+    manualState.documentKey === documentKey ? manualState.open : readManualMemory(documentKey).open;
+  const manualButtonRef = useRef<HTMLButtonElement>(null);
+  const setManual = (open: boolean) => {
+    setManualState({ documentKey, open });
+    writeManualMemory(documentKey, { ...readManualMemory(documentKey), open });
+    if (!open) manualButtonRef.current?.focus();
+  };
+  const handleManualPosition = useCallback(
+    (scrollTop: number, anchorId: string | null) =>
+      writeManualMemory(documentKey, { open: true, scrollTop, anchorId }),
+    [documentKey],
+  );
+
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(
     initialUiState?.inspectorTab ?? 'layers',
   );
@@ -126,6 +154,7 @@ export function StudioShell({
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealRequest | null>(null);
   const host = useStudioHost();
+  const editorCommands = useRef<EditorCommands | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<{ documentKey: string; svg: string } | null>(
     null,
   );
@@ -344,6 +373,7 @@ export function StudioShell({
       onCursorChange={handleCursorChange}
       // In VS Code, undo/redo belongs to the TextDocument.
       undoHistory={host.kind === 'web'}
+      commandsRef={editorCommands}
     />
   );
   const preview = (
@@ -358,6 +388,9 @@ export function StudioShell({
       onDeleteElement={handleDeleteElement}
       onReorderElement={handleReorder}
       onInsertElement={handleInsertElement}
+      // In VS Code, undo/redo already reach the TextDocument from anywhere.
+      onUndo={host.kind === 'web' ? () => editorCommands.current?.undo() : undefined}
+      onRedo={host.kind === 'web' ? () => editorCommands.current?.redo() : undefined}
       lockedIds={lockedIds}
       hiddenIds={hiddenIds}
     />
@@ -408,6 +441,19 @@ export function StudioShell({
           {toolbarEnd}
 
           <button
+            ref={manualButtonRef}
+            type="button"
+            onClick={() => setManual(!manualOpen)}
+            aria-pressed={manualOpen}
+            aria-label={manualOpen ? 'Close the manual' : 'Open the manual'}
+            title={manualOpen ? 'Close the manual' : 'Manual: how everything works'}
+            className="inline-flex items-center gap-1.5 px-2 @2xl:px-2.5 py-1.5 text-xs font-medium rounded border border-vf-control-border bg-vf-input text-vf-fg hover:bg-vf-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="hidden @2xl:inline">Manual</span>
+          </button>
+
+          <button
             type="button"
             onClick={() => setInspectorOpen((o) => !o)}
             aria-pressed={inspectorOpen}
@@ -427,39 +473,67 @@ export function StudioShell({
 
       {/* Workspace: panes plus docked or overlaid inspector */}
       <div className="relative flex-1 min-h-0 flex overflow-hidden">
+        {manualOpen && (
+          <ManualPanel
+            // A new document starts from its own remembered position.
+            key={documentKey}
+            host={host.kind}
+            initialScrollTop={readManualMemory(documentKey).scrollTop}
+            onPositionChange={handleManualPosition}
+            onClose={() => setManual(false)}
+          />
+        )}
         <div
           ref={splitContainerRef}
           className={`flex-1 min-w-0 min-h-0 flex overflow-hidden ${stacked ? 'flex-col' : 'flex-row'}`}
         >
+          {/*
+            The editor and canvas stay mounted in every layout (hidden when not shown), so
+            the editor's undo history and the canvas viewport survive layout switches.
+          */}
+          <div
+            style={
+              layoutMode === 'split'
+                ? stacked
+                  ? { height: `${splitPercent}%` }
+                  : { width: `${splitPercent}%` }
+                : undefined
+            }
+            className={
+              layoutMode === 'split'
+                ? 'flex flex-col min-w-0 min-h-0 shrink-0'
+                : layoutMode === 'code'
+                  ? 'flex-1 flex flex-col min-w-0 min-h-0'
+                  : 'hidden'
+            }
+          >
+            {editor}
+          </div>
+
           {layoutMode === 'split' && (
-            <>
-              <div
-                style={stacked ? { height: `${splitPercent}%` } : { width: `${splitPercent}%` }}
-                className="flex flex-col min-w-0 min-h-0 shrink-0"
-              >
-                {editor}
-              </div>
-
-              <div
-                role="separator"
-                aria-orientation={stacked ? 'horizontal' : 'vertical'}
-                aria-label="Resize XML editor and preview panes"
-                onPointerDown={onSashPointerDown}
-                onPointerMove={onSashPointerMove}
-                onPointerUp={onSashPointerUp}
-                onPointerCancel={onSashPointerUp}
-                className={`shrink-0 touch-none transition-colors ${
-                  stacked ? 'h-1 cursor-row-resize' : 'w-1 cursor-col-resize'
-                } ${isDraggingSplit ? 'bg-vf-accent' : 'bg-vf-border hover:bg-vf-accent/70'}`}
-              />
-
-              <div className="flex-1 min-w-0 min-h-0">{preview}</div>
-            </>
+            <div
+              role="separator"
+              aria-orientation={stacked ? 'horizontal' : 'vertical'}
+              aria-label="Resize XML editor and preview panes"
+              onPointerDown={onSashPointerDown}
+              onPointerMove={onSashPointerMove}
+              onPointerUp={onSashPointerUp}
+              onPointerCancel={onSashPointerUp}
+              className={`shrink-0 touch-none transition-colors ${
+                stacked ? 'h-1 cursor-row-resize' : 'w-1 cursor-col-resize'
+              } ${isDraggingSplit ? 'bg-vf-accent' : 'bg-vf-border hover:bg-vf-accent/70'}`}
+            />
           )}
 
-          {layoutMode === 'code' && <div className="flex-1 min-w-0 min-h-0">{editor}</div>}
-
-          {layoutMode === 'preview' && <div className="flex-1 min-w-0 min-h-0">{preview}</div>}
+          <div
+            className={
+              layoutMode === 'split' || layoutMode === 'preview'
+                ? 'flex-1 min-w-0 min-h-0'
+                : 'hidden'
+            }
+          >
+            {preview}
+          </div>
 
           {layoutMode === 'diff' && (
             <div className="flex-1 min-w-0 min-h-0">
