@@ -1,8 +1,11 @@
+import { Download } from 'lucide-react';
 import type { AppSection } from '../shared/types';
 
 interface TopBarProps {
   activeSection: AppSection;
   onSelectSection: (section: AppSection) => void;
+  /** Shown when the browser offers to install the app. */
+  onInstall?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: AppSection; label: string }> = [
@@ -11,7 +14,7 @@ const NAV_ITEMS: Array<{ id: AppSection; label: string }> = [
   { id: 'architecture', label: 'Architecture' },
 ];
 
-export function TopBar({ activeSection, onSelectSection }: TopBarProps) {
+export function TopBar({ activeSection, onSelectSection, onInstall }: TopBarProps) {
   return (
     <header className="h-14 shrink-0 border-b border-slate-200 dark:border-[#262C36] bg-white dark:bg-[#0D1117] px-6 flex items-center justify-between gap-8">
       <a
@@ -50,6 +53,18 @@ export function TopBar({ activeSection, onSelectSection }: TopBarProps) {
           );
         })}
       </nav>
+
+      {onInstall && (
+        <button
+          type="button"
+          onClick={onInstall}
+          title="Install VectorForge as an app (works offline, opens .svg files)"
+          className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Install app
+        </button>
+      )}
     </header>
   );
 }

@@ -51,6 +51,15 @@ The server also exposes an HTTP API (`POST /api/optimize`, `POST /api/format`, `
 
 ---
 
+## Installable app (PWA)
+
+The web app is a Progressive Web App: in Chrome or Edge, use the **Install app** button in the top bar (or the browser's install icon) to install it as a desktop app. Once installed it:
+
+- **works offline**: `scripts/vite/serviceWorker.ts` generates `sw.js` at build time, precaching the app shell (HTML, hashed JS/CSS, manifest, icons). Page loads go to the network first, so you always get the latest deploy when online, and fall back to the cached app when offline. Google Fonts are cached as they load.
+- **opens `.svg` files**: the manifest registers a file handler, so "Open with → VectorForge SVG Studio" in your file manager opens the file in a new tab (Chromium-based browsers).
+
+Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes.
+
 ## Branch previews on GitHub Pages
 
 `.github/workflows/pages.yml` publishes the web app to GitHub Pages: the site root is a landing page listing every active branch with its latest commit (message, hash, time, author), and each branch's build is served from `b/<branch>/` (`feat/x` becomes `b/feat-x/`). Every deploy rebuilds all branches from scratch with `scripts/pages/build-site.ts`, so deleted branches disappear and nothing is committed to git; a branch that fails to build is listed as failed.
