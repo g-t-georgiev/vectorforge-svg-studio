@@ -51,6 +51,10 @@ The server also exposes an HTTP API (`POST /api/optimize`, `POST /api/format`, `
 
 ---
 
+## In-app manual
+
+The **Manual** button in the studio toolbar (web app and VS Code) opens the documentation over the workspace: a chapter tree on the left (a chapter expands its sections when you click or scroll into it, and the current chapter and section are highlighted as you read) and the scrolling text on the right. Close it with the ✕ or `Esc` to try something; reopening returns to the same place, remembered per open file for the browser session. The content lives in `src/studio/manual/manualContent.tsx` and adapts to the host (web or VS Code) and platform (`Ctrl`/`⌘`).
+
 ## Installable app (PWA)
 
 The web app is a Progressive Web App: in Chrome or Edge, use the **Install app** button in the top bar (or the browser's install icon) to install it as a desktop app. Once installed it:

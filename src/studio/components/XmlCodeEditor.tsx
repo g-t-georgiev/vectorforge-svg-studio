@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
 import { diffText, type TextChange } from '../../shared/textChanges';
 import type { SvgValidationError } from '../../shared/types';
 import { externalSync, setLineMarks, studioEditorExtensions } from '../codemirror/studioCodeMirror';
+
+/** Undo/redo of the editor's history (web host), for shortcuts pressed elsewhere. */
+export interface EditorCommands {
+  undo: () => void;
+  redo: () => void;
+}
 
 /** A source range to select and scroll to; `nonce` re-triggers the same range. */
 export interface RevealRequest {
@@ -23,6 +30,7 @@ interface XmlCodeEditorProps {
   reveal: RevealRequest | null;
   onCursorChange?: (offset: number) => void;
   undoHistory: boolean;
+  commandsRef?: MutableRefObject<EditorCommands | null>;
 }
 
 export function XmlCodeEditor({
@@ -34,6 +42,7 @@ export function XmlCodeEditor({
   reveal,
   onCursorChange,
   undoHistory,
+  commandsRef,
 }: XmlCodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -80,9 +89,17 @@ export function XmlCodeEditor({
   useEffect(() => {
     const view = new EditorView({ state: createState(valueRef.current), parent: hostRef.current! });
     viewRef.current = view;
+    if (commandsRef) {
+      // Commands read the current view, so they keep working after a document switch.
+      commandsRef.current = {
+        undo: () => viewRef.current && undo(viewRef.current),
+        redo: () => viewRef.current && redo(viewRef.current),
+      };
+    }
     return () => {
       view.destroy();
       viewRef.current = null;
+      if (commandsRef) commandsRef.current = null;
     };
   }, [undoHistory]);
 
