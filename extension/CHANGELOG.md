@@ -2,6 +2,14 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.2.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.1.0...v1.2.0) (2026-12-05)
+
+
+### Features
+
+* **canvas:** add a text tool with in-place editing ([#17](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/17)) ([c610504](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/c610504e9ccab66431c586fdb79b7bad4cd87c01))
+* **canvas:** edit gradients on the canvas and in Properties ([#19](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/19)) ([03d5637](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/03d5637bc853090351ad63422799bb2918aebb40))
+
 ## [1.1.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.0.0...v1.1.0) (2026-12-05)
 
 
