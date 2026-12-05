@@ -7,6 +7,7 @@ import { createBuilder } from 'vite-plus';
 import { build as packBuild } from 'vite-plus/pack';
 // Programmatic equivalent of `vsce package` (types in scripts/vsce.d.ts).
 import { createVSIX } from '@vscode/vsce';
+import { appVersion } from './appVersion';
 
 type BuildMode = 'web' | 'extension';
 
@@ -82,6 +83,9 @@ async function buildVsCodeExtension(): Promise<void> {
     configFile: false,
     mode: 'production',
     plugins: [react(), tailwindcss()],
+    define: {
+      __VF_VERSION__: JSON.stringify(appVersion(ROOT_DIR)),
+    },
     build: {
       outDir: path.join(unpackedDir, 'dist', 'webview'),
       emptyOutDir: true,

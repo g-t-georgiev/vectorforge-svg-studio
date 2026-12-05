@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite-plus';
+import { appVersion } from './scripts/appVersion';
 import { serviceWorker } from './scripts/vite/serviceWorker';
 
 export default defineConfig(() => {
@@ -10,6 +11,9 @@ export default defineConfig(() => {
     // branch from /<repo>/b/<branch>/) as well as at the root.
     base: './',
     plugins: [react(), tailwindcss(), serviceWorker()],
+    define: {
+      __VF_VERSION__: JSON.stringify(appVersion(import.meta.dirname)),
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
@@ -25,7 +29,15 @@ export default defineConfig(() => {
       singleQuote: true,
       semi: true,
       printWidth: 100,
-      ignorePatterns: ['dist/**', 'dist-extension/**', 'node_modules/**', '.vite-hooks/**'],
+      ignorePatterns: [
+        'dist/**',
+        'dist-extension/**',
+        'node_modules/**',
+        '.vite-hooks/**',
+        // Written by release-please in its own format.
+        'extension/CHANGELOG.md',
+        '.release-please-manifest.json',
+      ],
     },
     lint: {
       options: {
