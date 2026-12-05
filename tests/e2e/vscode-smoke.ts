@@ -451,6 +451,30 @@ async function run(label: string, theme: string, port: number, full: boolean) {
       await press(vs.page, 'z', [MOD]);
       await sleep(900);
       check('undo removes the new text in one step', !(await codeText(studio)).includes('<text'));
+
+      // Gradient tool: G, then a drag across the back rectangle gives it a new gradient
+      // (and <defs>, which the sample does not have); one undo removes both.
+      await press(vs.page, 'g');
+      const at = { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y };
+      await drag(vs.page, { x: at.x - 60, y: at.y }, { x: at.x, y: at.y - 20 }, 8);
+      await sleep(900);
+      const withGradient = await codeText(studio);
+      check(
+        'the Gradient tool adds a gradient by dragging across a shape',
+        /<defs>\s*<linearGradient id="linear-gradient-1"[^]*<stop offset="0" stop-color="#cbd5e1"\/>[^]*<\/defs>/.test(
+          withGradient,
+        ) && withGradient.includes('fill="url(#linear-gradient-1)"'),
+        withGradient.replace(/\s+/g, ' ').slice(0, 220),
+      );
+      await vs.screenshot(`${label}-3-gradient`);
+      await press(vs.page, 'z', [MOD]);
+      await sleep(900);
+      const undone = await codeText(studio);
+      check(
+        'undo removes the gradient in one step',
+        !undone.includes('<defs>') && undone.includes('fill="#cbd5e1"'),
+      );
+      await press(vs.page, 'Escape');
     }
 
     if (full) {

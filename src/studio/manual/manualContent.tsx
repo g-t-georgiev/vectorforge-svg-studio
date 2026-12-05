@@ -339,8 +339,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       title: 'Drawing',
       intro: (
         <P>
-          The tool rail on the canvas creates new shapes and text. They go into the selected group,
-          or next to the selected element, and are selected afterwards.
+          The tool rail on the canvas creates new shapes and text, and edits gradients. New elements
+          go into the selected group, or next to the selected element, and are selected afterwards.
         </P>
       ),
       sections: [
@@ -401,6 +401,43 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               <P>
                 Text made of several parts (<code>&lt;tspan&gt;</code>) moves and resizes like any
                 element, but its words are edited in the code.
+              </P>
+            </>
+          ),
+        },
+        {
+          id: 'drawing-gradient',
+          title: 'Gradients',
+          body: (
+            <>
+              <P>
+                The Gradient tool <Kbd>G</Kbd> edits the linear or radial gradient a shape is
+                painted with (its fill, or its stroke when the fill is not a gradient).
+              </P>
+              <Ul>
+                <li>
+                  Click a shape to show its gradient: a line from start to end, or for a radial
+                  gradient a circle with its center and radius.
+                </li>
+                <li>
+                  Drag the end points (or the center, radius and focal point). <Kbd>Shift</Kbd>{' '}
+                  keeps the line at 45° steps.
+                </li>
+                <li>
+                  The colored dots beside the line are the stops: drag one along the line to move
+                  it. A stop cannot pass its neighbors.
+                </li>
+                <li>
+                  Drag across a shape to give its gradient a new direction. A shape without a
+                  gradient gets a new one, from its color to white.
+                </li>
+                <li>
+                  <Kbd>Esc</Kbd> cancels a drag. Each drag is one undo step.
+                </li>
+              </Ul>
+              <P>
+                A gradient can be shared: every shape that uses it changes. New gradients follow the
+                shape when it moves or resizes.
               </P>
             </>
           ),
@@ -500,6 +537,26 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               <strong>none</strong>. Stroke width and opacity are below. When the element sets a
               value in its <code>style</code> attribute, it is changed there.
             </P>
+          ),
+        },
+        {
+          id: 'properties-gradients',
+          title: 'Gradients',
+          body: (
+            <>
+              <P>
+                The menu beside Fill and Stroke switches between a color, none, any gradient in the
+                document, or a new linear or radial gradient (added to <code>&lt;defs&gt;</code>,
+                starting from the current color).
+              </P>
+              <P>
+                When the paint is a gradient, its stops are listed below: change a color, its
+                position or opacity (in %), remove a stop with ×, and add one with{' '}
+                <strong>Add stop</strong> or by clicking the preview bar where it should go. A new
+                stop takes the color the gradient already has there. The header says how many shapes
+                share the gradient.
+              </P>
+            </>
           ),
         },
         {
@@ -613,9 +670,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 [<Kbd>V</Kbd>, 'Select tool'],
                 [
                   <>
-                    <Kbd>R</Kbd> <Kbd>E</Kbd> <Kbd>L</Kbd> <Kbd>P</Kbd> <Kbd>T</Kbd>
+                    <Kbd>R</Kbd> <Kbd>E</Kbd> <Kbd>L</Kbd> <Kbd>P</Kbd> <Kbd>T</Kbd> <Kbd>G</Kbd>
                   </>,
-                  'Rectangle, ellipse, line, pen, text',
+                  'Rectangle, ellipse, line, pen, text, gradient',
                 ],
                 [<Kbd>Esc</Kbd>, 'Cancel, leave point editing, deselect'],
                 [<Kbd>Shift</Kbd>, 'Hold while clicking to add to the selection'],

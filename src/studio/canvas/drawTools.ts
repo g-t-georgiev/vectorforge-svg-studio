@@ -4,7 +4,7 @@
  */
 import { formatNumber } from '../../shared/svgNumber';
 
-export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen' | 'text';
+export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen' | 'text' | 'gradient';
 
 export interface Point {
   x: number;

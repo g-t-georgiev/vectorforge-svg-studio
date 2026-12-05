@@ -123,7 +123,8 @@ export function reorderElementsChanges(
   return { changes: moves.flatMap((m) => m.changes), neighbors };
 }
 
-function indentUnit(text: string, indent: string | null): string {
+/** The document's indentation step: a tab when it indents with tabs, else two spaces. */
+export function indentUnit(text: string, indent: string | null): string {
   return indent?.includes('\t') || /\n\t/.test(text) ? '\t' : '  ';
 }
 

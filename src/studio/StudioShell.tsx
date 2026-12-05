@@ -43,6 +43,19 @@ import {
   ungroupBlocker,
   ungroupChanges,
 } from '../shared/svgSelectionEdits';
+import {
+  addStopChanges,
+  createGradientChanges,
+  gradientAttributeChanges,
+  gradientUsers,
+  indexByDomId,
+  listGradients,
+  removeStopChanges,
+  resolveGradient,
+  setStopChanges,
+  type GradientKind,
+  type PaintProperty,
+} from '../shared/svgGradients';
 import { readTextContent, setTextContentChanges } from '../shared/svgText';
 import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
 import {
@@ -52,6 +65,7 @@ import {
   type SvgElementNode,
 } from '../shared/types';
 import { DiffViewerPane } from './components/DiffViewerPane';
+import type { GradientActions } from './components/GradientEditor';
 import { Inspector, type InspectorTab } from './components/Inspector';
 import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
 import { XmlCodeEditor, type EditorCommands, type RevealRequest } from './components/XmlCodeEditor';
@@ -420,6 +434,70 @@ export function StudioShell({
     [analysis.tree, text, onEdit, setSelectedElementId],
   );
 
+  /**
+   * Applies an edit that may insert elements before the selected ones (a new `<defs>`),
+   * keeping the selection on the same elements.
+   */
+  const editKeepingSelection = (changes: TextChange[]) => {
+    if (changes.length === 0) return;
+    const nextTree = analyzeSvgMetrics(applyTextChanges(text, changes)).tree;
+    onEdit(changes);
+    selectElements(
+      selectedElements.flatMap((node) => {
+        const at = mapOffset(changes, node.source.start);
+        const found = at === null ? null : findElementAtOffset(nextTree, at);
+        return found ? [found.id] : [];
+      }),
+    );
+  };
+
+  const gradientIndex = useMemo(() => indexByDomId(analysis.tree), [analysis.tree]);
+  const gradientList = useMemo(() => listGradients(analysis.tree), [analysis.tree]);
+  const resolveById = (domId: string) => resolveGradient((id) => gradientIndex.get(id), domId);
+
+  /** Creates a gradient for an element's fill or stroke (optionally with canvas geometry). */
+  const handleCreateGradient = (
+    elementId: string,
+    prop: PaintProperty,
+    kind: GradientKind,
+    geometry?: Record<string, number>,
+  ) => {
+    const element = findElementById(analysis.tree, elementId);
+    if (!element || !analysis.tree) return;
+    editKeepingSelection(
+      createGradientChanges(analysis.tree, element, text, prop, kind, geometry).changes,
+    );
+  };
+
+  const gradientActions: GradientActions = {
+    list: gradientList,
+    resolve: resolveById,
+    users: (domId) => gradientUsers(analysis.tree, domId).length,
+    onCreate: (prop, kind) => {
+      if (selectedElement) handleCreateGradient(selectedElement.id, prop, kind);
+    },
+    onStop: (stop, patch) => {
+      const changes = setStopChanges(stop, text, patch);
+      if (changes.length > 0) onEdit(changes);
+    },
+    onAddStop: (gradient, offset) => onEdit(addStopChanges(gradient, text, offset)),
+    onRemoveStop: (stop) => onEdit(removeStopChanges(stop, text)),
+  };
+
+  /** A finished drag of gradient handles on the canvas: attributes of one gradient. */
+  const handleGradientAttributes = (gradientId: string, values: Record<string, string>) => {
+    const node = findElementById(analysis.tree, gradientId);
+    const changes = node ? gradientAttributeChanges(node, values) : [];
+    if (changes.length > 0) onEdit(changes);
+  };
+
+  /** A stop dragged along the gradient on the canvas. */
+  const handleStopOffset = (stopId: string, offset: number) => {
+    const node = findElementById(analysis.tree, stopId);
+    const changes = node ? setStopChanges(node, text, { offset }) : [];
+    if (changes.length > 0) onEdit(changes);
+  };
+
   const handleSetText = (id: string, value: string) => {
     const node = findElementById(analysis.tree, id);
     const changes = node ? setTextContentChanges(node, text, value) : null;
@@ -533,6 +611,9 @@ export function StudioShell({
       onUngroup={handleUngroup}
       onInsertElement={handleInsertElement}
       onSetText={handleSetText}
+      onGradientAttributes={handleGradientAttributes}
+      onStopOffset={handleStopOffset}
+      onCreateGradient={handleCreateGradient}
       // In VS Code, undo/redo already reach the TextDocument from anywhere.
       onUndo={host.kind === 'web' ? () => editorCommands.current?.undo() : undefined}
       onRedo={host.kind === 'web' ? () => editorCommands.current?.redo() : undefined}
@@ -733,6 +814,7 @@ export function StudioShell({
                 textContent:
                   selectedElement?.tag === 'text' ? readTextContent(selectedElement, text) : null,
                 onSetText: (value) => selectedElement && handleSetText(selectedElement.id, value),
+                gradients: gradientActions,
               }}
               selection={{
                 onSetPropertyAll: (prop, value) => {

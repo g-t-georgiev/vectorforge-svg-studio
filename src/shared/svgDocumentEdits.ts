@@ -62,8 +62,15 @@ export function insertChildChange(
   markup: string,
 ): { change: TextChange; childId: string } {
   const at = childInsertion(parent, text);
+  // Multi-line markup is written with its inner lines indented from column 0: indent them
+  // to the new child's depth, or put everything on one line in an unindented document.
+  const block = markup.includes('\n')
+    ? at.indent === null
+      ? markup.replace(/\n[ \t]*/g, '')
+      : reindent(markup, '', at.indent)
+    : markup;
   return {
-    change: { from: at.from, to: at.to, insert: `${at.before}${markup}${at.after}` },
+    change: { from: at.from, to: at.to, insert: `${at.before}${block}${at.after}` },
     childId: `${parent.id}.${parent.children.length}`,
   };
 }
@@ -179,7 +186,10 @@ function parseStyle(style: string): Declaration[] {
  * `style` declaration wins over the attribute, as in CSS. Inherited values are not
  * resolved.
  */
-export function readProperty(node: SvgElementNode, prop: string): string | null {
+export function readProperty(
+  node: Pick<SvgElementNode, 'attributes'>,
+  prop: string,
+): string | null {
   const style = node.attributes.style;
   if (style) {
     const decl = parseStyle(style).find((d) => d.prop === prop);
@@ -198,25 +208,44 @@ export function setPropertyChanges(
   prop: string,
   value: string | null,
 ): TextChange[] {
+  return setPropertiesChanges(node, text, { [prop]: value });
+}
+
+/**
+ * Sets several presentation properties at once, like setPropertyChanges: those declared
+ * in `style` are changed there in one rewrite of the attribute, the rest as attributes.
+ */
+export function setPropertiesChanges(
+  node: SvgElementNode,
+  text: string,
+  values: Record<string, string | null>,
+): TextChange[] {
   const style = node.attributes.style;
   const decls = style ? parseStyle(style) : [];
-  if (decls.some((d) => d.prop === prop)) {
+  const inStyle = new Set(Object.keys(values).filter((p) => decls.some((d) => d.prop === p)));
+  const changes: TextChange[] = [];
+  if (inStyle.size > 0) {
     const next = decls
-      .filter((d) => value !== null || d.prop !== prop)
-      .map((d) => (d.prop === prop ? `${d.prop}:${value}` : `${d.prop}:${d.value}`))
+      .filter((d) => !inStyle.has(d.prop) || values[d.prop] !== null)
+      .map((d) => `${d.prop}:${inStyle.has(d.prop) ? values[d.prop] : d.value}`)
       .join(';');
     if (!next) {
       const removed = removeAttributeChange(node, 'style', text);
-      return removed ? [removed] : [];
+      if (removed) changes.push(removed);
+    } else {
+      changes.push(setAttributeChange(node, 'style', next));
     }
-    return [setAttributeChange(node, 'style', next)];
   }
-  if (value === null) {
-    const removed = removeAttributeChange(node, prop, text);
-    return removed ? [removed] : [];
+  for (const [prop, value] of Object.entries(values)) {
+    if (inStyle.has(prop)) continue;
+    if (value === null) {
+      const removed = removeAttributeChange(node, prop, text);
+      if (removed) changes.push(removed);
+    } else if (node.attributes[prop] !== value) {
+      changes.push(setAttributeChange(node, prop, value));
+    }
   }
-  if (node.attributes[prop] === value) return [];
-  return [setAttributeChange(node, prop, value)];
+  return changes;
 }
 
 /** Whether the element is hidden with display:none (attribute or style). */
