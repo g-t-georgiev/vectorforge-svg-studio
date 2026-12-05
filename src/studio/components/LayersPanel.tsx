@@ -17,11 +17,12 @@ import { hasFlagInChain, type EditorFlagName } from '../useEditorFlags';
 
 export interface LayersPanelProps {
   tree: SvgElementNode | null;
-  selectedId: string | null;
+  /** Selected elements; Shift- or Ctrl/Cmd-click toggles a row in or out. */
+  selectedIds: readonly string[];
   /** Editor-only flags (never written to the file). */
   lockedIds: ReadonlySet<string>;
   hiddenIds: ReadonlySet<string>;
-  onSelect: (node: SvgElementNode) => void;
+  onSelect: (node: SvgElementNode, toggle: boolean) => void;
   onToggleFlag: (node: SvgElementNode, flag: EditorFlagName) => void;
   /** Writes or removes display="none" in the file. */
   onToggleFileHidden: (node: SvgElementNode) => void;
@@ -95,8 +96,8 @@ function LayerRow({
   const { props, drag, setDrag } = ctx;
   const [expanded, setExpanded] = useState(depth < 2);
   const hasChildren = node.children.length > 0;
-  const isSelected = props.selectedId === node.id;
-  const containsSelection = props.selectedId?.startsWith(`${node.id}.`) ?? false;
+  const isSelected = props.selectedIds.includes(node.id);
+  const containsSelection = props.selectedIds.some((id) => id.startsWith(`${node.id}.`));
   const rowRef = useRef<HTMLDivElement>(null);
   const isRoot = depth === 0;
   const drawable = !isRoot && !NON_RENDERED.has(node.tag) && !node.tag.includes(':');
@@ -134,7 +135,7 @@ function LayerRow({
         aria-selected={isSelected}
         aria-expanded={hasChildren ? expanded : undefined}
         draggable={!isRoot}
-        onClick={() => props.onSelect(node)}
+        onClick={(e) => props.onSelect(node, e.shiftKey || e.ctrlKey || e.metaKey)}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, node.id);
           e.dataTransfer.effectAllowed = 'move';
@@ -339,7 +340,12 @@ export function LayersPanel(props: LayersPanelProps) {
     );
   }
   return (
-    <div role="tree" aria-label="Layers" className="flex-1 min-h-0 overflow-y-auto py-1">
+    <div
+      role="tree"
+      aria-label="Layers"
+      aria-multiselectable="true"
+      className="flex-1 min-h-0 overflow-y-auto py-1"
+    >
       <LayerRow node={props.tree} depth={0} index={0} siblings={1} ctx={{ props, drag, setDrag }} />
     </div>
   );

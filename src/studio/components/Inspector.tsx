@@ -3,6 +3,7 @@ import type { SvgElementNode } from '../../shared/types';
 import { LayersPanel, type LayersPanelProps } from './LayersPanel';
 import { OptimizePanel, type OptimizePanelProps } from './OptimizePanel';
 import { PropertiesPanel, type PropertiesPanelProps } from './PropertiesPanel';
+import { SelectionPanel, type SelectionActions } from './SelectionPanel';
 
 export type InspectorTab = 'layers' | 'properties' | 'optimize';
 
@@ -10,11 +11,15 @@ interface InspectorProps {
   tab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
   elementCount: number;
-  layers: Omit<LayersPanelProps, 'tree' | 'selectedId'>;
-  properties: Omit<PropertiesPanelProps, 'node'>;
+  layers: Omit<LayersPanelProps, 'tree'>;
+  properties: Omit<PropertiesPanelProps, 'node' | 'onUngroup' | 'ungroupBlocked'>;
+  selection: SelectionActions;
   optimize: OptimizePanelProps;
   tree: SvgElementNode | null;
+  /** The primary selected element. */
   selected: SvgElementNode | null;
+  /** Every selected element (the primary one last). */
+  selectedNodes: readonly SvgElementNode[];
 }
 
 const TABS = [
@@ -33,6 +38,8 @@ export function Inspector({
   optimize,
   tree,
   selected,
+  selectedNodes,
+  selection,
 }: InspectorProps) {
   return (
     <aside className="@container h-full w-full bg-vf-surface flex flex-col min-h-0">
@@ -66,10 +73,18 @@ export function Inspector({
         </span>
       </div>
 
-      {tab === 'layers' && (
-        <LayersPanel tree={tree} selectedId={selected?.id ?? null} {...layers} />
-      )}
-      {tab === 'properties' && <PropertiesPanel node={selected} {...properties} />}
+      {tab === 'layers' && <LayersPanel tree={tree} {...layers} />}
+      {tab === 'properties' &&
+        (selectedNodes.length > 1 ? (
+          <SelectionPanel nodes={selectedNodes} {...selection} />
+        ) : (
+          <PropertiesPanel
+            node={selected}
+            {...properties}
+            onUngroup={selected?.tag === 'g' ? selection.onUngroup : undefined}
+            ungroupBlocked={selected?.tag === 'g' ? selection.ungroupBlocker(selected) : null}
+          />
+        ))}
       {tab === 'optimize' && <OptimizePanel {...optimize} />}
     </aside>
   );

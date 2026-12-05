@@ -14,8 +14,10 @@ import {
   appendRotate,
   appendScale,
   parseTransformList,
+  prependMatrix,
   prependTranslate,
   serializeTransformList,
+  type Matrix,
   type TransformFn,
 } from './transformList.ts';
 import type { SvgElementNode } from './types.ts';
@@ -44,7 +46,13 @@ export type ElementGesture =
   /** Degrees, clockwise in local space, about `center` (local). */
   | { kind: 'rotate'; angle: number; center: Vec }
   /** New attribute values computed by the canvas (node editing: d, points, x1...). */
-  | { kind: 'attributes'; values: Record<string, string> };
+  | { kind: 'attributes'; values: Record<string, string> }
+  /**
+   * Any affine change, in the parent's user space (prepended to the element's transform).
+   * Used when a multi-element resize or rotation is not a plain resize or rotation of
+   * this element (for example a group resize of a rotated element).
+   */
+  | { kind: 'matrix'; parent: Matrix };
 
 /** Elements the canvas may move, resize or rotate. */
 const TRANSFORMABLE = new Set([
@@ -285,6 +293,16 @@ export function gestureChanges(
     case 'rotate':
       if (gesture.angle === 0) return [];
       return rotateChanges(node, text, gesture.angle, gesture.center);
+    case 'matrix': {
+      const list = currentTransform(node);
+      const step = `matrix(${gesture.parent.map(formatNumber).join(' ')})`;
+      if (list === null) {
+        const existing = node.attributes.transform ?? '';
+        return [setAttributeChange(node, 'transform', `${step} ${existing}`.trim())];
+      }
+      const change = transformChange(node, text, prependMatrix(list, gesture.parent));
+      return change ? [change] : [];
+    }
     case 'attributes':
       return Object.entries(gesture.values)
         .filter(([name, value]) => node.attributes[name] !== value)

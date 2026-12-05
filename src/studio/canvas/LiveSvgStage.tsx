@@ -18,6 +18,7 @@ import {
   type NodeModel,
 } from '../../shared/nodeEditing';
 import { elementMarkup } from '../../shared/svgDocumentEdits';
+import { toggleInSelection } from '../../shared/svgSelectionEdits';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
 import { hasFlagInChain } from '../useEditorFlags';
 import { useElementSize } from '../useElementSize';
@@ -26,8 +27,10 @@ import {
   boxPoint,
   chooseSelection,
   drillDown,
+  idChain,
   inverseVector,
   localBox,
+  parentId,
   polygonPoints,
   RESIZE_HANDLES,
   resizeBox,
@@ -66,14 +69,17 @@ interface LiveSvgStageProps {
   showBounds: boolean;
   viewport: Viewport;
   onViewportChange: (next: Viewport) => void;
-  /** SvgElementNode.id of the selected element. */
-  selectedId: string | null;
-  onSelect: (id: string | null) => void;
-  /** A finished move/resize/rotate of element `id` (one undo step). */
-  onGesture: (id: string, gesture: ElementGesture) => void;
-  onDelete: (id: string) => void;
-  /** Swaps the element with its previous (-1) or next (+1) sibling. */
-  onReorder: (id: string, direction: -1 | 1) => void;
+  /** Selected elements (SvgElementNode.id), the primary one last. */
+  selectedIds: readonly string[];
+  onSelect: (ids: string[]) => void;
+  /** A finished move/resize/rotate of one or more elements (one undo step). */
+  onGesture: (items: Array<{ id: string; gesture: ElementGesture }>) => void;
+  onDelete: (ids: string[]) => void;
+  /** Moves the elements one step back (-1) or forward (+1) among their siblings. */
+  onReorder: (ids: string[], direction: -1 | 1) => void;
+  /** Ctrl/Cmd+G and Ctrl/Cmd+Shift+G. */
+  onGroup: (ids: string[]) => void;
+  onUngroup: (ids: string[]) => void;
   /** Active drawing tool; 'select' is the normal editing mode. */
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
@@ -143,14 +149,67 @@ const TOOL_KEYS: Record<string, DrawTool> = {
 /** How close (px) a double-click must be to the outline to add a node. */
 const INSERT_NODE_PX = 8;
 
+interface MultiOverlay {
+  /** Each selected element's outline. */
+  outlines: string[];
+  /** The selection's bounding box (stage pixels) with its handles, when all can transform. */
+  box: string;
+  handles: Array<{ key: ResizeHandleKey; x: number; y: number }>;
+  rotate: { x: number; y: number; from: Point } | null;
+}
+
 interface Overlay {
   hover: string | null;
   selected: SelectionOverlay | null;
+  multi: MultiOverlay | null;
   guides: Guide[];
+}
+
+/** One element of a multi-element gesture, measured when the gesture starts. */
+interface MultiItem {
+  id: string;
+  el: SVGGraphicsElement;
+  ctm: DOMMatrix;
+  parentCtm: DOMMatrix;
+  originalTransform: string | null;
+  box: Box | null;
 }
 
 type Gesture =
   | { kind: 'pan'; pointerId: number; start: Point; pan: Point; moved: boolean; hit: string | null }
+  /** Box selection, in client coordinates. */
+  | {
+      kind: 'marquee';
+      pointerId: number;
+      start: Point;
+      current: Point;
+      additive: boolean;
+      moved: boolean;
+    }
+  /**
+   * Move, resize or rotate of several elements. `matrix` is the change in client
+   * coordinates; each element previews it in its parent's space.
+   */
+  | {
+      kind: 'multi';
+      mode: 'move' | 'resize' | 'rotate';
+      pointerId: number;
+      items: MultiItem[];
+      start: Point;
+      moved: boolean;
+      /** Union of the elements' boxes, client coordinates. */
+      box: Box;
+      handle: ResizeHandleKey | null;
+      startRect: Rect;
+      targets: Rect[];
+      delta: Point;
+      matrix: DOMMatrix;
+      center: Point;
+      startAngle: number;
+      angle: number;
+      /** A press on a selected element that ends without a drag selects just that one. */
+      clickPick: string | null;
+    }
   | {
       kind: 'node';
       pointerId: number;
@@ -227,6 +286,16 @@ function stageRect(el: Element, stage: DOMRect): Rect {
   };
 }
 
+function unionRect(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  return {
+    left: Math.min(...rects.map((r) => r.left)),
+    top: Math.min(...rects.map((r) => r.top)),
+    right: Math.max(...rects.map((r) => r.right)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+  };
+}
+
 function setPreviewTransform(
   el: Element,
   original: string | null,
@@ -242,6 +311,61 @@ function restoreTransform(el: Element, original: string | null) {
   else el.setAttribute('transform', original);
 }
 
+function matrixString(m: DOMMatrixReadOnly): string {
+  return `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`;
+}
+
+/** The change `matrix` (client coordinates) as a gesture of one element. */
+function multiGesture(
+  item: MultiItem,
+  mode: 'move' | 'resize' | 'rotate',
+  matrix: DOMMatrix,
+  delta: Point,
+  center: Point,
+): ElementGesture {
+  if (mode === 'move') {
+    return {
+      kind: 'move',
+      local: inverseVector(item.ctm, delta),
+      parent: inverseVector(item.parentCtm, delta),
+    };
+  }
+  // The same change in the element's own user space.
+  const l = item.ctm.inverse().multiply(matrix).multiply(item.ctm);
+  const eps = 1e-6;
+  if (
+    mode === 'resize' &&
+    item.box &&
+    Math.abs(l.b) < eps &&
+    Math.abs(l.c) < eps &&
+    l.a > 0 &&
+    l.d > 0
+  ) {
+    const b = item.box;
+    return {
+      kind: 'resize',
+      from: b,
+      to: { x: l.a * b.x + l.e, y: l.d * b.y + l.f, width: l.a * b.width, height: l.d * b.height },
+    };
+  }
+  if (
+    mode === 'rotate' &&
+    Math.abs(l.a - l.d) < eps &&
+    Math.abs(l.b + l.c) < eps &&
+    Math.abs(l.a * l.a + l.b * l.b - 1) < eps
+  ) {
+    return {
+      kind: 'rotate',
+      angle: (Math.atan2(l.b, l.a) * 180) / Math.PI,
+      center: toLocal(item.ctm, center.x, center.y),
+    };
+  }
+  // Not a plain resize or rotation of this element (it is rotated or skewed against the
+  // screen): the exact change, in the parent's space.
+  const p = item.parentCtm.inverse().multiply(matrix).multiply(item.parentCtm);
+  return { kind: 'matrix', parent: [p.a, p.b, p.c, p.d, p.e, p.f] };
+}
+
 /**
  * The live drawing surface: a sanitized copy of the SVG inside a shadow root, with
  * fit-to-stage sizing, wheel zoom toward the cursor, pan, selection, and direct
@@ -254,11 +378,13 @@ export function LiveSvgStage({
   showBounds,
   viewport,
   onViewportChange,
-  selectedId,
+  selectedIds,
   onSelect,
   onGesture,
   onDelete,
   onReorder,
+  onGroup,
+  onUngroup,
   tool,
   onToolChange,
   onInsert,
@@ -279,7 +405,16 @@ export function LiveSvgStage({
   const [renderTick, setRenderTick] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [cursor, setCursor] = useState('default');
-  const [overlay, setOverlay] = useState<Overlay>({ hover: null, selected: null, guides: [] });
+  const [overlay, setOverlay] = useState<Overlay>({
+    hover: null,
+    selected: null,
+    multi: null,
+    guides: [],
+  });
+  const [marquee, setMarquee] = useState<Rect | null>(null);
+  /** The primary selected element; single-element tools act on it when it is alone. */
+  const selectedId = selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null;
+  const multi = selectedIds.length > 1;
   const gestureRef = useRef<Gesture | null>(null);
   /** Node-edit mode for the selected element, and the selected node within it. */
   const [nodeEdit, setNodeEdit] = useState<{ id: string; key: string | null } | null>(null);
@@ -351,7 +486,7 @@ export function LiveSvgStage({
     const values = modelAttributes(model);
     for (const [name, value] of Object.entries(values)) el.setAttribute(name, value);
     holdPreview(() => restoreAttributes(el, original));
-    onGesture(id, { kind: 'attributes', values });
+    onGesture([{ id, gesture: { kind: 'attributes', values } }]);
   };
 
   /**
@@ -434,8 +569,8 @@ export function LiveSvgStage({
 
   // Leaving the element (selecting another, deselecting) leaves node-edit mode.
   useEffect(() => {
-    if (nodeEdit && nodeEdit.id !== selectedId) setNodeEdit(null);
-  }, [selectedId, nodeEdit]);
+    if (nodeEdit && (nodeEdit.id !== selectedId || multi)) setNodeEdit(null);
+  }, [selectedId, multi, nodeEdit]);
 
   // Render: rebuild the sanitized copy whenever the document text changes.
   useLayoutEffect(() => {
@@ -503,7 +638,50 @@ export function LiveSvgStage({
       return { points: corners, box, ctm };
     };
 
-    const hovered = hoverId && hoverId !== selectedId ? outline(findEl(hoverId)) : null;
+    const hovered = hoverId && !selectedIds.includes(hoverId) ? outline(findEl(hoverId)) : null;
+
+    if (multi) {
+      const els = selectedIds
+        .map((id) => findEl(id))
+        .filter((el): el is SVGGraphicsElement => el instanceof SVGGraphicsElement);
+      const outlines = els.flatMap((el) => {
+        const o = outline(el);
+        return o ? [polygonPoints(o.points)] : [];
+      });
+      const box = unionRect(els.map((el) => stageRect(el, rect)));
+      let multiOverlay: MultiOverlay | null = null;
+      if (box) {
+        const editable = selectedIds.every((id) => transformableEl(id) !== null);
+        const at = (u: number, v: number): Point => ({
+          x: box.left + (box.right - box.left) * u,
+          y: box.top + (box.bottom - box.top) * v,
+        });
+        const top = at(0.5, 0);
+        multiOverlay = {
+          outlines,
+          box: polygonPoints([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]),
+          handles: editable ? RESIZE_HANDLES.map((h) => ({ key: h.key, ...at(h.u, h.v) })) : [],
+          rotate: editable ? { x: top.x, y: top.y - ROTATE_HANDLE_PX, from: top } : null,
+        };
+      }
+      setOverlay({
+        hover: hovered ? polygonPoints(hovered.points) : null,
+        selected: null,
+        multi: multiOverlay,
+        guides,
+      });
+      const rootCtm = rootSvgRef.current?.getScreenCTM();
+      onSelectionBox?.(
+        box && rootCtm
+          ? {
+              width: (box.right - box.left) / Math.hypot(rootCtm.a, rootCtm.b),
+              height: (box.bottom - box.top) / Math.hypot(rootCtm.c, rootCtm.d),
+            }
+          : null,
+      );
+      return;
+    }
+
     const selectedEl = findEl(selectedId);
     const sel = outline(selectedEl);
     let selected: SelectionOverlay | null = null;
@@ -546,7 +724,12 @@ export function LiveSvgStage({
       }
       selected = { points: polygonPoints(sel.points), handles, rotate, nodes };
     }
-    setOverlay({ hover: hovered ? polygonPoints(hovered.points) : null, selected, guides });
+    setOverlay({
+      hover: hovered ? polygonPoints(hovered.points) : null,
+      selected,
+      multi: null,
+      guides,
+    });
     onSelectionBox?.(sel ? { width: sel.box.width, height: sel.box.height } : null);
   };
   const measureRef = useRef(measure);
@@ -566,7 +749,7 @@ export function LiveSvgStage({
   useLayoutEffect(() => {
     measureRef.current();
   }, [
-    selectedId,
+    selectedIds,
     hoverId,
     renderTick,
     viewport,
@@ -646,6 +829,145 @@ export function LiveSvgStage({
     }, PREVIEW_TIMEOUT_MS);
   };
 
+  /** Boxes (stage pixels) a moving selection snaps to: everything but itself and its kin. */
+  const snapTargets = (moving: readonly Element[], rect: DOMRect): Rect[] => {
+    const targets: Rect[] = [];
+    if (rootSvgRef.current) targets.push(stageRect(rootSvgRef.current, rect));
+    for (const other of Array.from(
+      shadowRef.current!.querySelectorAll(`[${SOURCE_ID_ATTR}]`),
+    ).slice(0, 400)) {
+      if (other === rootSvgRef.current || !(other instanceof SVGGraphicsElement)) continue;
+      if (moving.some((el) => el === other || other.contains(el) || el.contains(other))) continue;
+      const r = stageRect(other, rect);
+      if (r.right - r.left > 0 || r.bottom - r.top > 0) targets.push(r);
+    }
+    return targets;
+  };
+
+  /** Starts moving, resizing or rotating every selected element, or null if one cannot. */
+  const startMulti = (
+    e: ReactPointerEvent,
+    mode: 'move' | 'resize' | 'rotate',
+    handle: ResizeHandleKey | null,
+    clickPick: string | null,
+  ): Gesture | null => {
+    const stage = stageRef.current;
+    if (!stage) return null;
+    const items: MultiItem[] = [];
+    for (const id of selectedIds) {
+      const el = transformableEl(id);
+      const parent = el?.parentNode;
+      if (!el || !(parent instanceof SVGGraphicsElement)) return null;
+      const ctm = el.getScreenCTM();
+      const parentCtm = parent.getScreenCTM();
+      if (!ctm || !parentCtm) return null;
+      items.push({
+        id,
+        el,
+        // getScreenCTM returns an SVGMatrix, which cannot be multiplied with a DOMMatrix.
+        ctm: DOMMatrix.fromMatrix(ctm),
+        parentCtm: DOMMatrix.fromMatrix(parentCtm),
+        originalTransform: el.getAttribute('transform'),
+        box: localBox(el),
+      });
+    }
+    const rect = stage.getBoundingClientRect();
+    const client = unionRect(
+      items.map((i) => {
+        const r = i.el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      }),
+    );
+    if (!client) return null;
+    const box = {
+      x: client.left,
+      y: client.top,
+      width: client.right - client.left,
+      height: client.bottom - client.top,
+    };
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    return {
+      kind: 'multi',
+      mode,
+      pointerId: e.pointerId,
+      items,
+      start: { x: e.clientX, y: e.clientY },
+      moved: false,
+      box,
+      handle,
+      startRect: {
+        left: client.left - rect.left,
+        top: client.top - rect.top,
+        right: client.right - rect.left,
+        bottom: client.bottom - rect.top,
+      },
+      targets:
+        mode === 'move'
+          ? snapTargets(
+              items.map((i) => i.el),
+              rect,
+            )
+          : [],
+      delta: { x: 0, y: 0 },
+      matrix: new DOMMatrix(),
+      center,
+      startAngle: Math.atan2(e.clientY - center.y, e.clientX - center.x),
+      angle: 0,
+      clickPick,
+    };
+  };
+
+  const previewMulti = (g: Extract<Gesture, { kind: 'multi' }>) => {
+    for (const item of g.items) {
+      const p = item.parentCtm.inverse().multiply(g.matrix).multiply(item.parentCtm);
+      setPreviewTransform(item.el, item.originalTransform, matrixString(p), true);
+    }
+  };
+
+  const restoreMulti = (g: Extract<Gesture, { kind: 'multi' }>) => {
+    for (const item of g.items) restoreTransform(item.el, item.originalTransform);
+  };
+
+  /**
+   * Elements a box selection (client coordinates) picks: those entirely inside it, at the
+   * level being worked on (inside the group of the current selection, or the top level).
+   */
+  const marqueePick = (a: Point, b: Point): string[] => {
+    const shadow = shadowRef.current;
+    if (!shadow) return [];
+    const left = Math.min(a.x, b.x);
+    const right = Math.max(a.x, b.x);
+    const top = Math.min(a.y, b.y);
+    const bottom = Math.max(a.y, b.y);
+    const pickAt = (level: string) =>
+      Array.from(shadow.querySelectorAll(`[${SOURCE_ID_ATTR}]`)).flatMap((el) => {
+        const id = el.getAttribute(SOURCE_ID_ATTR)!;
+        if (parentId(id) !== level || !transformableEl(id) || hasFlagInChain(hiddenIds, id)) {
+          return [];
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return [];
+        const inside = r.left >= left && r.right <= right && r.top >= top && r.bottom <= bottom;
+        return inside ? [id] : [];
+      });
+    const level = selectedId && selectedId !== '0' ? (parentId(selectedId) ?? '0') : '0';
+    const picked = pickAt(level);
+    return picked.length > 0 || level === '0' ? picked : pickAt('0');
+  };
+
+  /** Everything selectable at the current level (Ctrl/Cmd+A). */
+  const selectAll = () => {
+    const level = selectedId && selectedId !== '0' ? (parentId(selectedId) ?? '0') : '0';
+    const shadow = shadowRef.current;
+    if (!shadow) return;
+    const ids = Array.from(shadow.querySelectorAll(`[${SOURCE_ID_ATTR}]`))
+      .map((el) => el.getAttribute(SOURCE_ID_ATTR)!)
+      .filter(
+        (id) => parentId(id) === level && transformableEl(id) && !hasFlagInChain(hiddenIds, id),
+      );
+    onSelect(ids);
+  };
+
   const startMove = (e: ReactPointerEvent, id: string): Gesture | null => {
     const el = transformableEl(id);
     const parent = el?.parentNode;
@@ -655,18 +977,7 @@ export function LiveSvgStage({
     const parentCtm = parent.getScreenCTM();
     if (!ctm || !parentCtm) return null;
     const rect = stage.getBoundingClientRect();
-    const targets: Rect[] = [];
-    if (rootSvgRef.current) targets.push(stageRect(rootSvgRef.current, rect));
-    for (const other of Array.from(
-      shadowRef.current!.querySelectorAll(`[${SOURCE_ID_ATTR}]`),
-    ).slice(0, 400)) {
-      if (other === el || other === rootSvgRef.current) continue;
-      if (!(other instanceof SVGGraphicsElement) || other.contains(el) || el.contains(other)) {
-        continue;
-      }
-      const r = stageRect(other, rect);
-      if (r.right - r.left > 0 || r.bottom - r.top > 0) targets.push(r);
-    }
+    const targets = snapTargets([el], rect);
     return {
       kind: 'move',
       pointerId: e.pointerId,
@@ -751,7 +1062,7 @@ export function LiveSvgStage({
 
     const nodeKey = nodeUnder(e);
     const editing = nodeEditRef.current;
-    if (nodeKey && editing && editing.id === selectedId) {
+    if (nodeKey && editing && editing.id === selectedId && !multi) {
       const loaded = loadModel(selectedId);
       const ctm = loaded?.el.getScreenCTM();
       if (!loaded || !ctm) return;
@@ -773,6 +1084,14 @@ export function LiveSvgStage({
     }
 
     const handle = handleUnder(e);
+    if (handle && multi) {
+      const g =
+        handle === 'rotate'
+          ? startMulti(e, 'rotate', null, null)
+          : startMulti(e, 'resize', handle as ResizeHandleKey, null);
+      if (g) gestureRef.current = g;
+      return;
+    }
     const el = transformableEl(selectedId);
     if (handle && el && selectedId) {
       const ctm = el.getScreenCTM();
@@ -811,11 +1130,43 @@ export function LiveSvgStage({
 
     const hit = hitTest(e);
     if (!hit) {
-      gestureRef.current = panGesture(null);
+      // Empty space on the drawing (or anywhere with Shift) starts a box selection; the
+      // area around the drawing pans.
+      const root = rootSvgRef.current?.getBoundingClientRect();
+      const onDrawing =
+        root &&
+        e.clientX >= root.left &&
+        e.clientX <= root.right &&
+        e.clientY >= root.top &&
+        e.clientY <= root.bottom;
+      gestureRef.current =
+        onDrawing || e.shiftKey
+          ? {
+              kind: 'marquee',
+              pointerId: e.pointerId,
+              start,
+              current: start,
+              additive: e.shiftKey,
+              moved: false,
+            }
+          : panGesture(null);
+      return;
+    }
+    // A selected element the press landed on (or inside).
+    const chain = idChain(hit);
+    const grabbed = selectedIds.find((id) => chain.includes(id)) ?? null;
+    if (e.shiftKey) {
+      // Shift-click adds the element to the selection, or takes it out.
+      const pick = grabbed ?? chooseSelection(hit, selectedId, e.ctrlKey || e.metaKey);
+      onSelect(toggleInSelection(selectedIds, pick));
+      return;
+    }
+    if (multi && grabbed) {
+      gestureRef.current = startMulti(e, 'move', null, grabbed) ?? panGesture(grabbed);
       return;
     }
     const pick = chooseSelection(hit, selectedId, e.ctrlKey || e.metaKey);
-    if (pick !== selectedId) onSelect(pick);
+    if (pick !== selectedId || multi) onSelect([pick]);
     gestureRef.current = startMove(e, pick) ?? panGesture(pick);
   };
 
@@ -880,6 +1231,84 @@ export function LiveSvgStage({
       }
       if (g.moved)
         onViewportChange({ zoom: viewport.zoom, pan: { x: g.pan.x + dx, y: g.pan.y + dy } });
+      return;
+    }
+
+    if (g.kind === 'marquee') {
+      g.current = { x: e.clientX, y: e.clientY };
+      if (!g.moved && Math.hypot(g.current.x - g.start.x, g.current.y - g.start.y) <= CLICK_SLOP) {
+        return;
+      }
+      g.moved = true;
+      setHoverId(null);
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (rect) {
+        setMarquee({
+          left: Math.min(g.start.x, g.current.x) - rect.left,
+          right: Math.max(g.start.x, g.current.x) - rect.left,
+          top: Math.min(g.start.y, g.current.y) - rect.top,
+          bottom: Math.max(g.start.y, g.current.y) - rect.top,
+        });
+      }
+      return;
+    }
+
+    if (g.kind === 'multi') {
+      if (g.mode === 'move') {
+        let dx = e.clientX - g.start.x;
+        let dy = e.clientY - g.start.y;
+        if (!g.moved && Math.hypot(dx, dy) <= CLICK_SLOP) return;
+        g.moved = true;
+        setHoverId(null);
+        let guides: Guide[] = [];
+        if (!e.altKey) {
+          const snap = snapMove(
+            {
+              left: g.startRect.left + dx,
+              right: g.startRect.right + dx,
+              top: g.startRect.top + dy,
+              bottom: g.startRect.bottom + dy,
+            },
+            g.targets,
+            SNAP_PX,
+          );
+          dx += snap.dx;
+          dy += snap.dy;
+          guides = snap.guides;
+        }
+        if (e.shiftKey) {
+          if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+          else dx = 0;
+          guides = [];
+        }
+        g.delta = { x: dx, y: dy };
+        g.matrix = new DOMMatrix().translateSelf(dx, dy);
+        previewMulti(g);
+        measureRef.current(guides);
+        return;
+      }
+      g.moved = true;
+      if (g.mode === 'resize' && g.handle) {
+        const to = resizeBox(g.box, g.handle, { x: e.clientX, y: e.clientY }, e.shiftKey, 2);
+        const sx = g.box.width > 0 ? to.width / g.box.width : 1;
+        const sy = g.box.height > 0 ? to.height / g.box.height : 1;
+        g.matrix = new DOMMatrix()
+          .translateSelf(to.x - sx * g.box.x, to.y - sy * g.box.y)
+          .scaleSelf(sx, sy);
+      } else {
+        let angle =
+          ((Math.atan2(e.clientY - g.center.y, e.clientX - g.center.x) - g.startAngle) * 180) /
+          Math.PI;
+        if (e.shiftKey) angle = Math.round(angle / 15) * 15;
+        g.angle = angle;
+        setCursor('grabbing');
+        g.matrix = new DOMMatrix()
+          .translateSelf(g.center.x, g.center.y)
+          .rotateSelf(angle)
+          .translateSelf(-g.center.x, -g.center.y);
+      }
+      previewMulti(g);
+      measureRef.current();
       return;
     }
 
@@ -970,7 +1399,43 @@ export function LiveSvgStage({
     if (!g) return;
 
     if (g.kind === 'pan') {
-      if (!g.moved && !cancel) onSelect(g.hit);
+      if (!g.moved && !cancel) onSelect(g.hit ? [g.hit] : []);
+      return;
+    }
+
+    if (g.kind === 'marquee') {
+      setMarquee(null);
+      if (cancel) return;
+      if (!g.moved) {
+        // A click on empty space clears the selection (Shift keeps it).
+        if (!g.additive) onSelect([]);
+        return;
+      }
+      const picked = marqueePick(g.start, g.current);
+      onSelect(g.additive ? [...selectedIds, ...picked] : picked);
+      return;
+    }
+
+    if (g.kind === 'multi') {
+      const unchanged =
+        !g.moved ||
+        (g.mode === 'move' && Math.hypot(g.delta.x, g.delta.y) < 0.01) ||
+        (g.mode === 'rotate' && g.angle === 0) ||
+        (g.mode === 'resize' && g.matrix.isIdentity);
+      if (cancel || unchanged) {
+        restoreMulti(g);
+        measureRef.current();
+        if (!cancel && !g.moved && g.clickPick) onSelect([g.clickPick]);
+        return;
+      }
+      holdPreview(() => restoreMulti(g));
+      measureRef.current();
+      onGesture(
+        g.items.map((item) => ({
+          id: item.id,
+          gesture: multiGesture(item, g.mode, g.matrix, g.delta, g.center),
+        })),
+      );
       return;
     }
 
@@ -983,7 +1448,9 @@ export function LiveSvgStage({
       }
       holdPreview(() => restoreAttributes(g.el, g.originalAttributes));
       measureRef.current();
-      onGesture(g.id, { kind: 'attributes', values: modelAttributes(g.current) });
+      onGesture([
+        { id: g.id, gesture: { kind: 'attributes', values: modelAttributes(g.current) } },
+      ]);
       return;
     }
 
@@ -995,7 +1462,7 @@ export function LiveSvgStage({
       }
       holdPreview(() => restoreTransform(g.el, g.originalTransform));
       measureRef.current();
-      onGesture(g.id, gesture);
+      onGesture([{ id: g.id, gesture }]);
     };
 
     if (g.kind === 'move') {
@@ -1077,11 +1544,11 @@ export function LiveSvgStage({
     const hit = hitTest(e);
     if (!hit) return;
     // Double-clicking the selected shape (rather than a group) edits its points.
-    if (selectedId && hit === selectedId && loadModel(selectedId)) {
+    if (selectedId && !multi && hit === selectedId && loadModel(selectedId)) {
       setNodeEdit({ id: selectedId, key: null });
       return;
     }
-    onSelect(drillDown(hit, selectedId));
+    onSelect([drillDown(hit, selectedId)]);
   };
 
   const onPointerLeave = () => {
@@ -1101,6 +1568,16 @@ export function LiveSvgStage({
       if (redoKey && onRedo) {
         e.preventDefault();
         onRedo();
+        return;
+      }
+      // Group / ungroup / select all. Stopped here so that VS Code does not also run its
+      // own shortcuts for these keys (Go to Line, Source Control, Select All).
+      if (key === 'g' || key === 'a') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (key === 'a') selectAll();
+        else if (e.shiftKey) onUngroup([...selectedIds]);
+        else if (selectedIds.length > 0) onGroup([...selectedIds]);
         return;
       }
     }
@@ -1127,9 +1604,10 @@ export function LiveSvgStage({
     const back = e.code === 'BracketLeft' || e.key === '[';
     const forward = e.code === 'BracketRight' || e.key === ']';
     if ((e.ctrlKey || e.metaKey) && (back || forward)) {
-      if (selectedId && selectedId !== '0') {
+      const ids = selectedIds.filter((id) => id !== '0');
+      if (ids.length > 0) {
         e.preventDefault();
-        onReorder(selectedId, back ? -1 : 1);
+        onReorder(ids, back ? -1 : 1);
       }
       return;
     }
@@ -1141,11 +1619,48 @@ export function LiveSvgStage({
     if (e.key === 'Escape') {
       if (gestureRef.current) finishGesture(true);
       else if (nodeEditRef.current) setNodeEdit(null);
-      else onSelect(null);
+      else onSelect([]);
       return;
     }
     if (!selectedId || gestureRef.current) return;
     const editing = nodeEditRef.current?.id === selectedId ? nodeEditRef.current : null;
+    if (multi) {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        onDelete(selectedIds.filter((id) => id !== '0' && !isLocked(id)));
+        return;
+      }
+      const arrow = (
+        { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<
+          string,
+          [number, number]
+        >
+      )[e.key];
+      const rootCtm = rootSvgRef.current?.getScreenCTM();
+      if (!arrow || !rootCtm) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const screen = applyVector(rootCtm, { x: arrow[0] * step, y: arrow[1] * step });
+      const items = selectedIds.flatMap((id) => {
+        const el = transformableEl(id);
+        const parent = el?.parentNode;
+        const ctm = el?.getScreenCTM();
+        const parentCtm = parent instanceof SVGGraphicsElement ? parent.getScreenCTM() : null;
+        if (!ctm || !parentCtm) return [];
+        return [
+          {
+            id,
+            gesture: {
+              kind: 'move' as const,
+              local: inverseVector(ctm, screen),
+              parent: inverseVector(parentCtm, screen),
+            },
+          },
+        ];
+      });
+      if (items.length > 0) onGesture(items);
+      return;
+    }
     if (e.key === 'Enter' && !editing && loadModel(selectedId)) {
       e.preventDefault();
       setNodeEdit({ id: selectedId, key: null });
@@ -1168,7 +1683,7 @@ export function LiveSvgStage({
       !isLocked(selectedId)
     ) {
       e.preventDefault();
-      onDelete(selectedId);
+      onDelete([selectedId]);
       return;
     }
     const arrows: Record<string, Point> = {
@@ -1209,11 +1724,16 @@ export function LiveSvgStage({
     const ctm = el.getScreenCTM();
     const parentCtm = parent.getScreenCTM();
     if (!ctm || !parentCtm) return;
-    onGesture(selectedId, {
-      kind: 'move',
-      local: inverseVector(ctm, screen),
-      parent: inverseVector(parentCtm, screen),
-    });
+    onGesture([
+      {
+        id: selectedId,
+        gesture: {
+          kind: 'move',
+          local: inverseVector(ctm, screen),
+          parent: inverseVector(parentCtm, screen),
+        },
+      },
+    ]);
   };
 
   const onKeyUp = (e: ReactKeyboardEvent) => {
@@ -1225,7 +1745,7 @@ export function LiveSvgStage({
       ref={stageRef}
       tabIndex={0}
       role="application"
-      aria-label="SVG canvas. Click to select, double-click to enter a group or to edit the points of a shape (Enter also edits points), drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, scroll to zoom, Space or middle-drag to pan."
+      aria-label="SVG canvas. Click to select, Shift-click to add to the selection, drag across empty space to select with a box, double-click to enter a group or to edit the points of a shape (Enter also edits points), drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, Ctrl+G to group, scroll to zoom, Space or middle-drag to pan."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -1284,6 +1804,77 @@ export function LiveSvgStage({
             strokeDasharray="4 3"
           />
         ))}
+        {marquee && (
+          <rect
+            x={marquee.left}
+            y={marquee.top}
+            width={marquee.right - marquee.left}
+            height={marquee.bottom - marquee.top}
+            fill="color-mix(in srgb, var(--vf-accent) 8%, transparent)"
+            stroke="var(--vf-accent-text)"
+            strokeWidth={1}
+            strokeDasharray="4 2"
+          />
+        )}
+        {overlay.multi && (
+          <>
+            {overlay.multi.outlines.map((points, i) => (
+              <polygon
+                key={`outline-${i}`}
+                points={points}
+                fill="color-mix(in srgb, var(--vf-accent) 6%, transparent)"
+                stroke="var(--vf-accent-text)"
+                strokeWidth={1}
+              />
+            ))}
+            <polygon
+              points={overlay.multi.box}
+              fill="none"
+              stroke="var(--vf-accent-text)"
+              strokeWidth={1}
+              strokeDasharray="4 3"
+            />
+            {overlay.multi.rotate && (
+              <>
+                <line
+                  x1={overlay.multi.rotate.from.x}
+                  y1={overlay.multi.rotate.from.y}
+                  x2={overlay.multi.rotate.x}
+                  y2={overlay.multi.rotate.y}
+                  stroke="var(--vf-accent-text)"
+                  strokeWidth={1}
+                />
+                <circle
+                  data-handle="rotate"
+                  cx={overlay.multi.rotate.x}
+                  cy={overlay.multi.rotate.y}
+                  r={5}
+                  fill="var(--vf-surface)"
+                  stroke="var(--vf-accent-text)"
+                  strokeWidth={1.5}
+                  style={{ pointerEvents: 'all', cursor: 'grab' }}
+                >
+                  <title>Rotate the selection (Shift: 15° steps)</title>
+                </circle>
+              </>
+            )}
+            {overlay.multi.handles.map((h) => (
+              <rect
+                key={h.key}
+                data-handle={h.key}
+                x={h.x - 4}
+                y={h.y - 4}
+                width={8}
+                height={8}
+                rx={1.5}
+                fill="var(--vf-surface)"
+                stroke="var(--vf-accent-text)"
+                strokeWidth={1.5}
+                style={{ pointerEvents: 'all', cursor: HANDLE_CURSORS[h.key] }}
+              />
+            ))}
+          </>
+        )}
         {overlay.hover && (
           <polygon
             points={overlay.hover}

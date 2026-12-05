@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { redo, undo } from '@codemirror/commands';
+import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
@@ -64,6 +64,10 @@ export function XmlCodeEditor({
         undoHistory,
         onUpdate: (update: ViewUpdate) => {
           const fromHost = update.transactions.some((tr) => tr.annotation(externalSync));
+          // Undo/redo put the cursor back where the edit was; that is not a new pick either.
+          const fromHistory = update.transactions.some(
+            (tr) => tr.isUserEvent('undo') || tr.isUserEvent('redo'),
+          );
           if (update.docChanged) {
             if (!fromHost) {
               const changes: TextChange[] = [];
@@ -79,7 +83,7 @@ export function XmlCodeEditor({
             setCursorPos({ line: line.number, col: head - line.from + 1 });
             // A cursor carried along by an edit made elsewhere (canvas gesture, delete,
             // Format) is not the user picking an element, so it does not change selection.
-            if (!fromHost) onCursorChangeRef.current?.(head);
+            if (!fromHost && !fromHistory) onCursorChangeRef.current?.(head);
           }
         },
       }),
@@ -119,7 +123,12 @@ export function XmlCodeEditor({
     const current = view.state.doc.toString();
     const change = diffText(current, value);
     if (change) {
-      view.dispatch({ changes: change, annotations: externalSync.of(true) });
+      view.dispatch({
+        changes: change,
+        // One edit from the canvas or a panel is one undo step, however quickly the next
+        // one follows (CodeMirror would otherwise join changes made within 500 ms).
+        annotations: [externalSync.of(true), isolateHistory.of('full')],
+      });
     }
   }, [value]);
 
@@ -138,6 +147,9 @@ export function XmlCodeEditor({
         ...(isNewReveal && range ? [EditorView.scrollIntoView(range.from, { y: 'center' })] : []),
       ],
       ...(isNewReveal && range ? { selection: { anchor: range.from } } : {}),
+      // Revealing a selection made elsewhere is not the user picking an element here (it
+      // would collapse a multi-element selection to one).
+      annotations: externalSync.of(true),
     });
     // documentKey: a fresh editor state starts without marks.
   }, [errorLine, reveal, documentKey]);

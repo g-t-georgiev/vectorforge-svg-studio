@@ -183,14 +183,50 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
+          id: 'canvas-multi',
+          title: 'Selecting several elements',
+          body: (
+            <>
+              <Ul>
+                <li>
+                  <Kbd>Shift</Kbd>+click adds an element to the selection, or takes it out.
+                </li>
+                <li>
+                  Drag across empty space on the drawing to select with a box: everything entirely
+                  inside it is selected. <Kbd>Shift</Kbd> adds to the selection.
+                </li>
+                <li>
+                  <Kbd>{mod}+A</Kbd> selects everything at the current level.
+                </li>
+                <li>
+                  In Layers, <Kbd>Shift</Kbd>+click or <Kbd>{mod}</Kbd>+click a row to add or remove
+                  it.
+                </li>
+              </Ul>
+              <P>
+                Box selection and <Kbd>{mod}+A</Kbd> work at the level you are in: after you
+                double-click into a group, they pick elements inside that group; otherwise the
+                top-level elements.
+              </P>
+              <P>
+                Several selected elements share one box: drag them together, drag its handles to
+                resize or rotate them all, nudge them with the arrow keys, or press{' '}
+                <Kbd>Delete</Kbd>. Each of these is one undo step. Properties shows what they have
+                in common and sets fill, stroke and stroke width on all of them at once.
+              </P>
+            </>
+          ),
+        },
+        {
           id: 'canvas-view',
           title: 'Zooming and panning',
           body: (
             <Ul>
               <li>Scroll to zoom toward the pointer; the percentage shows the real scale.</li>
               <li>
-                Drag empty space, drag with the middle button, or hold <Kbd>Space</Kbd> and drag to
-                pan.
+                Drag the empty area around the drawing, drag with the middle button, or hold{' '}
+                <Kbd>Space</Kbd> and drag to pan. (Dragging across empty space on the drawing itself
+                selects with a box.)
               </li>
               <li>Click the percentage (or the fit button) to fit the drawing again.</li>
             </Ul>
@@ -369,7 +405,37 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                   Drag a row onto the top or bottom edge of another to place it before or after, or
                   onto a group to move it inside.
                 </li>
+                <li>
+                  With several elements selected, <Kbd>{mod}+[</Kbd> and <Kbd>{mod}+]</Kbd> move
+                  them as a block and keep their order.
+                </li>
               </Ul>
+            </>
+          ),
+        },
+        {
+          id: 'layers-group',
+          title: 'Grouping and ungrouping',
+          body: (
+            <>
+              <Ul>
+                <li>
+                  <Kbd>{mod}+G</Kbd> (or <strong>Group</strong> in Properties) wraps the selected
+                  elements in a new <code>&lt;g&gt;</code>, placed where the frontmost of them was.
+                  They must share the same parent.
+                </li>
+                <li>
+                  <Kbd>{mod}+Shift+G</Kbd> (or <strong>Ungroup</strong>) replaces a group with its
+                  contents and selects them.
+                </li>
+              </Ul>
+              <Tip>
+                Ungrouping keeps the drawing as it is: the group's <code>transform</code> is put in
+                front of each child's, and its fill, stroke and font settings are written on the
+                children that do not set their own. Groups whose look depends on being a group
+                (opacity, filter, mask, clip-path, a class, or an id something refers to) cannot be
+                ungrouped; the button says why.
+              </Tip>
             </>
           ),
         },
@@ -515,7 +581,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                   'Rectangle, ellipse, line, pen',
                 ],
                 [<Kbd>Esc</Kbd>, 'Cancel, leave point editing, deselect'],
-                [<Kbd>Delete</Kbd>, 'Delete the element (or point)'],
+                [<Kbd>Shift</Kbd>, 'Hold while clicking to add to the selection'],
+                [<Kbd>{mod}+A</Kbd>, 'Select everything at the current level'],
+                [<Kbd>Delete</Kbd>, 'Delete the selection (or point)'],
                 [<Kbd>↑ ↓ ← →</Kbd>, 'Nudge one unit (Shift: ten)'],
                 [<Kbd>Enter</Kbd>, 'Edit points / finish a pen path'],
                 [
@@ -524,6 +592,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                   </>,
                   'Move back / forward',
                 ],
+                [<Kbd>{mod}+G</Kbd>, 'Group'],
+                [<Kbd>{mod}+Shift+G</Kbd>, 'Ungroup'],
                 [<Kbd>{mod}+Z</Kbd>, 'Undo'],
                 [
                   <>

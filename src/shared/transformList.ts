@@ -120,3 +120,35 @@ export function appendRotate(
   }
   return compact([...list, { name: 'rotate', args: [angle, cx, cy] }]);
 }
+
+/** An affine matrix [a, b, c, d, e, f] as in SVG's `matrix()`. */
+export type Matrix = [number, number, number, number, number, number];
+
+function multiply(m: Matrix, n: Matrix): Matrix {
+  return [
+    m[0] * n[0] + m[2] * n[1],
+    m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4],
+    m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+}
+
+/**
+ * Applies `m` in the parent's user space (in front of the list). A pure translation
+ * becomes a translate; a leading matrix from an earlier gesture is composed with it.
+ */
+export function prependMatrix(list: readonly TransformFn[], m: Matrix): TransformFn[] {
+  const linearIdentity =
+    Math.abs(m[0] - 1) < 1e-9 &&
+    Math.abs(m[1]) < 1e-9 &&
+    Math.abs(m[2]) < 1e-9 &&
+    Math.abs(m[3] - 1) < 1e-9;
+  if (linearIdentity) return prependTranslate(list, m[4], m[5]);
+  const [first, ...rest] = list;
+  if (first?.name === 'matrix' && first.args.length === 6) {
+    return [{ name: 'matrix', args: multiply(m, first.args as Matrix) }, ...rest];
+  }
+  return [{ name: 'matrix', args: [...m] }, ...list];
+}

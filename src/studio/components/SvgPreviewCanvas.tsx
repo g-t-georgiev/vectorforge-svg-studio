@@ -24,15 +24,17 @@ interface SvgPreviewCanvasProps {
   svg: string;
   filename: string;
   metrics: SvgMetrics;
-  /** SvgElementNode.id of the selected element (shared with the code editor and tree). */
-  selectedElementId: string | null;
-  /** Tag of the selected element, for the readout. */
+  /** Selected elements (SvgElementNode.id; shared with the code editor and tree), primary last. */
+  selectedIds: readonly string[];
+  /** Tag of the primary selected element, for the readout. */
   selectedElementTag: string | null;
-  onSelectElement: (id: string | null) => void;
-  /** A finished canvas move/resize/rotate; the shell turns it into TextChanges. */
-  onElementGesture: (id: string, gesture: ElementGesture) => void;
-  onDeleteElement: (id: string) => void;
-  onReorderElement: (id: string, direction: -1 | 1) => void;
+  onSelectElements: (ids: string[]) => void;
+  /** A finished canvas move/resize/rotate of one or more elements: one edit. */
+  onElementGestures: (items: Array<{ id: string; gesture: ElementGesture }>) => void;
+  onDeleteElements: (ids: string[]) => void;
+  onReorderElements: (ids: string[], direction: -1 | 1) => void;
+  onGroup: (ids: string[]) => void;
+  onUngroup: (ids: string[]) => void;
   /** Appends a drawn element (markup) to `parentId`. */
   onInsertElement: (parentId: string, markup: string) => void;
   /** Editor-only lock and visibility (see useEditorFlags). */
@@ -75,12 +77,14 @@ export function SvgPreviewCanvas({
   svg,
   filename,
   metrics,
-  selectedElementId,
+  selectedIds,
   selectedElementTag,
-  onSelectElement,
-  onElementGesture,
-  onDeleteElement,
-  onReorderElement,
+  onSelectElements,
+  onElementGestures,
+  onDeleteElements,
+  onReorderElements,
+  onGroup,
+  onUngroup,
   onInsertElement,
   lockedIds,
   hiddenIds,
@@ -292,11 +296,13 @@ export function SvgPreviewCanvas({
           showBounds={showBounds}
           viewport={viewport}
           onViewportChange={setViewport}
-          selectedId={selectedElementId}
-          onSelect={onSelectElement}
-          onGesture={onElementGesture}
-          onDelete={onDeleteElement}
-          onReorder={onReorderElement}
+          selectedIds={selectedIds}
+          onSelect={onSelectElements}
+          onGesture={onElementGestures}
+          onDelete={onDeleteElements}
+          onReorder={onReorderElements}
+          onGroup={onGroup}
+          onUngroup={onUngroup}
           tool={tool}
           onToolChange={setTool}
           onInsert={onInsertElement}
@@ -344,9 +350,11 @@ export function SvgPreviewCanvas({
 
         {/* Quiet corner readout */}
         <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] font-mono tabular-nums text-vf-muted pointer-events-none flex items-center gap-2 overflow-hidden whitespace-nowrap">
-          {selectedElementTag ? (
+          {selectedIds.length > 1 || selectedElementTag ? (
             <span className="text-vf-accent-text">
-              &lt;{selectedElementTag}&gt;
+              {selectedIds.length > 1
+                ? `${selectedIds.length} elements`
+                : `<${selectedElementTag}>`}
               {selectionBox &&
                 ` ${formatUnits(selectionBox.width)} × ${formatUnits(selectionBox.height)}`}
             </span>
