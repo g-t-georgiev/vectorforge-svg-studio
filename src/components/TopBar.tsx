@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import type { AppSection } from '../shared/types';
+import { APP_VERSION } from '../studio/version';
 
 interface TopBarProps {
   activeSection: AppSection;
@@ -26,6 +27,9 @@ export function TopBar({ activeSection, onSelectSection, onInstall }: TopBarProp
         className="text-base font-bold tracking-tight text-slate-900 dark:text-[#E6EDF3] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
       >
         VectorForge
+        <span className="ml-2 text-xs font-normal font-mono text-slate-400 dark:text-slate-500">
+          v{APP_VERSION}
+        </span>
       </a>
 
       <nav className="flex items-center gap-6 overflow-x-auto" aria-label="Primary navigation">

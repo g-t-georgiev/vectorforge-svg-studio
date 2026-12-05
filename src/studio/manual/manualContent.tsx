@@ -133,6 +133,25 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
             </>
           ),
         },
+        {
+          id: 'start-version',
+          title: 'Versions and what changed',
+          body: (
+            <>
+              <P>
+                The version you are running is shown{' '}
+                {web ? 'next to the name in the top bar and ' : ''}
+                at the top of this manual. A build that is not a release adds the commit it was
+                built from, for example <code>1.2.0+f97b93f</code>.
+              </P>
+              <P>
+                {web
+                  ? 'Every release is listed with its new features and fixes in the changelog on the project’s GitHub Releases page, which also has the VS Code extension (.vsix) to download.'
+                  : 'The Changelog tab on the extension’s page in VS Code lists every release with its new features and fixes. Each release is also on the project’s GitHub Releases page, with the .vsix to install by hand.'}
+              </P>
+            </>
+          ),
+        },
       ],
     },
     {

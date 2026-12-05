@@ -1,0 +1,137 @@
+name: Release
+
+# release-please keeps one "chore: release x.y.z" PR open with the next version and the
+# changelog (extension/CHANGELOG.md), computed from the Conventional Commits merged since
+# the last release. Merging that PR tags vX.Y.Z and creates the GitHub Release; the jobs
+# below then attach the .vsix and, when switched on, publish it.
+#
+# Publishing uses trusted publishing (OIDC): no stored tokens. Switch it on with the
+# repository variables PUBLISH_MARKETPLACE=true and PUBLISH_OPENVSX=true once a trusted
+# publisher for this workflow file (release.yml) is registered with each store.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR and tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  package:
+    name: Package and attach the .vsix
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      VSIX: vectorforge-svg-studio-${{ needs.release-please.outputs.version }}.vsix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      # VF_RELEASE=1: the studio shows the plain version, without a commit suffix.
+      - run: bun run build:extension
+        env:
+          VF_RELEASE: '1'
+
+      - name: The package carries the released version
+        run: test -f "dist-extension/$VSIX"
+
+      - name: Attach to the GitHub Release
+        run: gh release upload "$TAG" "dist-extension/$VSIX" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: dist-extension/${{ env.VSIX }}
+          if-no-files-found: error
+
+  marketplace:
+    name: Publish to the VS Code Marketplace
+    needs: [release-please, package]
+    if: needs.release-please.outputs.created == 'true' && vars.PUBLISH_MARKETPLACE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VSIX: vectorforge-svg-studio-${{ needs.release-please.outputs.version }}.vsix
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Trusted publishing: the Marketplace accepts this repository's release.yml.
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$VSIX"
+
+  openvsx:
+    name: Publish to Open VSX
+    needs: [release-please, package]
+    if: needs.release-please.outputs.created == 'true' && vars.PUBLISH_OPENVSX == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VSIX: vectorforge-svg-studio-${{ needs.release-please.outputs.version }}.vsix
+      # Only for the very first Open VSX publish (trusted publishing needs an existing
+      # extension). Delete the secret afterwards; later releases use trusted publishing.
+      FIRST_PUBLISH_TOKEN: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publish
+        run: |
+          if [ -n "$FIRST_PUBLISH_TOKEN" ]; then
+            npx --yes ovsx@1.4.0 publish "$VSIX" -p "$FIRST_PUBLISH_TOKEN"
+          else
+            npx --yes ovsx@1.4.0 publish "$VSIX" --trusted-publishing
+          fi
