@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Plus, Trash2, Ungroup, X } from 'lucide-react';
 import { readProperty } from '../../shared/svgDocumentEdits';
+import { gradientCss, paintReference, type PaintProperty } from '../../shared/svgGradients';
+import { GradientEditor, type GradientActions } from './GradientEditor';
 import { FONT_FAMILIES, FONT_WEIGHTS } from '../../shared/svgText';
 import { modifierLabel } from '../manual/manualState';
 import type { SvgElementNode } from '../../shared/types';
@@ -19,6 +21,8 @@ export interface PropertiesPanelProps {
   /** The characters of a plain <text> (null when it has parts such as <tspan>). */
   textContent?: string | null;
   onSetText?: (value: string) => void;
+  /** The document's gradients, for the paint pickers and the stop editor. */
+  gradients?: GradientActions;
 }
 
 /** Geometry attributes shown as quick fields, per element. */
@@ -110,19 +114,28 @@ export function DraftInput({
   );
 }
 
-/** Color swatch + text value. Picker changes are coalesced into one commit. */
+/**
+ * Color swatch + text value. Picker changes are coalesced into one commit. With
+ * `gradients`, a menu also offers none, the document's gradients and new ones.
+ */
 export function PaintField({
   label,
   value,
   onCommit,
   placeholder = 'not set',
+  gradients,
+  prop,
 }: {
   label: string;
   value: string | null;
   onCommit: (next: string | null) => void;
   placeholder?: string;
+  gradients?: GradientActions;
+  prop?: PaintProperty;
 }) {
   const hex = toHexColor(value);
+  const ref = paintReference(value);
+  const referenced = ref ? (gradients?.resolve(ref) ?? null) : null;
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
@@ -130,7 +143,13 @@ export function PaintField({
       <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
       <label
         className={`relative w-6 h-6 shrink-0 rounded border border-vf-control-border overflow-hidden cursor-pointer ${hex ? '' : 'vf-checkerboard'}`}
-        style={hex ? { backgroundColor: hex } : undefined}
+        style={
+          hex
+            ? { backgroundColor: hex }
+            : referenced
+              ? { backgroundImage: gradientCss(referenced) }
+              : undefined
+        }
         title={`${label} color`}
       >
         <input
@@ -152,14 +171,49 @@ export function PaintField({
         onCommit={(next) => onCommit(next.trim() === '' ? null : next.trim())}
         className="flex-1"
       />
-      <button
-        type="button"
-        title={`Set ${label.toLowerCase()} to none`}
-        onClick={() => onCommit('none')}
-        className="h-6 px-1.5 text-[10px] rounded border border-vf-control-border text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer"
-      >
-        none
-      </button>
+      {gradients && prop ? (
+        <select
+          aria-label={`${label} paint`}
+          title={`${label}: color, none or a gradient`}
+          value={ref ? `ref:${ref}` : value?.trim() === 'none' ? 'none' : 'color'}
+          onChange={(e) => {
+            const choice = e.target.value;
+            if (choice === 'none') onCommit('none');
+            else if (choice === 'color') onCommit(referenced?.stops[0]?.color ?? '#000000');
+            else if (choice.startsWith('ref:')) onCommit(`url(#${choice.slice(4)})`);
+            else if (choice === 'new:linear' || choice === 'new:radial') {
+              gradients.onCreate(prop, choice === 'new:linear' ? 'linear' : 'radial');
+            }
+          }}
+          className="w-16 shrink-0 h-6 px-0.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[10px] focus:outline-none focus:border-vf-focus cursor-pointer"
+        >
+          <option value="color">Color</option>
+          <option value="none">None</option>
+          {ref && !referenced && <option value={`ref:${ref}`}>#{ref} (missing)</option>}
+          {gradients.list.length > 0 && (
+            <optgroup label="Gradients">
+              {gradients.list.map((g) => (
+                <option key={g.domId} value={`ref:${g.domId}`}>
+                  #{g.domId}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="New">
+            <option value="new:linear">Linear gradient</option>
+            <option value="new:radial">Radial gradient</option>
+          </optgroup>
+        </select>
+      ) : (
+        <button
+          type="button"
+          title={`Set ${label.toLowerCase()} to none`}
+          onClick={() => onCommit('none')}
+          className="h-6 px-1.5 text-[10px] rounded border border-vf-control-border text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer"
+        >
+          none
+        </button>
+      )}
     </div>
   );
 }
@@ -183,6 +237,7 @@ export function PropertiesPanel({
   ungroupBlocked,
   textContent = null,
   onSetText,
+  gradients,
 }: PropertiesPanelProps) {
   const [newName, setNewName] = useState('');
   const [newValue, setNewValue] = useState('');
@@ -268,12 +323,31 @@ export function PropertiesPanel({
             label="Fill"
             value={readProperty(node, 'fill')}
             onCommit={(v) => onSetProperty('fill', v)}
+            gradients={gradients}
+            prop="fill"
           />
           <PaintField
             label="Stroke"
             value={readProperty(node, 'stroke')}
             onCommit={(v) => onSetProperty('stroke', v)}
+            gradients={gradients}
+            prop="stroke"
           />
+          {gradients &&
+            (['fill', 'stroke'] as const).map((prop) => {
+              const id = paintReference(readProperty(node, prop));
+              const gradient = id ? gradients.resolve(id) : null;
+              return gradient ? (
+                <GradientEditor
+                  key={prop}
+                  label={prop === 'fill' ? 'Fill gradient' : 'Stroke gradient'}
+                  gradient={gradient}
+                  users={gradients.users(gradient.domId)}
+                  actions={gradients}
+                />
+              ) : null;
+            })}
+
           <div className="flex items-center gap-1.5">
             <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
             <DraftInput

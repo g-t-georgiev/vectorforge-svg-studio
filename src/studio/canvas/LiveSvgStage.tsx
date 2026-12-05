@@ -19,6 +19,7 @@ import {
 } from '../../shared/nodeEditing';
 import { elementMarkup } from '../../shared/svgDocumentEdits';
 import { toggleInSelection } from '../../shared/svgSelectionEdits';
+import { geometryAttributes, type GradientKind } from '../../shared/svgGradients';
 import { formatNumber } from '../../shared/svgNumber';
 import { textMarkup } from '../../shared/svgText';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
@@ -54,6 +55,20 @@ import {
   type DrawTool,
   type PenAnchor,
 } from './drawTools';
+import {
+  constrainAngle,
+  draggedGeometry,
+  geometryValues,
+  gradientGeometry,
+  gradientMatrix,
+  gradientOverlay,
+  gradientTarget,
+  projectOnAxis,
+  stopAxis,
+  type GradientHandleKey,
+  type GradientOverlay,
+  type GradientTarget,
+} from './gradientHandles';
 import { SOURCE_ID_ATTR, SVG_NS, sanitizeSvgForCanvas } from './sanitizeSvg';
 
 export interface Viewport {
@@ -91,6 +106,17 @@ interface LiveSvgStageProps {
   onInsert: (parentId: string, markup: string) => void;
   /** Replaces the characters of a plain <text> (typed on the canvas). */
   onSetText: (id: string, value: string) => void;
+  /** Gradient tool: new geometry for a gradient (source id), from its handles. */
+  onGradientAttributes: (gradientId: string, values: Record<string, string>) => void;
+  /** Gradient tool: a stop (source id) dragged to a new offset (0..1). */
+  onStopOffset: (stopId: string, offset: number) => void;
+  /** Gradient tool: a drag across a shape without a gradient creates one (bbox fractions). */
+  onCreateGradient: (
+    elementId: string,
+    prop: 'fill' | 'stroke',
+    kind: GradientKind,
+    geometry: Record<string, number>,
+  ) => void;
   /** Editor-only: locked elements cannot be picked or changed on the canvas. */
   lockedIds: ReadonlySet<string>;
   /** Editor-only: hidden on the canvas, untouched in the file. */
@@ -152,7 +178,10 @@ const TOOL_KEYS: Record<string, DrawTool> = {
   l: 'line',
   p: 'pen',
   t: 'text',
+  g: 'gradient',
 };
+/** How far (px) stop markers sit beside the gradient line, clear of its end handles. */
+const STOP_OFFSET_PX = 14;
 /** How close (px) a double-click must be to the outline to add a node. */
 const INSERT_NODE_PX = 8;
 
@@ -195,7 +224,38 @@ interface Overlay {
   selected: SelectionOverlay | null;
   multi: MultiOverlay | null;
   guides: Guide[];
+  /** Gradient tool: the selected shape's gradient handles, or why there are none. */
+  gradient?: GradientOverlay | null;
+  gradientNote?: string | null;
+  /** The line of a drag that will create a gradient, in stage pixels. */
+  gradientDraft?: { a: Point; b: Point } | null;
 }
+
+/** A drag with the Gradient tool, measured when it starts. */
+interface GradientDrag {
+  /** The shape whose gradient is edited (or created). */
+  elementId: string;
+  pointerId: number;
+
+  handle: GradientHandleKey | 'draw' | 'stop';
+  stopIndex: number;
+  target: GradientTarget;
+  /** Gradient space -> client pixels, and back. */
+  matrix: DOMMatrix;
+  inverse: DOMMatrix;
+  startClient: Point;
+  startLocal: Point;
+  moved: boolean;
+  /** Geometry attributes of the live gradient element before the drag. */
+  original: Record<string, string | null>;
+  stopOriginal: string | null;
+  /** What the drag will write. */
+  values: Record<string, string> | null;
+  offset: number | null;
+  draft: { a: Point; b: Point } | null;
+}
+
+const GRADIENT_ATTRS = ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy'];
 
 /** One element of a multi-element gesture, measured when the gesture starts. */
 interface MultiItem {
@@ -421,6 +481,9 @@ export function LiveSvgStage({
   onToolChange,
   onInsert,
   onSetText,
+  onGradientAttributes,
+  onStopOffset,
+  onCreateGradient,
   lockedIds,
   hiddenIds,
   onUndo,
@@ -470,6 +533,7 @@ export function LiveSvgStage({
     dragging: number | null;
   } | null>(null);
   const [penMarks, setPenMarks] = useState<Point[]>([]);
+  const gradientDragRef = useRef<GradientDrag | null>(null);
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const textEditRef = useRef(textEdit);
   textEditRef.current = textEdit;
@@ -816,6 +880,7 @@ export function LiveSvgStage({
         selected: null,
         multi: multiOverlay,
         guides,
+        gradientNote: tool === 'gradient' ? 'Click one shape to edit its gradient.' : null,
       });
       const rootCtm = rootSvgRef.current?.getScreenCTM();
       onSelectionBox?.(
@@ -851,7 +916,7 @@ export function LiveSvgStage({
           }));
         }
       }
-      const editable = !editingNodes && transformableEl(selectedId) !== null;
+      const editable = !editingNodes && tool === 'select' && transformableEl(selectedId) !== null;
       const handles = editable
         ? RESIZE_HANDLES.map((h) => ({ key: h.key, ...boxPoint(sel.box, sel.ctm, rect, h.u, h.v) }))
         : [];
@@ -871,11 +936,54 @@ export function LiveSvgStage({
       }
       selected = { points: polygonPoints(sel.points), handles, rotate, nodes };
     }
+    // Gradient tool: the selected shape's gradient, as live (previews included).
+    let gradient: GradientOverlay | null = null;
+    let gradientNote: string | null = null;
+    let gradientDraft: Overlay['gradientDraft'] = null;
+    if (tool === 'gradient') {
+      const drag = gradientDragRef.current;
+      if (drag?.draft) {
+        const at = (p: Point) => ({ x: p.x - rect.left, y: p.y - rect.top });
+        gradientDraft = { a: at(drag.draft.a), b: at(drag.draft.b) };
+      }
+      if (
+        !(selectedEl instanceof SVGGraphicsElement) ||
+        selectedId === '0' ||
+        CONTAINERS.has(selectedEl.localName) ||
+        isLocked(selectedId)
+      ) {
+        gradientNote = 'Click a shape to edit its gradient.';
+      } else {
+        const target = gradientTarget(selectedEl, shadowRef.current);
+        const m = gradientMatrix(target);
+        const geo = target.gradient ? gradientGeometry(target.gradient) : null;
+        if (!target.gradient) {
+          gradientNote = gradientDraft
+            ? null
+            : 'No gradient yet: drag across the shape to add one, or pick one in Properties.';
+        } else if (!geo || !m) {
+          gradientNote =
+            'This gradient is set in percentages of the viewport; edit it in the code.';
+        } else {
+          const attrs = target.gradient.attrs;
+          gradient = gradientOverlay(
+            geo,
+            target.gradient.stops,
+            m,
+            { x: rect.left, y: rect.top },
+            attrs.fx !== undefined || attrs.fy !== undefined,
+          );
+        }
+      }
+    }
     setOverlay({
       hover: hovered ? polygonPoints(hovered.points) : null,
       selected,
       multi: null,
       guides,
+      gradient,
+      gradientNote,
+      gradientDraft,
     });
     onSelectionBox?.(sel ? { width: sel.box.width, height: sel.box.height } : null);
   };
@@ -904,6 +1012,7 @@ export function LiveSvgStage({
     stageSize.height,
     baseWidth,
     nodeEdit,
+    tool,
   ]);
 
   /** The innermost selectable source element under the event, if any. */
@@ -1169,6 +1278,11 @@ export function LiveSvgStage({
       return;
     }
 
+    if (tool === 'gradient') {
+      startGradientDrag(e);
+      return;
+    }
+
     if (tool === 'text') {
       // A click on existing text edits it; anywhere else starts a new one. (A field that
       // is open was just committed by its blur.)
@@ -1336,8 +1450,163 @@ export function LiveSvgStage({
     gestureRef.current = startMove(e, pick) ?? panGesture(pick);
   };
 
+  /** Gradient tool press: a handle, a stop, the selected shape (draw a direction), or select. */
+  const startGradientDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const first = e.nativeEvent.composedPath()[0];
+    const handleKey = first instanceof Element ? first.getAttribute('data-ghandle') : null;
+    const stopKey = first instanceof Element ? first.getAttribute('data-gstop') : null;
+    const onHandle = !multi && selectedId !== null && (handleKey !== null || stopKey !== null);
+    // Otherwise the press picks the shape under it (the shape itself, not its group, since
+    // gradients belong to shapes) and a drag across it sets its gradient direction.
+    const id = onHandle ? selectedId : hitTest(e);
+    if (!onHandle && (id !== selectedId || multi)) onSelect(id ? [id] : []);
+    if (!id) return;
+    const el = findEl(id);
+    if (!(el instanceof SVGGraphicsElement) || isLocked(id) || id === '0') return;
+    if (CONTAINERS.has(el.localName)) return;
+    const target = gradientTarget(el, shadowRef.current!);
+    const matrix = gradientMatrix(target);
+    if (!matrix) return;
+    if (target.gradient && !gradientGeometry(target.gradient)) return;
+    const inverse = matrix.inverse();
+    const local = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse);
+    const stopIndex = stopKey === null ? -1 : Number(stopKey);
+    const stopEl =
+      stopIndex >= 0 ? findEl(target.gradient?.stops[stopIndex]?.node.id ?? null) : null;
+    gradientDragRef.current = {
+      elementId: id,
+      pointerId: e.pointerId,
+      handle: stopKey !== null ? 'stop' : ((handleKey as GradientHandleKey | null) ?? 'draw'),
+      stopIndex,
+      target,
+      matrix,
+      inverse,
+      startClient: { x: e.clientX, y: e.clientY },
+      startLocal: { x: local.x, y: local.y },
+      moved: false,
+      original: Object.fromEntries(
+        GRADIENT_ATTRS.map((n) => [n, target.gradientEl?.getAttribute(n) ?? null]),
+      ),
+      stopOriginal: stopEl?.getAttribute('offset') ?? null,
+      values: null,
+      offset: null,
+      draft: null,
+    };
+  };
+
+  const restoreGradientPreview = (drag: GradientDrag) => {
+    const el = drag.target.gradientEl;
+    if (el) {
+      for (const [name, value] of Object.entries(drag.original)) {
+        if (value === null) el.removeAttribute(name);
+        else el.setAttribute(name, value);
+      }
+    }
+    const stop = drag.target.gradient?.stops[drag.stopIndex];
+    const stopEl = stop ? findEl(stop.node.id) : null;
+    if (stopEl) {
+      if (drag.stopOriginal === null) stopEl.removeAttribute('offset');
+      else stopEl.setAttribute('offset', drag.stopOriginal);
+    }
+  };
+
+  const moveGradientDrag = (drag: GradientDrag, e: ReactPointerEvent<HTMLDivElement>) => {
+    const { target, matrix, inverse, handle } = drag;
+    if (
+      !drag.moved &&
+      Math.hypot(e.clientX - drag.startClient.x, e.clientY - drag.startClient.y) < CLICK_SLOP
+    ) {
+      return;
+    }
+    drag.moved = true;
+    const geo = target.gradient ? gradientGeometry(target.gradient) : null;
+    const toClient = (p: Point) => {
+      const q = new DOMPoint(p.x, p.y).matrixTransform(matrix);
+      return { x: q.x, y: q.y };
+    };
+    let client: Point = { x: e.clientX, y: e.clientY };
+    if (e.shiftKey && geo && handle !== 'stop') {
+      // Shift: 45° steps around the fixed end (or the press point when drawing).
+      const axis = stopAxis(geo);
+      const fixed =
+        handle === 'start'
+          ? toClient(axis.b)
+          : handle === 'end' || handle === 'radius'
+            ? toClient(axis.a)
+            : handle === 'draw'
+              ? drag.startClient
+              : null;
+      if (fixed) client = constrainAngle(fixed, client);
+    } else if (e.shiftKey && !geo) {
+      client = constrainAngle(drag.startClient, client);
+    }
+    const local = new DOMPoint(client.x, client.y).matrixTransform(inverse);
+    const p = { x: local.x, y: local.y };
+
+    if (handle === 'stop' && target.gradient && geo) {
+      const stops = target.gradient.stops;
+      const axis = stopAxis(geo);
+      let t = projectOnAxis(toClient(axis.a), toClient(axis.b), client);
+      // Stops keep their order: a stop cannot pass its neighbors.
+      t = Math.min(
+        stops[drag.stopIndex + 1]?.offset ?? 1,
+        Math.max(stops[drag.stopIndex - 1]?.offset ?? 0, t),
+      );
+      drag.offset = t;
+      findEl(stops[drag.stopIndex]?.node.id ?? null)?.setAttribute('offset', formatNumber(t));
+    } else if (target.gradient && geo && handle !== 'stop') {
+      const next = draggedGeometry(geo, handle, p, drag.startLocal);
+      const values = geometryAttributes(
+        target.gradient,
+        geometryValues(next, target.gradient.attrs) as Parameters<typeof geometryAttributes>[1],
+      );
+      drag.values = values;
+      for (const [name, value] of Object.entries(values)) {
+        target.gradientEl?.setAttribute(name, value);
+      }
+    } else if (!target.gradient) {
+      drag.draft = { a: drag.startClient, b: client };
+    }
+    measureRef.current();
+  };
+
+  const finishGradientDrag = (drag: GradientDrag, cancel: boolean) => {
+    gradientDragRef.current = null;
+    if (cancel || !drag.moved) {
+      restoreGradientPreview(drag);
+      measureRef.current();
+      return;
+    }
+    const { target } = drag;
+    if (drag.handle === 'stop' && drag.offset !== null && target.gradient) {
+      const stop = target.gradient.stops[drag.stopIndex];
+      if (stop) onStopOffset(stop.node.id, drag.offset);
+      holdPreview(() => restoreGradientPreview(drag));
+    } else if (drag.values && target.gradient) {
+      if (Object.keys(drag.values).length > 0) {
+        onGradientAttributes(target.gradient.node.id, drag.values);
+      }
+      holdPreview(() => restoreGradientPreview(drag));
+    } else if (!target.gradient && drag.draft) {
+      const a = new DOMPoint(drag.draft.a.x, drag.draft.a.y).matrixTransform(drag.inverse);
+      const b = new DOMPoint(drag.draft.b.x, drag.draft.b.y).matrixTransform(drag.inverse);
+      onCreateGradient(drag.elementId, target.prop, 'linear', {
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
+      });
+    }
+    measureRef.current();
+  };
+
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     onPointerUserPoint?.(userPoint(e.clientX, e.clientY));
+    const gradientDrag = gradientDragRef.current;
+    if (gradientDrag && gradientDrag.pointerId === e.pointerId) {
+      moveGradientDrag(gradientDrag, e);
+      return;
+    }
 
     const draw = drawRef.current;
     if (draw && draw.pointerId === e.pointerId) {
@@ -1652,6 +1921,11 @@ export function LiveSvgStage({
   };
 
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const gradientDrag = gradientDragRef.current;
+    if (gradientDrag && gradientDrag.pointerId === e.pointerId) {
+      finishGradientDrag(gradientDrag, false);
+      return;
+    }
     const draw = drawRef.current;
     if (draw && draw.pointerId === e.pointerId) {
       drawRef.current = null;
@@ -1790,6 +2064,10 @@ export function LiveSvgStage({
       return;
     }
     if (e.key === 'Escape') {
+      if (gradientDragRef.current) {
+        finishGradientDrag(gradientDragRef.current, true);
+        return;
+      }
       if (gestureRef.current) finishGesture(true);
       else if (nodeEditRef.current) setNodeEdit(null);
       else onSelect([]);
@@ -1927,7 +2205,10 @@ export function LiveSvgStage({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => finishGesture(true)}
+      onPointerCancel={() => {
+        if (gradientDragRef.current) finishGradientDrag(gradientDragRef.current, true);
+        finishGesture(true);
+      }}
       onPointerLeave={onPointerLeave}
       onDoubleClick={onDoubleClick}
       // Keep focus in a text field that a press just opened (the press would move it here).
@@ -1936,7 +2217,16 @@ export function LiveSvgStage({
       }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
-      style={{ cursor: tool === 'select' ? cursor : tool === 'text' ? 'text' : 'crosshair' }}
+      style={{
+        cursor:
+          tool === 'select'
+            ? cursor
+            : tool === 'text'
+              ? 'text'
+              : tool === 'gradient'
+                ? 'default'
+                : 'crosshair',
+      }}
       className={`relative flex-1 min-h-0 overflow-hidden flex items-center justify-center select-none touch-none focus:outline-none ${className}`}
     >
       <div
@@ -1995,6 +2285,12 @@ export function LiveSvgStage({
         />
       )}
 
+      {tool === 'gradient' && overlay.gradientNote && (
+        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
+          {overlay.gradientNote}
+        </div>
+      )}
+
       {nodeEdit && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
           Editing points · drag to move · double-click the outline to add · double-click a point to
@@ -2019,6 +2315,18 @@ export function LiveSvgStage({
             strokeWidth={1.5}
           />
         ))}
+        {overlay.gradientDraft && (
+          <line
+            x1={overlay.gradientDraft.a.x}
+            y1={overlay.gradientDraft.a.y}
+            x2={overlay.gradientDraft.b.x}
+            y2={overlay.gradientDraft.b.y}
+            stroke="var(--vf-accent-text)"
+            strokeWidth={1.5}
+            strokeDasharray="4 3"
+          />
+        )}
+        {overlay.gradient && <GradientHandles overlay={overlay.gradient} />}
         {overlay.guides.map((g, i) => (
           <line
             key={i}
@@ -2199,5 +2507,81 @@ export function LiveSvgStage({
         )}
       </svg>
     </div>
+  );
+}
+
+/**
+ * Gradient tool overlay: the gradient line (and ring for radial), its end handles, and
+ * the stops as swatches beside the line, where they do not cover the end handles.
+ */
+function GradientHandles({ overlay }: { overlay: GradientOverlay }) {
+  const { a, b } = overlay.axis;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const n = { x: (-(b.y - a.y) / len) * STOP_OFFSET_PX, y: ((b.x - a.x) / len) * STOP_OFFSET_PX };
+  const titles: Record<GradientHandleKey, string> = {
+    start: 'Start of the gradient (Shift: 45° steps)',
+    end: 'End of the gradient (Shift: 45° steps)',
+    center: 'Center of the gradient',
+    radius: 'Radius of the gradient',
+    focal: 'Focal point of the gradient',
+  };
+  return (
+    <g>
+      {overlay.ring && (
+        <polygon
+          points={polygonPoints(overlay.ring)}
+          fill="none"
+          stroke="var(--vf-accent-text)"
+          strokeWidth={1}
+          strokeDasharray="4 3"
+        />
+      )}
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--vf-surface)" strokeWidth={3} />
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--vf-accent-text)" strokeWidth={1.5} />
+      {overlay.stops.map((s) => (
+        <g key={s.index}>
+          <line
+            x1={s.x}
+            y1={s.y}
+            x2={s.x + n.x}
+            y2={s.y + n.y}
+            stroke="var(--vf-accent-text)"
+            strokeWidth={1}
+          />
+          <circle
+            data-gstop={s.index}
+            cx={s.x + n.x}
+            cy={s.y + n.y}
+            r={5.5}
+            fill={s.color}
+            fillOpacity={Math.max(s.opacity, 0.15)}
+            stroke="var(--vf-surface)"
+            strokeWidth={2}
+            style={{ pointerEvents: 'all', cursor: 'grab' }}
+          >
+            <title>Stop {s.index + 1}: drag along the line</title>
+          </circle>
+        </g>
+      ))}
+      {overlay.handles.map((h) => (
+        <rect
+          key={h.key}
+          data-ghandle={h.key}
+          x={h.x - (h.key === 'focal' ? 3.5 : 4.5)}
+          y={h.y - (h.key === 'focal' ? 3.5 : 4.5)}
+          width={h.key === 'focal' ? 7 : 9}
+          height={h.key === 'focal' ? 7 : 9}
+          transform={h.key === 'focal' ? `rotate(45 ${h.x} ${h.y})` : undefined}
+          fill={
+            h.key === 'start' || h.key === 'center' ? 'var(--vf-accent-text)' : 'var(--vf-surface)'
+          }
+          stroke="var(--vf-accent-text)"
+          strokeWidth={1.5}
+          style={{ pointerEvents: 'all', cursor: 'move' }}
+        >
+          <title>{titles[h.key]}</title>
+        </rect>
+      ))}
+    </g>
   );
 }

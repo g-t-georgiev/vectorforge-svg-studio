@@ -11,6 +11,7 @@ import {
   Slash,
   Square,
   Type,
+  Blend,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -40,6 +41,15 @@ interface SvgPreviewCanvasProps {
   onInsertElement: (parentId: string, markup: string) => void;
   /** Replaces the characters of a plain <text> typed on the canvas. */
   onSetText: (id: string, value: string) => void;
+  /** Gradient tool edits (see LiveSvgStage). */
+  onGradientAttributes: (gradientId: string, values: Record<string, string>) => void;
+  onStopOffset: (stopId: string, offset: number) => void;
+  onCreateGradient: (
+    elementId: string,
+    prop: 'fill' | 'stroke',
+    kind: 'linear' | 'radial',
+    geometry: Record<string, number>,
+  ) => void;
   /** Editor-only lock and visibility (see useEditorFlags). */
   lockedIds: ReadonlySet<string>;
   hiddenIds: ReadonlySet<string>;
@@ -55,12 +65,15 @@ const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Squa
   { id: 'line', label: 'Line', key: 'L', icon: Slash },
   { id: 'pen', label: 'Pen', key: 'P', icon: PenTool },
   { id: 'text', label: 'Text', key: 'T', icon: Type },
+  { id: 'gradient', label: 'Gradient', key: 'G', icon: Blend },
 ];
 
 const TOOL_HINTS: Partial<Record<DrawTool, string>> = {
   rect: 'Drag to draw · Shift: square · Alt: from center',
   ellipse: 'Drag to draw · Shift: circle · Alt: from center',
   line: 'Drag to draw · Shift: 45° steps',
+  gradient:
+    'Click a shape · drag across it to set the gradient direction (or add one) · drag the ends, or the stops beside the line · Shift: 45° steps',
   text: 'Click to place text, or click text to edit it · Enter finishes · Esc cancels',
   pen: 'Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels',
 };
@@ -92,6 +105,9 @@ export function SvgPreviewCanvas({
   onUngroup,
   onInsertElement,
   onSetText,
+  onGradientAttributes,
+  onStopOffset,
+  onCreateGradient,
   lockedIds,
   hiddenIds,
   onUndo,
@@ -313,6 +329,9 @@ export function SvgPreviewCanvas({
           onToolChange={setTool}
           onInsert={onInsertElement}
           onSetText={onSetText}
+          onGradientAttributes={onGradientAttributes}
+          onStopOffset={onStopOffset}
+          onCreateGradient={onCreateGradient}
           lockedIds={lockedIds}
           hiddenIds={hiddenIds}
           onUndo={onUndo}
