@@ -339,8 +339,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       title: 'Drawing',
       intro: (
         <P>
-          The tool rail on the canvas creates new shapes. New shapes go into the selected group, or
-          next to the selected element, and are selected afterwards.
+          The tool rail on the canvas creates new shapes and text. They go into the selected group,
+          or next to the selected element, and are selected afterwards.
         </P>
       ),
       sections: [
@@ -377,6 +377,32 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 <Kbd>Enter</Kbd> or double-click finishes an open path; <Kbd>Esc</Kbd> cancels.
               </li>
             </Ul>
+          ),
+        },
+        {
+          id: 'drawing-text',
+          title: 'Text',
+          body: (
+            <>
+              <Ul>
+                <li>
+                  <Kbd>T</Kbd>, then click where the text should start and type. <Kbd>Enter</Kbd> or
+                  a click elsewhere finishes; <Kbd>Esc</Kbd> cancels.
+                </li>
+                <li>
+                  To change existing text, double-click it (or select it and press <Kbd>Enter</Kbd>
+                  ), or click it with the Text tool. Clearing all of it deletes the element.
+                </li>
+                <li>
+                  New text is about 24 pixels tall at the current zoom, in <code>sans-serif</code>.
+                  Change the font, size, weight, alignment and italic in Properties.
+                </li>
+              </Ul>
+              <P>
+                Text made of several parts (<code>&lt;tspan&gt;</code>) moves and resizes like any
+                element, but its words are edited in the code.
+              </P>
+            </>
           ),
         },
       ],
@@ -473,6 +499,17 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               Fill and stroke take a color from the swatch, any CSS value in the text field, or{' '}
               <strong>none</strong>. Stroke width and opacity are below. When the element sets a
               value in its <code>style</code> attribute, it is changed there.
+            </P>
+          ),
+        },
+        {
+          id: 'properties-text',
+          title: 'Text',
+          body: (
+            <P>
+              For text, the Text section edits the content, font family (pick a suggestion or type
+              any CSS font list), size, weight, alignment (where the text starts, centers or ends on
+              its x) and italic. Empty fields are inherited from the enclosing group.
             </P>
           ),
         },
@@ -576,16 +613,16 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 [<Kbd>V</Kbd>, 'Select tool'],
                 [
                   <>
-                    <Kbd>R</Kbd> <Kbd>E</Kbd> <Kbd>L</Kbd> <Kbd>P</Kbd>
+                    <Kbd>R</Kbd> <Kbd>E</Kbd> <Kbd>L</Kbd> <Kbd>P</Kbd> <Kbd>T</Kbd>
                   </>,
-                  'Rectangle, ellipse, line, pen',
+                  'Rectangle, ellipse, line, pen, text',
                 ],
                 [<Kbd>Esc</Kbd>, 'Cancel, leave point editing, deselect'],
                 [<Kbd>Shift</Kbd>, 'Hold while clicking to add to the selection'],
                 [<Kbd>{mod}+A</Kbd>, 'Select everything at the current level'],
                 [<Kbd>Delete</Kbd>, 'Delete the selection (or point)'],
                 [<Kbd>↑ ↓ ← →</Kbd>, 'Nudge one unit (Shift: ten)'],
-                [<Kbd>Enter</Kbd>, 'Edit points / finish a pen path'],
+                [<Kbd>Enter</Kbd>, 'Edit points or text / finish a pen path or text'],
                 [
                   <>
                     <Kbd>{mod}+[</Kbd> <Kbd>{mod}+]</Kbd>

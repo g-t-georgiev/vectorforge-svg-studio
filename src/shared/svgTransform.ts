@@ -164,6 +164,13 @@ function moveChanges(node: SvgElementNode, text: string, local: Vec, parent: Vec
       if (v) return setMany(node, { x: v[0] + dx, y: v[1] + dy });
       break;
     }
+    case 'text': {
+      // One position per axis; per-glyph lists (x="1 2 3") move by transform instead.
+      if (node.children.length > 0) break;
+      const v = lengths(a, ['x', 'y']);
+      if (v) return setMany(node, { x: v[0] + dx, y: v[1] + dy });
+      break;
+    }
     case 'circle':
     case 'ellipse': {
       const v = lengths(a, ['cx', 'cy']);

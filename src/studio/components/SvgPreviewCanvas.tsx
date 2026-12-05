@@ -10,6 +10,7 @@ import {
   PenTool,
   Slash,
   Square,
+  Type,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -37,6 +38,8 @@ interface SvgPreviewCanvasProps {
   onUngroup: (ids: string[]) => void;
   /** Appends a drawn element (markup) to `parentId`. */
   onInsertElement: (parentId: string, markup: string) => void;
+  /** Replaces the characters of a plain <text> typed on the canvas. */
+  onSetText: (id: string, value: string) => void;
   /** Editor-only lock and visibility (see useEditorFlags). */
   lockedIds: ReadonlySet<string>;
   hiddenIds: ReadonlySet<string>;
@@ -51,12 +54,14 @@ const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Squa
   { id: 'ellipse', label: 'Ellipse', key: 'E', icon: Circle },
   { id: 'line', label: 'Line', key: 'L', icon: Slash },
   { id: 'pen', label: 'Pen', key: 'P', icon: PenTool },
+  { id: 'text', label: 'Text', key: 'T', icon: Type },
 ];
 
 const TOOL_HINTS: Partial<Record<DrawTool, string>> = {
   rect: 'Drag to draw · Shift: square · Alt: from center',
   ellipse: 'Drag to draw · Shift: circle · Alt: from center',
   line: 'Drag to draw · Shift: 45° steps',
+  text: 'Click to place text, or click text to edit it · Enter finishes · Esc cancels',
   pen: 'Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels',
 };
 
@@ -86,6 +91,7 @@ export function SvgPreviewCanvas({
   onGroup,
   onUngroup,
   onInsertElement,
+  onSetText,
   lockedIds,
   hiddenIds,
   onUndo,
@@ -306,6 +312,7 @@ export function SvgPreviewCanvas({
           tool={tool}
           onToolChange={setTool}
           onInsert={onInsertElement}
+          onSetText={onSetText}
           lockedIds={lockedIds}
           hiddenIds={hiddenIds}
           onUndo={onUndo}

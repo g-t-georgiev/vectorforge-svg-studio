@@ -4,7 +4,7 @@
  */
 import { formatNumber } from '../../shared/svgNumber';
 
-export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen';
+export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen' | 'text';
 
 export interface Point {
   x: number;
@@ -14,6 +14,16 @@ export interface Point {
 /** Defaults for new shapes; filled shapes get a fill, open strokes a stroke. */
 export const DRAW_FILL = '#60a5fa';
 export const DRAW_STROKE = '#2563eb';
+/** New text: a font every platform has, and a size of about this many screen pixels. */
+export const TEXT_FONT_FAMILY = 'sans-serif';
+export const TEXT_SCREEN_PX = 24;
+
+/** A tidy font size (user units) that shows at about TEXT_SCREEN_PX at `scale` px per unit. */
+export function textSizeFor(scale: number): number {
+  const raw = TEXT_SCREEN_PX / Math.max(scale, 1e-6);
+  const step = raw >= 10 ? 1 : raw >= 1 ? 0.5 : 0.01;
+  return Math.max(0.01, Math.round(raw / step) * step);
+}
 
 export interface NewShape {
   tag: string;

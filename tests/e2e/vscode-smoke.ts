@@ -432,6 +432,25 @@ async function run(label: string, theme: string, port: number, full: boolean) {
         scm ? 'Source Control opened' : ungrouped.replace(/\s+/g, ' ').slice(0, 160),
       );
       await vs.screenshot(`${label}-3-multi`);
+
+      // Text tool: T, click, type, Enter. The letters typed into the field (t, v) are also
+      // tool keys; they must reach the field, not the canvas or VS Code.
+      await press(vs.page, 't');
+      await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
+      await sleep(300);
+      await typeText(vs.page, 'Tv label & more');
+      await press(vs.page, 'Enter');
+      await sleep(900);
+      const withText = await codeText(studio);
+      check(
+        'the Text tool places typed text',
+        /<text [^>]*font-size="[0-9.]+"[^>]*>Tv label &amp; more<\/text>/.test(withText),
+        withText.match(/<text[^]*?<\/text>/)?.[0] ?? withText.replace(/\s+/g, ' ').slice(-160),
+      );
+      await vs.screenshot(`${label}-3-text`);
+      await press(vs.page, 'z', [MOD]);
+      await sleep(900);
+      check('undo removes the new text in one step', !(await codeText(studio)).includes('<text'));
     }
 
     if (full) {

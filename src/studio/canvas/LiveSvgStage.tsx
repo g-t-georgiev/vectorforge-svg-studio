@@ -19,6 +19,8 @@ import {
 } from '../../shared/nodeEditing';
 import { elementMarkup } from '../../shared/svgDocumentEdits';
 import { toggleInSelection } from '../../shared/svgSelectionEdits';
+import { formatNumber } from '../../shared/svgNumber';
+import { textMarkup } from '../../shared/svgText';
 import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
 import { hasFlagInChain } from '../useEditorFlags';
 import { useElementSize } from '../useElementSize';
@@ -47,6 +49,8 @@ import {
   DRAW_STROKE,
   penPathData,
   shapeFromDrag,
+  TEXT_FONT_FAMILY,
+  textSizeFor,
   type DrawTool,
   type PenAnchor,
 } from './drawTools';
@@ -85,6 +89,8 @@ interface LiveSvgStageProps {
   onToolChange: (tool: DrawTool) => void;
   /** Appends new element markup as the last child of `parentId`. */
   onInsert: (parentId: string, markup: string) => void;
+  /** Replaces the characters of a plain <text> (typed on the canvas). */
+  onSetText: (id: string, value: string) => void;
   /** Editor-only: locked elements cannot be picked or changed on the canvas. */
   lockedIds: ReadonlySet<string>;
   /** Editor-only: hidden on the canvas, untouched in the file. */
@@ -145,9 +151,35 @@ const TOOL_KEYS: Record<string, DrawTool> = {
   e: 'ellipse',
   l: 'line',
   p: 'pen',
+  t: 'text',
 };
 /** How close (px) a double-click must be to the outline to add a node. */
 const INSERT_NODE_PX = 8;
+
+/** Text being typed on the canvas: a new <text>, or the characters of an existing one. */
+interface TextEdit {
+  target:
+    | { kind: 'new'; parentId: string; at: Point; fontSize: number }
+    | { kind: 'edit'; id: string; original: string };
+  /** Top-left of the field and its font, in stage pixels. */
+  left: number;
+  top: number;
+  fontPx: number;
+  font: { family: string; weight: string; style: string; color: string };
+  value: string;
+}
+
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+/** Width (px) of the typed text in its font, so the field fits it without scrolling. */
+function measureTextWidth(edit: TextEdit): number {
+  measureContext ??= document.createElement('canvas').getContext('2d');
+  const sample = edit.value || 'M';
+  if (!measureContext) return sample.length * edit.fontPx * 0.6;
+  const { style, weight, family } = edit.font;
+  measureContext.font = `${style} ${weight} ${edit.fontPx}px ${family}`;
+  return measureContext.measureText(sample).width;
+}
 
 interface MultiOverlay {
   /** Each selected element's outline. */
@@ -388,6 +420,7 @@ export function LiveSvgStage({
   tool,
   onToolChange,
   onInsert,
+  onSetText,
   lockedIds,
   hiddenIds,
   onUndo,
@@ -437,6 +470,11 @@ export function LiveSvgStage({
     dragging: number | null;
   } | null>(null);
   const [penMarks, setPenMarks] = useState<Point[]>([]);
+  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
+  const textEditRef = useRef(textEdit);
+  textEditRef.current = textEdit;
+  /** The live element hidden while its text is typed over it. */
+  const textHiddenRef = useRef<SVGElement | null>(null);
   const nodeEditRef = useRef(nodeEdit);
   nodeEditRef.current = nodeEdit;
   const spaceDownRef = useRef(false);
@@ -557,6 +595,109 @@ export function LiveSvgStage({
     onToolChange('select');
   };
 
+  /** Scale of the element's user units on screen (CSS px per unit). */
+  const screenScale = (ctm: DOMMatrix) => Math.hypot(ctm.a, ctm.b) || 1;
+
+  /** The live <text> for `id` when its characters can be typed over (no child elements). */
+  const editableText = (id: string | null): SVGTextElement | null => {
+    if (!id || isLocked(id)) return null;
+    const el = findEl(id);
+    return el instanceof SVGTextElement && el.children.length === 0 ? el : null;
+  };
+
+  const openTextEdit = (edit: TextEdit) => {
+    // The ref first: the mousedown that follows must already see the open field.
+    textEditRef.current = edit;
+    setTextEdit(edit);
+  };
+
+  /** Starts typing a new <text> whose baseline begins at the pointer. */
+  const startNewText = (clientX: number, clientY: number) => {
+    const parent = insertionParent();
+    const ctm = parent?.el.getScreenCTM();
+    const stage = stageRef.current;
+    if (!parent || !ctm || !stage) return;
+    const fontSize = textSizeFor(screenScale(ctm));
+    const fontPx = fontSize * screenScale(ctm);
+    const rect = stage.getBoundingClientRect();
+    openTextEdit({
+      target: { kind: 'new', parentId: parent.id, at: toLocal(ctm, clientX, clientY), fontSize },
+      left: clientX - rect.left,
+      // The field's line box is about 1.2em; its baseline sits near 0.95em from the top.
+      top: clientY - rect.top - fontPx * 0.95,
+      fontPx,
+      font: { family: TEXT_FONT_FAMILY, weight: 'normal', style: 'normal', color: DRAW_STROKE },
+      value: '',
+    });
+  };
+
+  /** Starts typing over an existing <text>, which hides until the edit ends. */
+  const startTextEdit = (id: string): boolean => {
+    const el = editableText(id);
+    const ctm = el?.getScreenCTM();
+    const stage = stageRef.current;
+    if (!el || !ctm || !stage) return false;
+    const style = getComputedStyle(el);
+    const fontPx = (parseFloat(style.fontSize) || 16) * screenScale(ctm);
+    const box = el.getBoundingClientRect();
+    const rect = stage.getBoundingClientRect();
+    const original = el.textContent ?? '';
+    const fill = style.fill.startsWith('rgb') || style.fill.startsWith('#') ? style.fill : '';
+    el.style.visibility = 'hidden';
+    textHiddenRef.current = el;
+    setNodeEdit(null);
+    openTextEdit({
+      target: { kind: 'edit', id, original },
+      left: box.left - rect.left,
+      top: box.top - rect.top - (fontPx * 1.2 - box.height) / 2,
+      fontPx,
+      font: {
+        family: style.fontFamily,
+        weight: style.fontWeight,
+        style: style.fontStyle,
+        color: fill,
+      },
+      value: original,
+    });
+    return true;
+  };
+
+  /** Ends typing: writes the text (one edit) unless `cancel`, and returns focus to the canvas. */
+  const endTextEdit = (cancel: boolean) => {
+    const edit = textEditRef.current;
+    if (!edit) return;
+    textEditRef.current = null;
+    setTextEdit(null);
+    const hidden = textHiddenRef.current;
+    textHiddenRef.current = null;
+    if (hidden) hidden.style.visibility = '';
+    stageRef.current?.focus({ preventScroll: true });
+    if (cancel) return;
+    const { target, value } = edit;
+    if (target.kind === 'new') {
+      if (value.trim() === '') return;
+      onInsert(
+        target.parentId,
+        textMarkup(
+          {
+            x: formatNumber(target.at.x),
+            y: formatNumber(target.at.y),
+            'font-family': TEXT_FONT_FAMILY,
+            'font-size': formatNumber(target.fontSize),
+            fill: DRAW_STROKE,
+          },
+          value,
+        ),
+      );
+      onToolChange('select');
+      return;
+    }
+    if (value === target.original) return;
+    // Clearing the text removes the element, as in other editors.
+    if (value.trim() === '') onDelete([target.id]);
+    else onSetText(target.id, value);
+  };
+
   // Switching tools abandons an unfinished pen path or shape.
   useEffect(() => {
     if (tool !== 'pen') cancelPen();
@@ -566,6 +707,12 @@ export function LiveSvgStage({
     if (tool !== 'select') setNodeEdit(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
+
+  // Zooming or panning moves the drawing away from the field: keep what was typed.
+  useEffect(() => {
+    if (textEditRef.current) endTextEdit(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewport]);
 
   // Leaving the element (selecting another, deselecting) leaves node-edit mode.
   useEffect(() => {
@@ -996,6 +1143,11 @@ export function LiveSvgStage({
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
+    // A click away from an open text field finishes it, and does nothing else.
+    if (textEditRef.current) {
+      endTextEdit(false);
+      return;
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -1014,6 +1166,20 @@ export function LiveSvgStage({
 
     if (e.button === 1 || spaceDownRef.current) {
       gestureRef.current = panGesture(null);
+      return;
+    }
+
+    if (tool === 'text') {
+      // A click on existing text edits it; anywhere else starts a new one. (A field that
+      // is open was just committed by its blur.)
+      e.preventDefault();
+      const hit = hitTest(e);
+      if (hit && editableText(hit)) {
+        onSelect([hit]);
+        startTextEdit(hit);
+      } else {
+        startNewText(e.clientX, e.clientY);
+      }
       return;
     }
 
@@ -1543,6 +1709,13 @@ export function LiveSvgStage({
     }
     const hit = hitTest(e);
     if (!hit) return;
+    // Double-clicking text types over it.
+    const textTarget = hit === selectedId ? hit : drillDown(hit, selectedId);
+    if (!multi && editableText(textTarget)) {
+      onSelect([textTarget]);
+      startTextEdit(textTarget);
+      return;
+    }
     // Double-clicking the selected shape (rather than a group) edits its points.
     if (selectedId && !multi && hit === selectedId && loadModel(selectedId)) {
       setNodeEdit({ id: selectedId, key: null });
@@ -1661,6 +1834,11 @@ export function LiveSvgStage({
       if (items.length > 0) onGesture(items);
       return;
     }
+    if (e.key === 'Enter' && !editing && !multi && editableText(selectedId)) {
+      e.preventDefault();
+      startTextEdit(selectedId);
+      return;
+    }
     if (e.key === 'Enter' && !editing && loadModel(selectedId)) {
       e.preventDefault();
       setNodeEdit({ id: selectedId, key: null });
@@ -1745,16 +1923,20 @@ export function LiveSvgStage({
       ref={stageRef}
       tabIndex={0}
       role="application"
-      aria-label="SVG canvas. Click to select, Shift-click to add to the selection, drag across empty space to select with a box, double-click to enter a group or to edit the points of a shape (Enter also edits points), drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, Ctrl+G to group, scroll to zoom, Space or middle-drag to pan."
+      aria-label="SVG canvas. Click to select, Shift-click to add to the selection, drag across empty space to select with a box, double-click to enter a group, to edit the points of a shape or to type over text (Enter also does this), drag to move, drag handles to resize or rotate, arrows to nudge, Delete to remove, Ctrl+G to group, scroll to zoom, Space or middle-drag to pan."
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => finishGesture(true)}
       onPointerLeave={onPointerLeave}
       onDoubleClick={onDoubleClick}
+      // Keep focus in a text field that a press just opened (the press would move it here).
+      onMouseDown={(e) => {
+        if (textEditRef.current) e.preventDefault();
+      }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
-      style={{ cursor: tool === 'select' ? cursor : 'crosshair' }}
+      style={{ cursor: tool === 'select' ? cursor : tool === 'text' ? 'text' : 'crosshair' }}
       className={`relative flex-1 min-h-0 overflow-hidden flex items-center justify-center select-none touch-none focus:outline-none ${className}`}
     >
       <div
@@ -1767,6 +1949,51 @@ export function LiveSvgStage({
       >
         <div ref={hostRef} className="w-full h-full" />
       </div>
+
+      {textEdit && (
+        <input
+          // Focus on mount (autoFocus is not reliable inside a webview).
+          ref={(el) => el?.focus({ preventScroll: true })}
+          type="text"
+          aria-label={textEdit.target.kind === 'new' ? 'New text' : 'Edit text'}
+          spellCheck={false}
+          value={textEdit.value}
+          onChange={(e) => {
+            const value = e.target.value;
+            setTextEdit((prev) => (prev ? { ...prev, value } : prev));
+            if (textEditRef.current) textEditRef.current = { ...textEditRef.current, value };
+          }}
+          onBlur={() => endTextEdit(false)}
+          // Keys and clicks belong to the field, not to the canvas shortcuts and gestures.
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              endTextEdit(false);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              endTextEdit(true);
+            }
+          }}
+          onKeyUp={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          style={{
+            left: textEdit.left,
+            top: textEdit.top,
+            fontSize: textEdit.fontPx,
+            lineHeight: 1.2,
+            height: textEdit.fontPx * 1.2,
+            fontFamily: textEdit.font.family,
+            fontWeight: textEdit.font.weight,
+            fontStyle: textEdit.font.style,
+            color: textEdit.font.color || undefined,
+            width: measureTextWidth(textEdit) + textEdit.fontPx * 0.6,
+          }}
+          className="absolute z-10 min-w-8 p-0 m-0 border-0 bg-transparent text-vf-fg outline-1 outline-dashed outline-vf-accent-text select-text"
+        />
+      )}
 
       {nodeEdit && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
