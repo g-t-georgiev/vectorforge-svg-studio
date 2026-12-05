@@ -393,6 +393,45 @@ async function run(label: string, theme: string, port: number, full: boolean) {
         'the source file was not overwritten by an export',
         fs.readFileSync(file, 'utf8') === onDisk,
       );
+
+      // Multi-selection: select all, group, ungroup. VS Code binds these keys too (Select
+      // All, Go to Line, Source Control); the canvas must keep them to itself. A click on
+      // the back rectangle (clear of the tool rail and the circle) focuses the canvas.
+      const corner = await inStudio<{ x: number; y: number }>(
+        studio,
+        `(() => { const stage = document.querySelector('[role=application]'); const back = [...stage.querySelectorAll('div')].map((d) => d.shadowRoot).find(Boolean).querySelector('#back'); const r = back.getBoundingClientRect(); return { x: r.right - r.width * 0.1, y: r.bottom - r.height * 0.1 }; })()`,
+      );
+      await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
+      await press(vs.page, 'a', [MOD]);
+      await sleep(300);
+      const selected = await inStudio<string>(
+        studio,
+        `document.body.innerText.match(/[0-9]+ elements/)?.[0] ?? ''`,
+      );
+      check('Ctrl+A on the canvas selects both shapes', selected === '2 elements', selected);
+      await press(vs.page, 'g', [MOD]);
+      await sleep(900);
+      const grouped = await codeText(studio);
+      const quickInput = await vs.workbench<boolean>(
+        `(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.offsetParent !== null; })()`,
+      );
+      check(
+        'Ctrl+G groups the selection (and VS Code does not open Go to Line)',
+        /<g>\s*<rect id="back"[^]*<circle id="dot"[^]*<\/g>/.test(grouped) && !quickInput,
+        quickInput ? 'quick input opened' : grouped.replace(/\s+/g, ' ').slice(0, 160),
+      );
+      await press(vs.page, 'g', [MOD, 'Shift']);
+      await sleep(900);
+      const ungrouped = await codeText(studio);
+      const scm = await vs.workbench<boolean>(
+        `!!document.querySelector('.part.sidebar')?.offsetParent && /source control/i.test(document.querySelector('.part.sidebar .composite.title')?.textContent ?? '')`,
+      );
+      check(
+        'Ctrl+Shift+G ungroups (and VS Code does not switch to Source Control)',
+        !ungrouped.includes('<g>') && ungrouped.includes('<rect id="back"') && !scm,
+        scm ? 'Source Control opened' : ungrouped.replace(/\s+/g, ' ').slice(0, 160),
+      );
+      await vs.screenshot(`${label}-3-multi`);
     }
 
     if (full) {
@@ -412,11 +451,19 @@ async function run(label: string, theme: string, port: number, full: boolean) {
         studio,
         `(() => { const d = document.querySelector('[role=dialog][aria-label=Manual]'); const s = d.querySelector('select'); if (s) { s.value = 'layers-lock-hide'; s.dispatchEvent(new Event('change', { bubbles: true })); } else { [...d.querySelectorAll('nav button')].find((b) => b.textContent.endsWith('Layers')).click(); } })()`,
       );
-      await sleep(900);
-      const before = await inStudio<number>(
-        studio,
-        `document.querySelector('[role=dialog][aria-label=Manual] [tabindex="-1"]').scrollTop`,
-      );
+      // Wait for the smooth scroll to settle (two equal readings in a row).
+      const manualScrollTop = () =>
+        inStudio<number>(
+          studio,
+          `document.querySelector('[role=dialog][aria-label=Manual] [tabindex="-1"]').scrollTop`,
+        );
+      let before = -1;
+      for (let i = 0; i < 30; i++) {
+        await sleep(200);
+        const now = await manualScrollTop();
+        if (now === before) break;
+        before = now;
+      }
       await vs.screenshot(`${label}-4-manual`);
       await click(vs.page, await centerOf(studio, 'button[aria-label="Close the manual"]'));
       await sleep(300);

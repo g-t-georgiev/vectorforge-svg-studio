@@ -32,8 +32,18 @@ import {
   setAttributeChange,
 } from '../shared/svgSource';
 import { analyzeSvgMetrics, formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
-import { deleteElementChange, gestureChanges, type ElementGesture } from '../shared/svgTransform';
-import { applyTextChanges, diffText, type TextChange } from '../shared/textChanges';
+import { gestureChanges, type ElementGesture } from '../shared/svgTransform';
+import {
+  deleteElementsChanges,
+  groupChanges,
+  normalizeSelection,
+  parentOf,
+  reorderElementsChanges,
+  toggleInSelection,
+  ungroupBlocker,
+  ungroupChanges,
+} from '../shared/svgSelectionEdits';
+import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
   type EditorLayoutMode,
@@ -150,8 +160,20 @@ export function StudioShell({
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(
     initialUiState?.inspectorTab ?? 'layers',
   );
-  /** Element selected in the inspector or under the code cursor (SvgElementNode.id). */
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  /**
+   * Selected elements (SvgElementNode.id), from the canvas, the inspector or the code
+   * cursor. The last one is the primary selection: the code editor reveals it and the
+   * single-element tools (handles, point editing, Properties) act on it when it is alone.
+   */
+  const [selectedIds, setSelectedIdsState] = useState<string[]>([]);
+  const setSelectedIds = useCallback(
+    (ids: readonly string[]) => setSelectedIdsState(normalizeSelection(ids)),
+    [],
+  );
+  const setSelectedElementId = useCallback(
+    (id: string | null) => setSelectedIds(id ? [id] : []),
+    [setSelectedIds],
+  );
   const [reveal, setReveal] = useState<RevealRequest | null>(null);
   const host = useStudioHost();
   const editorCommands = useRef<EditorCommands | null>(null);
@@ -168,7 +190,7 @@ export function StudioShell({
   useEffect(() => {
     setSelectedElementId(null);
     setReveal(null);
-  }, [documentKey]);
+  }, [documentKey, setSelectedElementId]);
 
   useEffect(() => {
     onUiStateChange?.({ layoutMode, inspectorOpen, splitPercent, options, inspectorTab });
@@ -202,32 +224,48 @@ export function StudioShell({
 
   const handleFormatXml = () => replaceText(formatSvgXml(text, 2));
 
-  const selectedElement = useMemo(
-    () => (selectedElementId ? findElementById(analysis.tree, selectedElementId) : null),
-    [analysis.tree, selectedElementId],
+  const selectedElements = useMemo(
+    () =>
+      selectedIds
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null),
+    [analysis.tree, selectedIds],
   );
+  const selectedElement =
+    selectedElements.length > 0 ? selectedElements[selectedElements.length - 1] : null;
 
   /**
-   * Selects an element from the canvas or the tree: the code editor selects and reveals
-   * its opening tag. (A selection made in the code editor arrives via handleCursorChange.)
+   * Selects elements from the canvas or the tree: the code editor selects and reveals the
+   * primary one's opening tag. (A selection made in the code editor arrives via
+   * handleCursorChange.)
    */
-  const selectElement = useCallback(
-    (id: string | null) => {
-      setSelectedElementId(id);
-      const node = id ? findElementById(analysis.tree, id) : null;
+  const selectElements = useCallback(
+    (ids: readonly string[]) => {
+      const next = normalizeSelection(ids);
+      setSelectedIds(next);
+      const primary = next.length > 0 ? next[next.length - 1] : null;
+      const node = primary ? findElementById(analysis.tree, primary) : null;
       if (node) {
         setReveal({ from: node.source.start, to: node.source.openEnd, nonce: Date.now() });
       }
     },
-    [analysis.tree],
+    [analysis.tree, setSelectedIds],
+  );
+  const selectElement = useCallback(
+    (id: string | null) => selectElements(id ? [id] : []),
+    [selectElements],
   );
 
-  /** Canvas gestures become one TextChange list each, so each is one undo step. */
-  const handleElementGesture = useCallback(
-    (id: string, gesture: ElementGesture) => {
-      const node = findElementById(analysis.tree, id);
-      if (!node) return;
-      const changes = gestureChanges(node, text, gesture);
+  /**
+   * Canvas gestures become one TextChange list, so each is one undo step, also when it
+   * moves, resizes or rotates several elements.
+   */
+  const handleElementGestures = useCallback(
+    (items: ReadonlyArray<{ id: string; gesture: ElementGesture }>) => {
+      const changes = items.flatMap(({ id, gesture }) => {
+        const node = findElementById(analysis.tree, id);
+        return node ? gestureChanges(node, text, gesture) : [];
+      });
       if (changes.length > 0) onEdit(changes);
     },
     [analysis.tree, text, onEdit],
@@ -262,7 +300,7 @@ export function StudioShell({
       });
       if (newNode) setSelectedElementId(newNode.id);
     },
-    [analysis.tree, text, onEdit],
+    [analysis.tree, text, onEdit, setSelectedElementId],
   );
 
   /** Moves the element one step back (-1) or forward (+1) among its siblings. */
@@ -275,6 +313,100 @@ export function StudioShell({
     [analysis.tree, handleMoveElement],
   );
 
+  /** Reorders the selection one step; several elements move as blocks, keeping their order. */
+  const handleReorderMany = useCallback(
+    (ids: readonly string[], direction: -1 | 1) => {
+      if (ids.length === 1) return handleReorder(ids[0], direction);
+      const nodes = ids
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null);
+      const parentNode = (n: SvgElementNode) => {
+        const p = parentOf(n.id);
+        return p ? findElementById(analysis.tree, p) : null;
+      };
+      const result = reorderElementsChanges(parentNode, nodes, direction, text);
+      if (!result) return;
+      const nextTree = analyzeSvgMetrics(applyTextChanges(text, result.changes)).tree;
+      // Editor flags inside a neighbor that moved past the selection go with it.
+      const relocations = new Map<number, number>();
+      for (const { node, newStart } of result.neighbors) {
+        const moved = findElementAtOffset(nextTree, newStart);
+        if (!moved) continue;
+        const visit = (n: SvgElementNode) => {
+          const relocated = findElementById(nextTree, moved.id + n.id.slice(node.id.length));
+          if (relocated) relocations.set(n.source.start, relocated.source.start);
+          n.children.forEach(visit);
+        };
+        visit(node);
+      }
+      onEdit(result.changes, (offset) => relocations.get(offset));
+      // The selected elements did not move in the text; find their new ids.
+      setSelectedIds(
+        nodes.flatMap((n) => {
+          const at = mapOffset(result.changes, n.source.start);
+          const found = at === null ? null : findElementAtOffset(nextTree, at);
+          return found ? [found.id] : [];
+        }),
+      );
+    },
+    [analysis.tree, text, onEdit, handleReorder, setSelectedIds],
+  );
+
+  /** Wraps the selected siblings in a new group and selects it (Ctrl/Cmd+G). */
+  const handleGroup = useCallback(
+    (ids: readonly string[]) => {
+      const nodes = ids
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null);
+      const result = groupChanges(nodes, text);
+      if (!result) return;
+      const nextTree = analyzeSvgMetrics(applyTextChanges(text, result.changes)).tree;
+      const sorted = [...nodes].sort((a, b) => a.source.start - b.source.start);
+      // Editor flags follow the grouped elements to their new place inside the group.
+      const relocations = new Map<number, number>();
+      sorted.forEach((node, i) => {
+        const visit = (n: SvgElementNode) => {
+          const id = `${result.groupId}.${i}${n.id.slice(node.id.length)}`;
+          const relocated = findElementById(nextTree, id);
+          if (relocated) relocations.set(n.source.start, relocated.source.start);
+          n.children.forEach(visit);
+        };
+        visit(node);
+      });
+      onEdit(result.changes, (offset) => relocations.get(offset));
+      selectElements([result.groupId]);
+    },
+    [analysis.tree, text, onEdit, selectElements],
+  );
+
+  /** Replaces the selected groups with their contents and selects those (Ctrl/Cmd+Shift+G). */
+  const handleUngroup = useCallback(
+    (ids: readonly string[]) => {
+      const groups = normalizeSelection(ids)
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null && n.tag === 'g');
+      const changes: TextChange[] = [];
+      const children: SvgElementNode[] = [];
+      for (const group of groups) {
+        const result = ungroupChanges(group, text);
+        if (!result) continue;
+        changes.push(...result.changes);
+        children.push(...group.children);
+      }
+      if (changes.length === 0) return;
+      const nextTree = analyzeSvgMetrics(applyTextChanges(text, changes)).tree;
+      onEdit(changes);
+      selectElements(
+        children.flatMap((child) => {
+          const at = mapOffset(changes, child.source.start);
+          const found = at === null ? null : findElementAtOffset(nextTree, at);
+          return found ? [found.id] : [];
+        }),
+      );
+    },
+    [analysis.tree, text, onEdit, selectElements],
+  );
+
   /** Appends a drawn element to `parentId` and selects it. */
   const handleInsertElement = useCallback(
     (parentId: string, markup: string) => {
@@ -284,7 +416,7 @@ export function StudioShell({
       onEdit([change]);
       setSelectedElementId(childId);
     },
-    [analysis.tree, text, onEdit],
+    [analysis.tree, text, onEdit, setSelectedElementId],
   );
 
   const handleSetProperty = (prop: string, value: string | null) => {
@@ -303,21 +435,24 @@ export function StudioShell({
     }
   };
 
-  const handleDeleteElement = useCallback(
-    (id: string) => {
-      const node = findElementById(analysis.tree, id);
-      if (!node) return;
+  const handleDeleteElements = useCallback(
+    (ids: readonly string[]) => {
+      const nodes = ids
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null);
+      const changes = deleteElementsChanges(nodes, text);
+      if (changes.length === 0) return;
       setSelectedElementId(null);
-      onEdit([deleteElementChange(node, text)]);
+      onEdit(changes);
     },
-    [analysis.tree, text, onEdit],
+    [analysis.tree, text, onEdit, setSelectedElementId],
   );
 
   const handleCursorChange = useCallback(
     (offset: number) => {
       setSelectedElementId(findElementAtOffset(analysis.tree, offset)?.id ?? null);
     },
-    [analysis.tree],
+    [analysis.tree, setSelectedElementId],
   );
 
   const canApply = analysis.originalMetrics.valid && analysis.optimizedSvg !== text;
@@ -381,12 +516,14 @@ export function StudioShell({
       svg={text}
       filename={filename}
       metrics={analysis.originalMetrics}
-      selectedElementId={selectedElementId}
+      selectedIds={selectedIds}
       selectedElementTag={selectedElement?.tag ?? null}
-      onSelectElement={selectElement}
-      onElementGesture={handleElementGesture}
-      onDeleteElement={handleDeleteElement}
-      onReorderElement={handleReorder}
+      onSelectElements={selectElements}
+      onElementGestures={handleElementGestures}
+      onDeleteElements={handleDeleteElements}
+      onReorderElements={handleReorderMany}
+      onGroup={handleGroup}
+      onUngroup={handleUngroup}
       onInsertElement={handleInsertElement}
       // In VS Code, undo/redo already reach the TextDocument from anywhere.
       onUndo={host.kind === 'web' ? () => editorCommands.current?.undo() : undefined}
@@ -562,9 +699,15 @@ export function StudioShell({
               elementCount={analysis.originalMetrics.elementCount}
               tree={analysis.tree}
               selected={selectedElement}
+              selectedNodes={selectedElements}
               layers={{
-                onSelect: (node) => {
-                  selectElement(node.id);
+                selectedIds,
+                onSelect: (node, toggle) => {
+                  if (toggle) {
+                    selectElements(toggleInSelection(selectedIds, node.id));
+                  } else {
+                    selectElement(node.id);
+                  }
                   if (layoutMode === 'diff') setLayoutMode('split');
                 },
                 lockedIds,
@@ -578,7 +721,19 @@ export function StudioShell({
               properties={{
                 onSetProperty: handleSetProperty,
                 onSetAttribute: handleSetAttribute,
-                onDelete: () => selectedElement && handleDeleteElement(selectedElement.id),
+                onDelete: () => handleDeleteElements(selectedIds),
+              }}
+              selection={{
+                onSetPropertyAll: (prop, value) => {
+                  const changes = selectedElements.flatMap((node) =>
+                    setPropertyChanges(node, text, prop, value),
+                  );
+                  if (changes.length > 0) onEdit(changes);
+                },
+                onGroup: () => handleGroup(selectedIds),
+                onUngroup: () => handleUngroup(selectedIds),
+                onDelete: () => handleDeleteElements(selectedIds),
+                ungroupBlocker: (node) => ungroupBlocker(node, text),
               }}
               optimize={{
                 options,

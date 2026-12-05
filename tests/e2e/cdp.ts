@@ -100,6 +100,8 @@ export async function contentContext(session: CdpSession): Promise<number> {
 }
 
 const KEYS: Record<string, { code: string; key: string; keyCode: number }> = {
+  a: { code: 'KeyA', key: 'a', keyCode: 65 },
+  g: { code: 'KeyG', key: 'g', keyCode: 71 },
   z: { code: 'KeyZ', key: 'z', keyCode: 90 },
   p: { code: 'KeyP', key: 'p', keyCode: 80 },
   y: { code: 'KeyY', key: 'y', keyCode: 89 },

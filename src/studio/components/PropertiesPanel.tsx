@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, Ungroup, X } from 'lucide-react';
 import { readProperty } from '../../shared/svgDocumentEdits';
+import { modifierLabel } from '../manual/manualState';
 import type { SvgElementNode } from '../../shared/types';
 
 export interface PropertiesPanelProps {
@@ -10,6 +11,10 @@ export interface PropertiesPanelProps {
   /** Plain attribute; `null` removes it. */
   onSetAttribute: (name: string, value: string | null) => void;
   onDelete: () => void;
+  /** For a group: replaces it with its contents. */
+  onUngroup?: () => void;
+  /** Why the group cannot be ungrouped, if it cannot. */
+  ungroupBlocked?: string | null;
 }
 
 /** Geometry attributes shown as quick fields, per element. */
@@ -53,7 +58,7 @@ function toHexColor(value: string | null): string | null {
  * A text field that edits a draft and commits on Enter or blur (Escape reverts), so each
  * committed value is one edit and one undo step.
  */
-function DraftInput({
+export function DraftInput({
   value,
   onCommit,
   label,
@@ -95,14 +100,16 @@ function DraftInput({
 }
 
 /** Color swatch + text value. Picker changes are coalesced into one commit. */
-function PaintField({
+export function PaintField({
   label,
   value,
   onCommit,
+  placeholder = 'not set',
 }: {
   label: string;
   value: string | null;
   onCommit: (next: string | null) => void;
+  placeholder?: string;
 }) {
   const hex = toHexColor(value);
   const timer = useRef<number | undefined>(undefined);
@@ -130,7 +137,7 @@ function PaintField({
       <DraftInput
         label={label}
         value={value ?? ''}
-        placeholder="not set"
+        placeholder={placeholder}
         onCommit={(next) => onCommit(next.trim() === '' ? null : next.trim())}
         className="flex-1"
       />
@@ -146,7 +153,7 @@ function PaintField({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-3 py-2.5 border-b border-vf-border space-y-1.5">
       <h3 className="text-[10px] font-semibold uppercase tracking-wide text-vf-subtle">{title}</h3>
@@ -161,6 +168,8 @@ export function PropertiesPanel({
   onSetProperty,
   onSetAttribute,
   onDelete,
+  onUngroup,
+  ungroupBlocked,
 }: PropertiesPanelProps) {
   const [newName, setNewName] = useState('');
   const [newValue, setNewValue] = useState('');
@@ -193,6 +202,18 @@ export function PropertiesPanel({
           &lt;{node.tag}&gt;
           <span className="ml-2 font-normal text-[11px] text-vf-subtle">line {node.line}</span>
         </span>
+        {!isRoot && onUngroup && (
+          <button
+            type="button"
+            onClick={onUngroup}
+            disabled={!!ungroupBlocked}
+            title={ungroupBlocked ?? `Ungroup (${modifierLabel()}+Shift+G)`}
+            className="ml-auto inline-flex items-center gap-1 h-6 px-1.5 text-[11px] rounded text-vf-fg hover:bg-vf-hover cursor-pointer disabled:opacity-40 disabled:cursor-default"
+          >
+            <Ungroup className="w-3.5 h-3.5" />
+            Ungroup
+          </button>
+        )}
         {!isRoot && (
           <button
             type="button"

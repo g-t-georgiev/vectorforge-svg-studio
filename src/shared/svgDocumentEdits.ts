@@ -19,7 +19,8 @@ export function elementMarkup(tag: string, attrs: Record<string, string>): strin
   return list ? `<${tag} ${list}/>` : `<${tag}/>`;
 }
 
-function lineIndent(text: string, offset: number): string | null {
+/** The whitespace before `offset` when it is the first thing on its line, else null. */
+export function lineIndent(text: string, offset: number): string | null {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
   const before = text.slice(lineStart, offset);
   return /^[ \t]*$/.test(before) ? before : null;
@@ -68,7 +69,7 @@ export function insertChildChange(
 }
 
 /** Re-indents the continuation lines of a multi-line element for its new depth. */
-function reindent(block: string, from: string | null, to: string | null): string {
+export function reindent(block: string, from: string | null, to: string | null): string {
   if (from === null || to === null || from === to) return block;
   return block
     .split('\n')
