@@ -7,7 +7,26 @@ The repository ships two targets built from a shared TypeScript toolchain powere
 1. **Web Companion App (`src/` + `server.ts`)**: Express + React + Tailwind studio for opening, editing, inspecting, optimizing, and exporting `.svg` files in the browser.
 2. **VS Code Extension (`extension/`)**: `CustomTextEditorProvider` for `*.svg` with `editor/title` quick-switching to the built-in text editor, a nonce-based CSP webview, and `WorkspaceEdit` synchronization.
 
-Both targets render the same studio UI (`src/studio/`: `StudioShell`, the code editor, preview canvas, inspector and diff) and use the same optimizer (`src/shared/svgOptimizer.ts`), so they look alike and produce identical output. The web app uses the `full` variant; the extension uses the denser `compact` variant, and both adapt to their measured width (the split stacks and the inspector becomes an overlay in narrow panes). Colors come from `--vf-*` design tokens (`src/studio/theme.css`): `src/studio/themes/web.css` supplies the web palette and `src/studio/themes/vscode.css` maps them to the user's VS Code theme. The code editor is [CodeMirror 6](https://codemirror.net/) (XML highlighting, folding, search, tag matching). Every document change, whether typed, formatted or optimized, is a list of `TextChange`s (`src/shared/textChanges.ts`), and the parser records where each element and attribute was written (`src/shared/svgSource.ts`), so hosts apply small range edits and never rewrite the whole file. The preview is a live canvas: a sanitized copy of the drawing (`src/studio/canvas/`) rendered in a shadow root, where you edit directly: click selects a top-level element (double-click enters groups, Ctrl/Cmd-click picks the innermost), drag moves it with smart guides (Alt: no snapping, Shift: one axis), handles resize (Shift keeps the aspect ratio) and rotate (Shift: 15° steps), arrow keys nudge by one document unit (Shift: 10), and Delete removes it. Double-click a path, polygon, polyline or line (or press Enter) to edit its points: drag anchors and curve handles (moving an anchor carries its handles), double-click the outline to add a point (curves are split without changing their shape), double-click a point to switch its segment between line and curve, arrow keys nudge the selected point, Delete removes it, Esc leaves point editing. Point edits rewrite only the numbers that changed, and relative path data stays relative. The tool rail on the canvas draws new shapes: Rectangle (R), Ellipse (E), Line (L) with Shift/Alt constraints, and Pen (P: click for corners, drag for smooth curves, click the first point to close, Enter or double-click to finish). New shapes go into the selected group, or next to the selected element, and are selected. The inspector has three tabs: **Layers** (the element tree in file order; lock and hide on the canvas as editor-only settings that never touch the file, with clicks passing through locked shapes; a marker for elements the file itself hides with `display="none"`; reorder with the arrows or Ctrl/Cmd+[ and ], or drag rows to move elements before/after others or into groups, with nested markup re-indented), **Properties** (id, fill, stroke, stroke width, opacity, hidden in the file, geometry fields and every attribute, editable; a property set in inline `style` is edited there) and **Optimize**. The code editor and element tree follow the selection. Each gesture becomes one small `TextChange` list (`src/shared/svgTransform.ts`), written into the element's own geometry (`x`/`y`/`width`/`height`, `cx`/`cy`/`r`, `points`, path data) where that is exact and into a merged `transform` otherwise, so every gesture is a single undo step and the rest of the file is untouched. Scroll zooms toward the cursor; drag empty space, middle-drag or Space+drag pans. Because the extension imports these sources from `src/`, it is built from the repository root, not from `extension/` alone.
+## Features
+
+- **Live canvas.** Select, move, resize and rotate elements directly on the drawing, with smart guides and snapping. Select several elements with Shift-click or a box, then group, ungroup, reorder or delete them together.
+- **Point editing.** Drag the anchors and curve handles of paths, polygons, polylines and lines, add and remove points, and switch segments between lines and curves.
+- **Drawing tools.** Rectangle, ellipse, line, pen, and text: click to place text, and double-click text to type over it.
+- **Inspector.** Layers (the element tree, with lock and hide that never touch the file, and drag-and-drop reordering), Properties (paint, opacity, geometry, font, every attribute) and Optimize.
+- **Code editor.** [CodeMirror 6](https://codemirror.net/) with XML highlighting, folding, search and tag matching. It follows the canvas selection both ways.
+- **Optimizer.** A pure TypeScript AST optimizer with a side-by-side diff.
+- **Small edits.** Every change is one undo step and touches only the characters it changes, so formatting, comments and the rest of the file stay as written.
+
+The in-app manual (see below) explains every tool and shortcut.
+
+## How it works
+
+- **One studio, two hosts.** Both targets render the same studio UI from `src/studio/` (`StudioShell` and its components): the web app uses the `full` variant and the extension the denser `compact` one. Both adapt to their width: the split stacks and the inspector becomes an overlay in narrow panes. Host-specific side effects go through `StudioHost` (`src/studio/host.ts`).
+- **Theming.** Colors come from `--vf-*` design tokens (`src/studio/theme.css`). `src/studio/themes/web.css` supplies the web palette, and `src/studio/themes/vscode.css` maps the tokens to the user's VS Code theme.
+- **Text changes, never rewrites.** Every document change is a list of `TextChange`s (`src/shared/textChanges.ts`). The parser records where each element and attribute was written (`src/shared/svgSource.ts`), so edits replace small ranges. VS Code applies them as minimal `WorkspaceEdit`s. Canvas gestures are written into the element's own geometry where that is exact, and into its transform otherwise (`src/shared/svgTransform.ts`).
+- **Safe live canvas.** The canvas renders a sanitized copy of the drawing (`src/studio/canvas/sanitizeSvg.ts`) into a shadow root: no scripts, event handlers, `foreignObject`, animation or external references.
+- **Shared optimizer.** The web app and the extension use the same optimizer (`src/shared/svgOptimizer.ts`), so they produce identical output.
+- **Built from the root.** The extension imports these sources from `src/`, so it is built from the repository root, not from `extension/` alone.
 
 ---
 
@@ -128,23 +147,14 @@ Open the repository root in VS Code and press `F5` (**Run VectorForge Extension*
 
 ### 4. Publish
 
-**Visual Studio Marketplace (VS Code):**
+Releases are automated with [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`). Versions are never bumped by hand:
 
-1. The extension is published under the publisher ID `g-t-georgiev` (display name **VectorForge**), set as `"publisher"` in `extension/package.json`. Manage it at the [Marketplace management page](https://marketplace.visualstudio.com/manage). The extension's full ID is `g-t-georgiev.vectorforge-svg-studio`.
-2. In Azure DevOps (`dev.azure.com`), create a Personal Access Token with organization **All accessible organizations** and scope **Marketplace → Manage**.
-3. Log in and publish the built package:
-   ```bash
-   bunx @vscode/vsce login g-t-georgiev
-   bun run build:extension
-   bunx @vscode/vsce publish --packagePath dist-extension/vectorforge-svg-studio-1.0.0.vsix
-   ```
+1. Merge pull requests into `main` with [Conventional Commit](https://www.conventionalcommits.org/) titles. The repository squash-merges, using the pull request title as the commit message. `feat:` makes a minor release, `fix:` and `perf:` a patch release, and `!` or `BREAKING CHANGE:` a major release. `docs:`, `refactor:`, `test:`, `ci:`, `chore:` and `style:` don't make a release.
+2. release-please keeps a **"chore: release x.y.z"** pull request open. It updates `extension/package.json` and `extension/CHANGELOG.md` with everything merged since the last release.
+3. Merging that pull request tags `vX.Y.Z`, creates the GitHub Release and attaches the `.vsix`.
+4. When the repository variables `PUBLISH_MARKETPLACE` and `PUBLISH_OPENVSX` are `true`, the same run publishes to the [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage) and to [Open VSX](https://open-vsx.org) with trusted publishing (GitHub OIDC). No access token is stored.
 
-**Open VSX (VSCodium, Cursor, Windsurf and other non-Microsoft builds):** create an access token at [open-vsx.org](https://open-vsx.org), create the namespace once, then publish:
-
-```bash
-bunx ovsx create-namespace g-t-georgiev -p <OPEN_VSX_TOKEN>
-bunx ovsx publish dist-extension/vectorforge-svg-studio-1.0.0.vsix -p <OPEN_VSX_TOKEN>
-```
+The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-georgiev`, display name **VectorForge**).
 
 **Official documentation:**
 

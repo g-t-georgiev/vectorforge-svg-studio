@@ -43,6 +43,7 @@ import {
   ungroupBlocker,
   ungroupChanges,
 } from '../shared/svgSelectionEdits';
+import { readTextContent, setTextContentChanges } from '../shared/svgText';
 import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
@@ -419,6 +420,12 @@ export function StudioShell({
     [analysis.tree, text, onEdit, setSelectedElementId],
   );
 
+  const handleSetText = (id: string, value: string) => {
+    const node = findElementById(analysis.tree, id);
+    const changes = node ? setTextContentChanges(node, text, value) : null;
+    if (changes && changes.length > 0) onEdit(changes);
+  };
+
   const handleSetProperty = (prop: string, value: string | null) => {
     if (!selectedElement) return;
     const changes = setPropertyChanges(selectedElement, text, prop, value);
@@ -525,6 +532,7 @@ export function StudioShell({
       onGroup={handleGroup}
       onUngroup={handleUngroup}
       onInsertElement={handleInsertElement}
+      onSetText={handleSetText}
       // In VS Code, undo/redo already reach the TextDocument from anywhere.
       onUndo={host.kind === 'web' ? () => editorCommands.current?.undo() : undefined}
       onRedo={host.kind === 'web' ? () => editorCommands.current?.redo() : undefined}
@@ -722,6 +730,9 @@ export function StudioShell({
                 onSetProperty: handleSetProperty,
                 onSetAttribute: handleSetAttribute,
                 onDelete: () => handleDeleteElements(selectedIds),
+                textContent:
+                  selectedElement?.tag === 'text' ? readTextContent(selectedElement, text) : null,
+                onSetText: (value) => selectedElement && handleSetText(selectedElement.id, value),
               }}
               selection={{
                 onSetPropertyAll: (prop, value) => {

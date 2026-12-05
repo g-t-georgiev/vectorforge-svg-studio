@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Plus, Trash2, Ungroup, X } from 'lucide-react';
 import { readProperty } from '../../shared/svgDocumentEdits';
+import { FONT_FAMILIES, FONT_WEIGHTS } from '../../shared/svgText';
 import { modifierLabel } from '../manual/manualState';
 import type { SvgElementNode } from '../../shared/types';
 
@@ -15,6 +16,9 @@ export interface PropertiesPanelProps {
   onUngroup?: () => void;
   /** Why the group cannot be ungrouped, if it cannot. */
   ungroupBlocked?: string | null;
+  /** The characters of a plain <text> (null when it has parts such as <tspan>). */
+  textContent?: string | null;
+  onSetText?: (value: string) => void;
 }
 
 /** Geometry attributes shown as quick fields, per element. */
@@ -26,7 +30,7 @@ const GEOMETRY: Record<string, string[]> = {
   circle: ['cx', 'cy', 'r'],
   ellipse: ['cx', 'cy', 'rx', 'ry'],
   line: ['x1', 'y1', 'x2', 'y2'],
-  text: ['x', 'y', 'font-size'],
+  text: ['x', 'y'],
 };
 
 /** Shapes the appearance section applies to. */
@@ -46,6 +50,9 @@ const PAINTED = new Set([
   'a',
 ]);
 
+/** Elements with the Text section. */
+const TEXTUAL = new Set(['text', 'tspan', 'textPath']);
+
 /** #rgb / #rrggbb as #rrggbb for <input type="color">, or null for anything else. */
 function toHexColor(value: string | null): string | null {
   const v = value?.trim().toLowerCase() ?? '';
@@ -63,12 +70,15 @@ export function DraftInput({
   onCommit,
   label,
   placeholder,
+  list,
   className = '',
 }: {
   value: string;
   onCommit: (next: string) => void;
   label: string;
   placeholder?: string;
+  /** Id of a <datalist> of suggestions. */
+  list?: string;
   className?: string;
 }) {
   const [draft, setDraft] = useState(value);
@@ -90,6 +100,7 @@ export function DraftInput({
       aria-label={label}
       value={draft}
       placeholder={placeholder}
+      list={list}
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -170,6 +181,8 @@ export function PropertiesPanel({
   onDelete,
   onUngroup,
   ungroupBlocked,
+  textContent = null,
+  onSetText,
 }: PropertiesPanelProps) {
   const [newName, setNewName] = useState('');
   const [newValue, setNewValue] = useState('');
@@ -239,6 +252,15 @@ export function PropertiesPanel({
           />
         </div>
       </Section>
+
+      {TEXTUAL.has(node.tag) && (
+        <TextSection
+          node={node}
+          textContent={textContent}
+          onSetText={onSetText}
+          onSetProperty={onSetProperty}
+        />
+      )}
 
       {PAINTED.has(node.tag) && (
         <Section title="Appearance">
@@ -384,5 +406,123 @@ export function PropertiesPanel({
         </div>
       </Section>
     </div>
+  );
+}
+
+const selectClass =
+  'flex-1 min-w-0 h-6 px-1 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] focus:outline-none focus:border-vf-focus cursor-pointer';
+
+/** Content and font of a text element; each field is one edit. */
+function TextSection({
+  node,
+  textContent,
+  onSetText,
+  onSetProperty,
+}: {
+  node: SvgElementNode;
+  textContent: string | null;
+  onSetText?: (value: string) => void;
+  onSetProperty: (prop: string, value: string | null) => void;
+}) {
+  const weight = readProperty(node, 'font-weight');
+  const anchor = readProperty(node, 'text-anchor');
+  const italic = readProperty(node, 'font-style')?.trim() === 'italic';
+  const optional = (v: string) => (v.trim() === '' ? null : v.trim());
+  const row = (label: string, field: ReactNode) => (
+    <div className="flex items-center gap-1.5">
+      <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
+      {field}
+    </div>
+  );
+  return (
+    <Section title="Text">
+      {node.tag === 'text' &&
+        (textContent !== null && onSetText ? (
+          row(
+            'Content',
+            <DraftInput
+              label="Text content"
+              value={textContent}
+              placeholder="empty"
+              onCommit={onSetText}
+              className="flex-1 font-sans"
+            />,
+          )
+        ) : (
+          <p className="text-[10px] leading-snug text-vf-subtle">
+            This text is made of parts (such as &lt;tspan&gt;); edit its content in the code.
+          </p>
+        ))}
+      {row(
+        'Font',
+        <>
+          <DraftInput
+            label="Font family"
+            value={readProperty(node, 'font-family') ?? ''}
+            placeholder="inherited"
+            list="vf-font-families"
+            onCommit={(v) => onSetProperty('font-family', optional(v))}
+            className="flex-1"
+          />
+          <datalist id="vf-font-families">
+            {FONT_FAMILIES.map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+        </>,
+      )}
+      {row(
+        'Size',
+        <DraftInput
+          label="Font size"
+          value={readProperty(node, 'font-size') ?? ''}
+          placeholder="inherited"
+          onCommit={(v) => onSetProperty('font-size', optional(v))}
+          className="flex-1"
+        />,
+      )}
+      {row(
+        'Weight',
+        <select
+          aria-label="Font weight"
+          value={weight ?? ''}
+          onChange={(e) => onSetProperty('font-weight', e.target.value || null)}
+          className={selectClass}
+        >
+          <option value="">Inherited</option>
+          {weight !== null && !FONT_WEIGHTS.some((w) => w.value === weight) && (
+            <option value={weight}>{weight}</option>
+          )}
+          {FONT_WEIGHTS.map((w) => (
+            <option key={w.value} value={w.value}>
+              {w.label}
+            </option>
+          ))}
+        </select>,
+      )}
+      {row(
+        'Align',
+        <select
+          aria-label="Text anchor"
+          value={anchor ?? ''}
+          onChange={(e) => onSetProperty('text-anchor', e.target.value || null)}
+          className={selectClass}
+        >
+          <option value="">Start (inherited)</option>
+          <option value="start">Start</option>
+          <option value="middle">Middle</option>
+          <option value="end">End</option>
+        </select>,
+      )}
+      <label className="flex items-center gap-2 text-[11px] text-vf-fg cursor-pointer">
+        <input
+          type="checkbox"
+          checked={italic}
+          onChange={(e) => onSetProperty('font-style', e.target.checked ? 'italic' : null)}
+          className="accent-(--vf-accent) cursor-pointer"
+        />
+        Italic
+      </label>
+    </Section>
   );
 }
