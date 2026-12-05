@@ -2,6 +2,13 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.1.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.0.0...v1.1.0) (2026-12-05)
+
+
+### Features
+
+* **canvas:** select several elements, group and ungroup ([#15](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/15)) ([0e0d0b5](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/0e0d0b5ffef215dbb29468ff3b8ded3245a2576f))
+
 ## 1.0.0 (2026-12-05)
 
 The first versioned release.
