@@ -1,15 +1,33 @@
+# Dependencies
 node_modules/
+
+# Build output
 build/
 dist/
 dist-extension/
-coverage/
-.vite-hooks/_/
 extension/dist/
-.vscode-test/
-.DS_Store
-*.log
-.env*
-!.env.example
-test-results/
 _site/
 .pages-work/
+
+# Tests and coverage
+coverage/
+test-results/
+.vscode-test/
+
+# Git hooks installed by Vite+ (vp hooks enable)
+.vite-hooks/_/
+
+# Environment (.env.example documents the variables)
+.env*
+!.env.example
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Agent tools: local preview servers and personal settings
+.claude/launch.json
+.claude/settings.local.json

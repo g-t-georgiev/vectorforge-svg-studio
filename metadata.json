@@ -1,6 +1,0 @@
-{
-  "name": "VectorForge — VS Code SVG Studio",
-  "description": "Live split-pane SVG preview, real-time XML editor, AST optimizer, and exportable VS Code CustomTextEditor extension studio.",
-  "requestFramePermissions": [],
-  "majorCapabilities": []
-}
