@@ -2,6 +2,13 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.3.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.2.0...v1.3.0) (2026-12-06)
+
+
+### Features
+
+* **extension:** remember lock and hide per file in workspace storage ([#20](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/20)) ([b521562](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/b521562f77ee8e71c1a78aaa3ada3e9cce911793))
+
 ## [1.2.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.1.0...v1.2.0) (2026-12-05)
 
 
