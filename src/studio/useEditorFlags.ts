@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { findElementById } from '../shared/svgSource';
 import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
+import {
+  restoreFlags,
+  saveFlags,
+  type EditorFlags,
+  type SavedEditorFlags,
+} from '../shared/editorFlagRefs';
 import type { SvgElementNode } from '../shared/types';
 
-/** Editor-only state of an element; never written to the file. */
-export interface EditorFlags {
-  locked: boolean;
-  hidden: boolean;
-}
+export type { EditorFlags, SavedEditorFlags };
 
 export type EditorFlagName = keyof EditorFlags;
 
@@ -21,11 +23,26 @@ export type Relocate = (offset: number) => number | null;
  * reordered, so flags are kept by the element's source offset instead and carried through
  * every edit: through the edit's TextChanges when the studio made it, and through a
  * minimal diff when the text changed elsewhere (VS Code undo, git, another editor).
+ *
+ * A host that keeps flags between sessions passes the saved ones for the document in
+ * `initial` (read when the document opens) and stores what `onChange` reports.
  */
-export function useEditorFlags(documentKey: string, text: string, tree: SvgElementNode | null) {
+export function useEditorFlags(
+  documentKey: string,
+  text: string,
+  tree: SvgElementNode | null,
+  persistence?: {
+    initial?: SavedEditorFlags | null;
+    onChange?: (saved: SavedEditorFlags) => void;
+  },
+) {
   const [flags, setFlags] = useState<ReadonlyMap<number, EditorFlags>>(() => new Map());
   /** The text the flag offsets currently refer to. */
   const baseTextRef = useRef(text);
+  const initialRef = useRef(persistence?.initial);
+  initialRef.current = persistence?.initial;
+  const onChangeRef = useRef(persistence?.onChange);
+  onChangeRef.current = persistence?.onChange;
 
   const remap = useCallback((relocate: Relocate) => {
     setFlags((prev) => {
@@ -38,12 +55,59 @@ export function useEditorFlags(documentKey: string, text: string, tree: SvgEleme
     });
   }, []);
 
+  /** The last refs reported (or restored), to report only real changes. */
+  const savedJsonRef = useRef('');
+  /** Reports the pending change now; set while one waits. */
+  const flushRef = useRef<(() => void) | null>(null);
+
+  /** Set while the saved flags wait for the document to parse. */
+  const restorePendingRef = useRef(true);
+
+  const restore = (tree: SvgElementNode, text: string) => {
+    restorePendingRef.current = false;
+    const restored = restoreFlags(initialRef.current, tree, text);
+    setFlags(restored);
+    savedJsonRef.current = JSON.stringify(saveFlags(restored, tree, text));
+  };
+
   useEffect(() => {
     setFlags(new Map());
     baseTextRef.current = text;
+    restorePendingRef.current = true;
+    if (tree) restore(tree, text);
+    // A pending change belongs to this document: report it before another one opens.
+    return () => flushRef.current?.();
     // Only a new document resets the flags.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentKey]);
+
+  // Report changes (toggles, and offsets moved by edits) once the text has settled.
+  useEffect(() => {
+    // The flags refer to text the tree has not caught up with yet.
+    if (text !== baseTextRef.current) return;
+    // Without a tree (the text does not parse) the flags cannot be described: keep what
+    // was saved, and restore it once the document parses.
+    if (!tree) return;
+    if (restorePendingRef.current) {
+      restore(tree, text);
+      return;
+    }
+    const flush = () => {
+      flushRef.current = null;
+      window.clearTimeout(timer);
+      const saved = saveFlags(flags, tree, text);
+      const json = JSON.stringify(saved);
+      if (json === savedJsonRef.current) return;
+      savedJsonRef.current = json;
+      onChangeRef.current?.(saved);
+    };
+    const timer = window.setTimeout(flush, 300);
+    flushRef.current = flush;
+    return () => {
+      window.clearTimeout(timer);
+      if (flushRef.current === flush) flushRef.current = null;
+    };
+  }, [flags, tree, text]);
 
   /**
    * Call with every edit the studio makes. `relocate` overrides the mapping for offsets it

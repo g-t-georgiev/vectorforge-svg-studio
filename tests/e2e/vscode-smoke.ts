@@ -275,7 +275,7 @@ async function run(label: string, theme: string, port: number, full: boolean) {
       }
     }
 
-    const studio = await vs.studio();
+    let studio = await vs.studio();
     await sleep(1000);
     await vs.screenshot(`${label}-1-open`);
 
@@ -475,6 +475,50 @@ async function run(label: string, theme: string, port: number, full: boolean) {
         !undone.includes('<defs>') && undone.includes('fill="#cbd5e1"'),
       );
       await press(vs.page, 'Escape');
+
+      // Lock and canvas-only hide live in workspace storage, not in the file: lock and hide
+      // the circle in Layers, reload the webview, and both are still set.
+      const layerButton = (label: string) => `(() => {
+        const row = (b) => { let n = b; for (let i = 0; i < 5 && n; i++, n = n.parentElement) { const t = n.textContent; if (t.includes('dot') && !t.includes('back')) return true; } return false; };
+        return [...document.querySelectorAll('button[aria-label="${label}"]')].find(row) ?? null;
+      })()`;
+      // Opens the inspector (Layers is its first tab) unless the layer rows are showing.
+      const showLayers = () =>
+        inStudio(
+          studio,
+          `(() => { if (document.querySelector('button[aria-label$=" element"]')) return; [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Inspector')?.click(); })()`,
+        ).then(() => sleep(500));
+      const textBefore = await codeText(studio);
+      await showLayers();
+      await inStudio(studio, `${layerButton('Lock element')}?.click()`);
+      await inStudio(studio, `${layerButton('Hide element')}?.click()`);
+      await sleep(900);
+      const set = await inStudio<{ locked: boolean; hidden: boolean }>(
+        studio,
+        `({ locked: !!${layerButton('Unlock element')}, hidden: !!${layerButton('Show element')} })`,
+      );
+      check('Layers locks and hides the circle', set.locked && set.hidden, JSON.stringify(set));
+      studio.session.close();
+      await vs.runCommand('Developer: Reload Webviews');
+      // Let the old frame go before looking for the reloaded one.
+      await sleep(3000);
+      studio = await vs.studio();
+      await sleep(1000);
+      await showLayers();
+      const kept = await inStudio<{ locked: boolean; hidden: boolean }>(
+        studio,
+        `({ locked: !!${layerButton('Unlock element')}, hidden: !!${layerButton('Show element')} })`,
+      );
+      check(
+        'lock and hide are kept for the document after the webview reloads',
+        kept.locked && kept.hidden,
+        JSON.stringify(kept),
+      );
+      check('locking and hiding leave the file unchanged', (await codeText(studio)) === textBefore);
+      await vs.screenshot(`${label}-3-flags-kept`);
+      await inStudio(studio, `${layerButton('Unlock element')}?.click()`);
+      await inStudio(studio, `${layerButton('Show element')}?.click()`);
+      await sleep(600);
     }
 
     if (full) {

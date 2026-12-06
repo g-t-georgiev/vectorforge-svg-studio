@@ -72,7 +72,7 @@ import { XmlCodeEditor, type EditorCommands, type RevealRequest } from './compon
 import { useStudioHost } from './host';
 import { ManualPanel } from './manual/ManualPanel';
 import { readManualMemory, writeManualMemory } from './manual/manualState';
-import { useEditorFlags } from './useEditorFlags';
+import { useEditorFlags, type SavedEditorFlags } from './useEditorFlags';
 import { useElementSize } from './useElementSize';
 
 /**
@@ -104,6 +104,12 @@ export interface StudioShellProps {
   onEdit: (changes: readonly TextChange[]) => void;
   initialUiState?: Partial<StudioUiState>;
   onUiStateChange?: (state: StudioUiState) => void;
+  /**
+   * Lock and canvas-only hide saved for this document (VS Code: workspace storage), read
+   * when the document opens. The studio reports changes through onEditorFlagsChange.
+   */
+  initialEditorFlags?: SavedEditorFlags | null;
+  onEditorFlagsChange?: (flags: SavedEditorFlags) => void;
   /** Host controls at the start of the toolbar (web: document tabs; VS Code: file name). */
   toolbarStart?: ReactNode;
   /** Host controls before the inspector toggle (web: theme switch; VS Code: open as text). */
@@ -130,6 +136,8 @@ export function StudioShell({
   onEdit: hostEdit,
   initialUiState,
   onUiStateChange,
+  initialEditorFlags,
+  onEditorFlagsChange,
   toolbarStart,
   toolbarEnd,
 }: StudioShellProps) {
@@ -220,6 +228,7 @@ export function StudioShell({
     documentKey,
     text,
     analysis.tree,
+    { initial: initialEditorFlags, onChange: onEditorFlagsChange },
   );
 
   /** Every edit goes through here, so editor flags follow their elements. */

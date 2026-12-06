@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileCode2 } from 'lucide-react';
 import { applyTextChanges, type TextChange } from '../../../src/shared/textChanges.ts';
 import { DEFAULT_OPTIMIZATION_OPTIONS } from '../../../src/shared/types.ts';
+import type { SavedEditorFlags } from '../../../src/shared/editorFlagRefs.ts';
 import { StudioHostContext, type StudioHost } from '../../../src/studio/host.ts';
 import { StudioShell, type StudioUiState } from '../../../src/studio/StudioShell.tsx';
 import type { ExtensionMessage, WebviewMessage } from '../shared/protocol';
@@ -39,6 +40,7 @@ interface OpenDocument {
   uri: string;
   fileName: string;
   initialUi: Partial<StudioUiState>;
+  editorFlags: SavedEditorFlags | null;
 }
 
 export function App() {
@@ -61,6 +63,7 @@ export function App() {
               layoutMode: msg.defaultLayout,
               options: { ...DEFAULT_OPTIMIZATION_OPTIONS, floatPrecision: msg.floatPrecision },
             },
+            editorFlags: msg.editorFlags,
           });
           versionRef.current = msg.version;
           setText(msg.content);
@@ -94,6 +97,10 @@ export function App() {
     vscode.setState({ ui });
   }, []);
 
+  const handleEditorFlagsChange = useCallback((flags: SavedEditorFlags) => {
+    vscode.postMessage({ type: 'editorFlags:save', flags });
+  }, []);
+
   if (!doc) {
     return null;
   }
@@ -109,6 +116,8 @@ export function App() {
           onEdit={handleEdit}
           initialUiState={doc.initialUi}
           onUiStateChange={handleUiStateChange}
+          initialEditorFlags={doc.editorFlags}
+          onEditorFlagsChange={handleEditorFlagsChange}
           toolbarStart={
             <span className="px-1 text-xs font-mono text-vf-muted truncate" title={doc.fileName}>
               {doc.fileName}

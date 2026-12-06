@@ -517,7 +517,12 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 <code>display="none"</code>); click the icon to show it again. Properties has a
                 “Hidden in the file” checkbox for the opposite.
               </P>
-              <Tip>Lock and hide are kept while you edit, and reset when the file is reopened.</Tip>
+              <Tip>
+                Lock and hide follow their elements while you edit. In VS Code they are also
+                remembered for the file in this workspace, so they are back when you reopen it, even
+                after the file changed elsewhere (an element that can no longer be found loses its
+                flags). In the web app they last as long as the tab.
+              </Tip>
             </>
           ),
         },
