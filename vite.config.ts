@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite-plus';
-import { appVersion } from './scripts/appVersion';
-import { serviceWorker } from './scripts/vite/serviceWorker';
+import { appVersion } from './scripts/appVersion.ts';
+import { serviceWorker } from './scripts/vite/serviceWorker.ts';
 
 export default defineConfig(() => {
   return {

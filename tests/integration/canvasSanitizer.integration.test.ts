@@ -18,12 +18,12 @@ describe('Canvas sanitizer: active content', () => {
   it('drops script, foreignObject, animation and non-SVG elements', () => {
     const out = markup(`<svg xmlns="http://www.w3.org/2000/svg">
       <script>alert(1)</script>
-      <foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><iframe src="https://x"/></div></foreignObject>
+      <foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><embed src="https://x"/></div></foreignObject>
       <set attributeName="href" to="javascript:alert(1)"/>
       <animate attributeName="x" values="0;10"/>
       <rect width="1" height="1"/>
     </svg>`);
-    expect(out).not.toMatch(/script|foreignObject|iframe|<set|<animate|alert/i);
+    expect(out).not.toMatch(/script|foreignObject|embed|<set|<animate|alert/i);
     expect(out).toContain('<rect');
   });
 

@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import type { SavedEditorFlags } from '../../src/shared/editorFlagRefs.ts';
 import { applyTextChanges, diffText, type TextChange } from '../../src/shared/textChanges.ts';
 import type { ExtensionMessage, LayoutMode, WebviewMessage } from './shared/protocol';
 
@@ -146,6 +147,32 @@ async function offerDefaultEditor(context: vscode.ExtensionContext): Promise<voi
   }
 }
 
+/**
+ * Lock and canvas-only hide are editor state, not file content: they are kept per document
+ * in workspace storage (this workspace only) and never written to the SVG.
+ */
+const editorFlagsKey = (uri: vscode.Uri) => `vectorforge.editorFlags:${uri.toString()}`;
+
+function readEditorFlags(
+  context: vscode.ExtensionContext,
+  uri: vscode.Uri,
+): SavedEditorFlags | null {
+  const saved = context.workspaceState.get<SavedEditorFlags>(editorFlagsKey(uri));
+  return saved && saved.version === 1 && Array.isArray(saved.refs) ? saved : null;
+}
+
+function writeEditorFlags(
+  context: vscode.ExtensionContext,
+  uri: vscode.Uri,
+  flags: SavedEditorFlags,
+): Thenable<void> {
+  // Nothing locked or hidden: forget the document instead of storing an empty list.
+  return context.workspaceState.update(
+    editorFlagsKey(uri),
+    flags.refs.length > 0 ? flags : undefined,
+  );
+}
+
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'vectorforge.svgStudio';
 
@@ -187,6 +214,7 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
         version: sync.version,
         defaultLayout,
         floatPrecision,
+        editorFlags: readEditorFlags(this.context, document.uri),
       });
     };
 
@@ -233,6 +261,10 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
           }
           case 'file:export': {
             void exportDerivedFile(document.uri, message.suggestedName, message.base64);
+            break;
+          }
+          case 'editorFlags:save': {
+            void writeEditorFlags(this.context, document.uri, message.flags);
             break;
           }
           case 'editor:openNativeText': {

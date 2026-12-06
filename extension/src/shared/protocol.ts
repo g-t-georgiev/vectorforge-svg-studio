@@ -1,3 +1,4 @@
+import type { SavedEditorFlags } from '../../../src/shared/editorFlagRefs.ts';
 import type { TextChange } from '../../../src/shared/textChanges.ts';
 
 export type LayoutMode = 'split' | 'code' | 'preview' | 'diff';
@@ -22,6 +23,8 @@ export type ExtensionMessage =
       version: number;
       defaultLayout: LayoutMode;
       floatPrecision: number;
+      /** Lock and canvas-only hide kept for this document in workspace storage. */
+      editorFlags: SavedEditorFlags | null;
     }
   | {
       /** The TextDocument changed outside the webview (undo, git, another editor). */
@@ -48,6 +51,11 @@ export type WebviewMessage =
       baseVersion: number;
     }
   | { type: 'editor:openNativeText' }
+  | {
+      /** Keep these lock and canvas-only hide flags for the document (never in the file). */
+      type: 'editorFlags:save';
+      flags: SavedEditorFlags;
+    }
   | {
       /** Save a derived file (SVG copy or PNG render); bytes are base64-encoded. */
       type: 'file:export';
