@@ -218,6 +218,45 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
+          id: 'canvas-boolean',
+          title: 'Combining shapes',
+          body: (
+            <>
+              <P>
+                Select two or more shapes (paths, rectangles, circles, ellipses, polygons and
+                polylines) in the same group, then use Combine in Properties or a shortcut:
+              </P>
+              <Ul>
+                <li>
+                  <strong>Union</strong> (<Kbd>Alt+Shift+U</Kbd>) merges them into one outline.
+                </li>
+                <li>
+                  <strong>Subtract</strong> (<Kbd>Alt+Shift+S</Kbd>) cuts the shapes above out of
+                  the bottom one.
+                </li>
+                <li>
+                  <strong>Intersect</strong> (<Kbd>Alt+Shift+I</Kbd>) keeps only where all of them
+                  overlap.
+                </li>
+                <li>
+                  <strong>Exclude</strong> (<Kbd>Alt+Shift+X</Kbd>) keeps where an odd number of
+                  them overlap, cutting out the rest.
+                </li>
+              </Ul>
+              <P>
+                The result is one <code>&lt;path&gt;</code> in place of the bottom-most shape (the
+                first in the code). It keeps that shape's id, class, fill, stroke and style; the
+                other shapes are removed. Lines, curves and arcs stay as they are. A result in
+                several pieces, or with holes, gets <code>fill-rule="evenodd"</code>.
+              </P>
+              <Tip>
+                Shapes with the same <code>transform</code> keep it on the result; otherwise the
+                transforms are applied to the points. Undo restores the shapes in one step.
+              </Tip>
+            </>
+          ),
+        },
+        {
           id: 'canvas-view',
           title: 'Zooming and panning',
           body: (
@@ -693,6 +732,12 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 ],
                 [<Kbd>{mod}+G</Kbd>, 'Group'],
                 [<Kbd>{mod}+Shift+G</Kbd>, 'Ungroup'],
+                [
+                  <>
+                    <Kbd>Alt+Shift+U</Kbd> <Kbd>S</Kbd> <Kbd>I</Kbd> <Kbd>X</Kbd>
+                  </>,
+                  'Union, subtract, intersect, exclude the selected shapes',
+                ],
                 [<Kbd>{mod}+Z</Kbd>, 'Undo'],
                 [
                   <>

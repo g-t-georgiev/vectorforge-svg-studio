@@ -31,6 +31,7 @@ import {
   removeAttributeChange,
   setAttributeChange,
 } from '../shared/svgSource';
+import { booleanBlocker, booleanChanges, type BooleanOperation } from '../shared/svgBooleans';
 import { analyzeSvgMetrics, formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
 import { gestureChanges, type ElementGesture } from '../shared/svgTransform';
 import {
@@ -431,6 +432,24 @@ export function StudioShell({
     [analysis.tree, text, onEdit, selectElements],
   );
 
+  /**
+   * Combines the selected shapes (union, subtract, intersect, exclude) into the
+   * bottom-most one and selects the result. Does nothing when they cannot be combined;
+   * the Selection panel says why.
+   */
+  const handleBoolean = useCallback(
+    (ids: readonly string[], op: BooleanOperation) => {
+      const nodes = ids
+        .map((id) => findElementById(analysis.tree, id))
+        .filter((n): n is SvgElementNode => n !== null);
+      const result = booleanChanges(nodes, text, op);
+      if ('error' in result) return;
+      onEdit(result.changes);
+      selectElements([result.resultId]);
+    },
+    [analysis.tree, text, onEdit, selectElements],
+  );
+
   /** Appends a drawn element to `parentId` and selects it. */
   const handleInsertElement = useCallback(
     (parentId: string, markup: string) => {
@@ -618,6 +637,7 @@ export function StudioShell({
       onReorderElements={handleReorderMany}
       onGroup={handleGroup}
       onUngroup={handleUngroup}
+      onBoolean={handleBoolean}
       onInsertElement={handleInsertElement}
       onSetText={handleSetText}
       onGradientAttributes={handleGradientAttributes}
@@ -834,6 +854,8 @@ export function StudioShell({
                 },
                 onGroup: () => handleGroup(selectedIds),
                 onUngroup: () => handleUngroup(selectedIds),
+                onBoolean: (op) => handleBoolean(selectedIds, op),
+                booleanBlocker: () => booleanBlocker(selectedElements),
                 onDelete: () => handleDeleteElements(selectedIds),
                 ungroupBlocker: (node) => ungroupBlocker(node, text),
               }}

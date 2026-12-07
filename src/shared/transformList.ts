@@ -152,3 +152,40 @@ export function prependMatrix(list: readonly TransformFn[], m: Matrix): Transfor
   }
   return [{ name: 'matrix', args: [...m] }, ...list];
 }
+
+/** The matrix of a whole transform list (functions applied right to left, as in SVG). */
+export function transformListMatrix(list: readonly TransformFn[]): Matrix {
+  let m: Matrix = [1, 0, 0, 1, 0, 0];
+  for (const { name, args } of list) {
+    const [a = 0, b, c] = args;
+    let n: Matrix;
+    switch (name) {
+      case 'matrix':
+        n = args.length === 6 ? (args as Matrix) : [1, 0, 0, 1, 0, 0];
+        break;
+      case 'translate':
+        n = [1, 0, 0, 1, a, b ?? 0];
+        break;
+      case 'scale':
+        n = [a, 0, 0, b ?? a, 0, 0];
+        break;
+      case 'rotate': {
+        const r = (a * Math.PI) / 180;
+        const cos = Math.cos(r);
+        const sin = Math.sin(r);
+        const cx = b ?? 0;
+        const cy = c ?? 0;
+        n = [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy];
+        break;
+      }
+      case 'skewX':
+        n = [1, 0, Math.tan((a * Math.PI) / 180), 1, 0, 0];
+        break;
+      case 'skewY':
+        n = [1, Math.tan((a * Math.PI) / 180), 0, 1, 0, 0];
+        break;
+    }
+    m = multiply(m, n);
+  }
+  return m;
+}
