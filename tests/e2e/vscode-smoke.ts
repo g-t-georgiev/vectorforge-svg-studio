@@ -476,6 +476,30 @@ async function run(label: string, theme: string, port: number, full: boolean) {
       );
       await press(vs.page, 'Escape');
 
+      // Boolean operations: select both shapes, Alt+Shift+U unites them into the back
+      // rectangle (a path keeping its id and fill); one undo brings the circle back.
+      await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
+      await press(vs.page, 'a', [MOD]);
+      await sleep(300);
+      await press(vs.page, 'u', ['Alt', 'Shift']);
+      await sleep(900);
+      const united = await codeText(studio);
+      check(
+        'Alt+Shift+U unites the selected shapes into one path',
+        // The circle lies inside the rectangle, so the outline is the rectangle's.
+        united.includes('<path id="back" fill="#cbd5e1" d="M10 10H90V90H10Z"/>') &&
+          !united.includes('<circle'),
+        united.replace(/\s+/g, ' ').slice(0, 200),
+      );
+      await vs.screenshot(`${label}-3-union`);
+      await press(vs.page, 'z', [MOD]);
+      await sleep(900);
+      check(
+        'undo restores the shapes in one step',
+        (await codeText(studio)).includes('<circle id="dot"'),
+      );
+      await press(vs.page, 'Escape');
+
       // Lock and canvas-only hide live in workspace storage, not in the file: lock and hide
       // the circle in Layers, reload the webview, and both are still set.
       const layerButton = (label: string) => `(() => {

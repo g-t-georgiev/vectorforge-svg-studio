@@ -13,6 +13,7 @@ The repository ships two targets built from a shared TypeScript toolchain powere
 - **Point editing.** Drag the anchors and curve handles of paths, polygons, polylines and lines, add and remove points, and switch segments between lines and curves.
 - **Drawing tools.** Rectangle, ellipse, line, pen, and text: click to place text, and double-click text to type over it.
 - **Gradients.** Drag the ends, center, radius and stops of linear and radial gradients on the canvas, or drag across a shape to give it a new gradient. In Properties, pick any gradient in the document for a fill or stroke, and edit its stops.
+- **Combine shapes.** Union, subtract, intersect and exclude selected shapes into one path ([PathBool.js](https://github.com/r-flash/PathBool.js)), keeping lines, curves and arcs as they are.
 - **Inspector.** Layers (the element tree, with lock and hide that never touch the file and that VS Code remembers per workspace, and drag-and-drop reordering), Properties (paint and gradient stops, opacity, geometry, font, every attribute) and Optimize.
 - **Code editor.** [CodeMirror 6](https://codemirror.net/) with XML highlighting, folding, search and tag matching. It follows the canvas selection both ways.
 - **Optimizer.** A pure TypeScript AST optimizer with a side-by-side diff.

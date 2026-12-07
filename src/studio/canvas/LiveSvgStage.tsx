@@ -17,6 +17,7 @@ import {
   toggleNode,
   type NodeModel,
 } from '../../shared/nodeEditing';
+import { BOOLEAN_OPERATIONS, type BooleanOperation } from '../../shared/svgBooleans';
 import { elementMarkup } from '../../shared/svgDocumentEdits';
 import { toggleInSelection } from '../../shared/svgSelectionEdits';
 import { geometryAttributes, type GradientKind } from '../../shared/svgGradients';
@@ -99,6 +100,8 @@ interface LiveSvgStageProps {
   /** Ctrl/Cmd+G and Ctrl/Cmd+Shift+G. */
   onGroup: (ids: string[]) => void;
   onUngroup: (ids: string[]) => void;
+  /** Alt+Shift+U / S / I / X: union, subtract, intersect, exclude. */
+  onBoolean: (ids: string[], op: BooleanOperation) => void;
   /** Active drawing tool; 'select' is the normal editing mode. */
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
@@ -477,6 +480,7 @@ export function LiveSvgStage({
   onReorder,
   onGroup,
   onUngroup,
+  onBoolean,
   tool,
   onToolChange,
   onInsert,
@@ -2025,6 +2029,17 @@ export function LiveSvgStage({
         if (key === 'a') selectAll();
         else if (e.shiftKey) onUngroup([...selectedIds]);
         else if (selectedIds.length > 0) onGroup([...selectedIds]);
+        return;
+      }
+    }
+    // Boolean operations. e.code, since Alt changes the typed character on macOS; stopped
+    // so that VS Code does not run its own Alt+Shift shortcuts.
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !gestureRef.current) {
+      const op = BOOLEAN_OPERATIONS.find((o) => e.code === `Key${o.key}`)?.op;
+      if (op) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (selectedIds.length > 1) onBoolean([...selectedIds], op);
         return;
       }
     }

@@ -15,6 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import type { BooleanOperation } from '../../shared/svgBooleans';
 import { ensureSvgNamespaces } from '../../shared/svgPreview';
 import type { ElementGesture } from '../../shared/svgTransform';
 import type { PreviewBackground, SvgMetrics } from '../../shared/types';
@@ -37,6 +38,7 @@ interface SvgPreviewCanvasProps {
   onReorderElements: (ids: string[], direction: -1 | 1) => void;
   onGroup: (ids: string[]) => void;
   onUngroup: (ids: string[]) => void;
+  onBoolean: (ids: string[], op: BooleanOperation) => void;
   /** Appends a drawn element (markup) to `parentId`. */
   onInsertElement: (parentId: string, markup: string) => void;
   /** Replaces the characters of a plain <text> typed on the canvas. */
@@ -103,6 +105,7 @@ export function SvgPreviewCanvas({
   onReorderElements,
   onGroup,
   onUngroup,
+  onBoolean,
   onInsertElement,
   onSetText,
   onGradientAttributes,
@@ -325,6 +328,7 @@ export function SvgPreviewCanvas({
           onReorder={onReorderElements}
           onGroup={onGroup}
           onUngroup={onUngroup}
+          onBoolean={onBoolean}
           tool={tool}
           onToolChange={setTool}
           onInsert={onInsertElement}

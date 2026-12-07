@@ -1,4 +1,13 @@
-import { Group, Trash2, Ungroup } from 'lucide-react';
+import {
+  Group,
+  SquaresExclude,
+  SquaresIntersect,
+  SquaresSubtract,
+  SquaresUnite,
+  Trash2,
+  Ungroup,
+} from 'lucide-react';
+import { BOOLEAN_OPERATIONS, type BooleanOperation } from '../../shared/svgBooleans';
 import { readProperty } from '../../shared/svgDocumentEdits';
 import { parentOf } from '../../shared/svgSelectionEdits';
 import type { SvgElementNode } from '../../shared/types';
@@ -13,7 +22,18 @@ export interface SelectionActions {
   onDelete: () => void;
   /** Why a group cannot be ungrouped, or null. */
   ungroupBlocker: (node: SvgElementNode) => string | null;
+  /** Combines the selected shapes into the bottom-most one. */
+  onBoolean: (op: BooleanOperation) => void;
+  /** Why the selection cannot be combined, or null. */
+  booleanBlocker: () => string | null;
 }
+
+const BOOLEAN_ICONS = {
+  union: SquaresUnite,
+  subtract: SquaresSubtract,
+  intersect: SquaresIntersect,
+  exclude: SquaresExclude,
+} as const;
 
 /** The shared value of a property, or null when the elements differ (or none sets it). */
 function shared(
@@ -34,7 +54,10 @@ export function SelectionPanel({
   onUngroup,
   onDelete,
   ungroupBlocker,
+  onBoolean,
+  booleanBlocker,
 }: SelectionActions & { nodes: readonly SvgElementNode[] }) {
+  const combineBlocked = booleanBlocker();
   const mod = modifierLabel();
   const parent = parentOf(nodes[0].id);
   const siblings = parent !== null && nodes.every((n) => parentOf(n.id) === parent);
@@ -101,6 +124,31 @@ export function SelectionPanel({
             </button>
           )}
         </div>
+      </Section>
+
+      <Section title="Combine">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {BOOLEAN_OPERATIONS.map(({ op, label, key, description }) => {
+            const Icon = BOOLEAN_ICONS[op];
+            return (
+              <button
+                key={op}
+                type="button"
+                onClick={() => onBoolean(op)}
+                disabled={combineBlocked !== null}
+                title={combineBlocked ?? `${description} (Alt+Shift+${key})`}
+                className={`${button} border border-vf-control-border text-vf-fg hover:bg-vf-hover`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[10px] leading-snug text-vf-subtle">
+          {combineBlocked ??
+            'The result is a path that takes the place and look of the bottom-most shape.'}
+        </p>
       </Section>
 
       <Section title="Appearance (all selected)">
