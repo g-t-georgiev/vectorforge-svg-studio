@@ -8,10 +8,20 @@ name: Release
 # Publishing uses trusted publishing (OIDC): no stored tokens. Switch it on with the
 # repository variables PUBLISH_MARKETPLACE=true and PUBLISH_OPENVSX=true once a trusted
 # publisher for this workflow file (release.yml) is registered with each store.
+#
+# Branches: features are squash-merged into dev; dev is merged into main with a merge
+# commit, so release-please sees every feat/fix. After each push to main, dev is brought
+# up to date with it (the release commit included).
+#
+# Pre-releases: with PUBLISH_PRERELEASE=true, a feat/fix/perf/revert merged into dev is
+# published to VS Code's pre-release channel as <major>.<minor>.<1000 + run number> of the
+# last release, in every store that is switched on. Run the workflow on dev by hand to
+# publish one for any other change.
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -22,6 +32,7 @@ concurrency:
 jobs:
   release-please:
     name: Release PR and tag
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,6 +47,8 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          # The default branch is dev; releases are cut from main.
+          target-branch: main
 
   package:
     name: Package and attach the .vsix
@@ -135,3 +148,105 @@ jobs:
           else
             npx --yes ovsx@1.4.0 publish "$VSIX" --trusted-publishing
           fi
+
+  sync-dev:
+    name: Bring dev up to date with main
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      # A fast-forward when dev has nothing new (the usual case after a dev -> main merge
+      # or a release); otherwise a merge commit. A conflict fails the job: resolve it in a
+      # PR from main into dev.
+      - name: Merge main into dev
+        run: |
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "dev already contains main."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge --no-edit -m 'chore: merge main into dev' origin/main
+          git push origin HEAD:dev
+
+  prerelease:
+    name: Publish a pre-release
+    if: github.ref_name == 'dev' && vars.PUBLISH_PRERELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # A squash merge into dev carries the PR title as its first line.
+      - name: Only for changes users see
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] ||
+            printf '%s\n' "$MESSAGE" | head -n 1 | grep -Eq '^(feat|fix|perf|revert)(\([^)]*\))?!?: '; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No feat/fix/perf/revert commit; no pre-release published."
+          fi
+
+      - if: steps.gate.outputs.publish == 'true'
+        uses: actions/checkout@v7
+
+      - if: steps.gate.outputs.publish == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - if: steps.gate.outputs.publish == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - if: steps.gate.outputs.publish == 'true'
+        run: bun install --frozen-lockfile
+
+      # Higher than any patch release of the same minor, lower than the next minor; never
+      # committed. The studio shows it with the commit, e.g. 1.4.1013+abc1234.
+      - name: Set the pre-release version
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          RELEASED=$(node -p "require('./extension/package.json').version")
+          VERSION="$(echo "$RELEASED" | cut -d. -f1,2).$((1000 + GITHUB_RUN_NUMBER))"
+          (cd extension && npm pkg set "version=$VERSION")
+          echo "VSIX=vectorforge-svg-studio-$VERSION.vsix" >> "$GITHUB_ENV"
+          echo "Pre-release $VERSION"
+
+      - name: Package
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          bun run build:extension
+          test -f "dist-extension/$VSIX"
+        env:
+          VF_PRE_RELEASE: '1'
+
+      - uses: actions/upload-artifact@v7
+        if: steps.gate.outputs.publish == 'true'
+        with:
+          name: vsix-prerelease
+          path: dist-extension/${{ env.VSIX }}
+          if-no-files-found: error
+
+      # The pre-release flag is in the package itself; both stores read it from there.
+      - name: Publish to the VS Code Marketplace
+        if: steps.gate.outputs.publish == 'true' && vars.PUBLISH_MARKETPLACE == 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "dist-extension/$VSIX"
+
+      - name: Publish to Open VSX
+        if: steps.gate.outputs.publish == 'true' && vars.PUBLISH_OPENVSX == 'true'
+        run: npx --yes ovsx@1.4.0 publish "dist-extension/$VSIX" --trusted-publishing

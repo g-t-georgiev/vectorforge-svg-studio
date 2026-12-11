@@ -107,7 +107,7 @@ async function buildVsCodeExtension(): Promise<void> {
   const pkgRaw = fs.readFileSync(path.join(extSourceDir, 'package.json'), 'utf8');
   const pkg = JSON.parse(pkgRaw) as { name: string; version: string };
   fs.writeFileSync(path.join(unpackedDir, 'package.json'), pkgRaw, 'utf8');
-  for (const file of ['.vscodeignore', 'README.md', 'CHANGELOG.md']) {
+  for (const file of ['.vscodeignore', 'README.md', 'CHANGELOG.md', 'icon.png']) {
     const src = path.join(extSourceDir, file);
     if (fs.existsSync(src)) {
       fs.copyFileSync(src, path.join(unpackedDir, file));
@@ -124,6 +124,8 @@ async function buildVsCodeExtension(): Promise<void> {
     packagePath: vsixPath,
     // Everything is bundled into dist/, so no node_modules are shipped.
     dependencies: false,
+    // VF_PRE_RELEASE=1: a build for the pre-release channel, published from dev.
+    preRelease: process.env.VF_PRE_RELEASE === '1',
   });
   console.log(
     `[vite-plus builder] Packaged ready-to-install extension: ${path.relative(ROOT_DIR, vsixPath)}`,

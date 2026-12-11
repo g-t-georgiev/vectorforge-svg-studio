@@ -59,16 +59,21 @@ export function branchSlug(name: string): string {
   return name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'branch';
 }
 
-function defaultBranch(): string {
-  try {
-    return git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').replace(/^origin\//, '');
-  } catch {
-    return 'main';
-  }
+/** The long-lived branches, listed first in this order, with the role shown on their card. */
+export const LONG_LIVED_BRANCHES: Readonly<Record<string, string>> = {
+  main: 'release',
+  dev: 'development',
+};
+
+function branchRank(name: string): number {
+  const index = Object.keys(LONG_LIVED_BRANCHES).indexOf(name);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 }
 
+/** The site is deployed from main, the release branch; its build must succeed. */
+const RELEASE_BRANCH = 'main';
+
 function listBranches(): Branch[] {
-  const main = defaultBranch();
   const sep = '\u001f';
   const out = git(
     'for-each-ref',
@@ -88,14 +93,18 @@ function listBranches(): Branch[] {
         date,
         author,
         subject,
-        isDefault: name === main,
+        isDefault: name === RELEASE_BRANCH,
         status: 'failed' as const,
       };
     })
     // `origin/HEAD` is an alias of the default branch, not a branch of its own.
     .filter((b) => b.name !== 'HEAD' && b.name !== 'origin');
   branches.sort((a, b) =>
-    a.isDefault !== b.isDefault ? (a.isDefault ? -1 : 1) : b.date.localeCompare(a.date),
+    a.isDefault !== b.isDefault
+      ? a.isDefault
+        ? -1
+        : 1
+      : branchRank(a.name) - branchRank(b.name) || b.date.localeCompare(a.date),
   );
   return branches.slice(0, MAX_BRANCHES);
 }
@@ -166,8 +175,9 @@ export function renderLanding(
         b.status === 'ok'
           ? `<a class="branch" href="b/${encodeURIComponent(b.slug)}/">${name}</a>`
           : `<span class="branch">${name}</span>`;
+      const role = Object.hasOwn(LONG_LIVED_BRANCHES, b.name) ? LONG_LIVED_BRANCHES[b.name] : null;
       const badges = [
-        b.isDefault ? '<span class="badge">default</span>' : '',
+        role ? `<span class="badge">${escapeHtml(role)}</span>` : '',
         b.status === 'failed'
           ? `<span class="badge failed" title="${escapeHtml(b.error ?? '')}">build failed</span>`
           : '',
@@ -195,6 +205,7 @@ export function renderLanding(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>VectorForge SVG Studio · branch previews</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <meta name="description" content="Live builds of the VectorForge SVG Studio web app, one per active branch." />
   <style>
     :root {
@@ -279,6 +290,8 @@ async function main() {
 
   const builtAt = new Date().toISOString();
   fs.writeFileSync(path.join(SITE, 'index.html'), renderLanding(built, REPOSITORY, builtAt));
+  // The landing page's favicon: the web app's own icon.
+  fs.copyFileSync(path.join(ROOT, 'public', 'icons', 'icon.svg'), path.join(SITE, 'icon.svg'));
   fs.writeFileSync(
     path.join(SITE, 'branches.json'),
     JSON.stringify({ builtAt, repository: REPOSITORY, branches: built }, null, 2),

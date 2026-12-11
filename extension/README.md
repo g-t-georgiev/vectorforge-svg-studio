@@ -18,6 +18,10 @@ Open `.svg` files in a split view: an XML source editor next to a live preview, 
 - **Optimizer**: strips comments, editor metadata (Inkscape, Sketch, Illustrator), rounds coordinates, compacts path data and removes redundant default attributes. Preview the diff and byte savings before applying.
 - **Quick switch**: title-bar buttons toggle between the studio and VS Code's built-in text editor.
 
+## Pre-release versions
+
+Builds from the development branch are published to the pre-release channel. On the extension's page, choose **Switch to Pre-Release Version** (or the **Install** dropdown's **Install Pre-Release Version**) to try new features early, and **Switch to Release Version** to go back.
+
 ## Commands
 
 | Command                                | Description                                              |
