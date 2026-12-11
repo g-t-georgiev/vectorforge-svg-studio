@@ -2,7 +2,7 @@
   "name": "vectorforge-svg-studio",
   "displayName": "VectorForge SVG Studio",
   "version": "1.4.0",
-  "description": "Unified split-pane SVG live preview, real-time XML editor, and AST optimizer for VS Code.",
+  "description": "Visual SVG editor next to the XML: select, transform, draw, edit points, text and gradients, combine shapes, Layers and Properties, plus an optimizer with a before/after diff.",
   "categories": [
     "Formatters",
     "Other",
@@ -10,11 +10,19 @@
   ],
   "keywords": [
     "custom editor",
+    "editor",
+    "gradient",
     "optimizer",
+    "path",
     "preview",
     "svg",
+    "vector",
     "xml"
   ],
+  "homepage": "https://g-t-georgiev.github.io/vectorforge-svg-studio/b/main/",
+  "bugs": {
+    "url": "https://github.com/g-t-georgiev/vectorforge-svg-studio/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
