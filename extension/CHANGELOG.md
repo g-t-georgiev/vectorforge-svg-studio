@@ -2,6 +2,13 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.4.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.3.0...v1.4.0) (2026-12-07)
+
+
+### Features
+
+* **canvas:** combine selected shapes with union, subtract, intersect and exclude ([#22](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/22)) ([fe3950e](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/fe3950e985df7774832f4bf8b49f37e4658013de))
+
 ## [1.3.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.2.0...v1.3.0) (2026-12-06)
 
 
