@@ -12,6 +12,8 @@ declare module '@vscode/vsce' {
     skipLicense?: boolean;
     /** Package without a `repository` field instead of prompting. */
     allowMissingRepository?: boolean;
+    /** Mark the package as a pre-release (VS Code's pre-release channel). */
+    preRelease?: boolean;
   }
   export function createVSIX(options?: CreateVSIXOptions): Promise<void>;
 }

@@ -3,9 +3,9 @@ name: Pages
 # Publishes the web app to GitHub Pages: a landing page listing every active branch, and
 # each branch's build under /b/<branch>/ (see scripts/pages/build-site.ts).
 #
-# The github-pages environment only accepts deployments from the default branch, so a
-# push to any other branch dispatches this workflow on the default branch, which then
-# rebuilds the whole site. Branch deletions run on the default branch already.
+# The github-pages environment only accepts deployments from main, so a push to any other
+# branch, and a branch deletion (which runs on the default branch, dev), dispatches this
+# workflow on main, which then rebuilds the whole site.
 on:
   push:
     branches: ['**']
@@ -18,23 +18,18 @@ permissions:
 jobs:
   dispatch:
     name: Request a site rebuild
-    if: github.event_name == 'push' && github.ref_name != github.event.repository.default_branch
+    if: github.event_name == 'delete' || (github.event_name == 'push' && github.ref_name != 'main')
     runs-on: ubuntu-latest
     permissions:
       actions: write
     steps:
-      # Until this workflow exists on the default branch there is nothing to dispatch.
-      - run: |
-          if ! gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH"; then
-            echo "::notice::pages.yml is not on $DEFAULT_BRANCH yet; skipping the site rebuild."
-          fi
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
         env:
           GH_TOKEN: ${{ github.token }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
   build:
     name: Build all branches
-    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    if: github.ref_name == 'main' && github.event_name != 'delete'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Each run rebuilds every branch, so only the newest run matters.
