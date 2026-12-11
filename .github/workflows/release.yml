@@ -31,7 +31,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: release
         with:
           config-file: release-please-config.json
@@ -49,11 +49,11 @@ jobs:
       TAG: ${{ needs.release-please.outputs.tag }}
       VSIX: vectorforge-svg-studio-${{ needs.release-please.outputs.version }}.vsix
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vsix
           path: dist-extension/${{ env.VSIX }}
@@ -94,11 +94,11 @@ jobs:
     env:
       VSIX: vectorforge-svg-studio-${{ needs.release-please.outputs.version }}.vsix
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vsix
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -120,11 +120,11 @@ jobs:
       # extension). Delete the secret afterwards; later releases use trusted publishing.
       FIRST_PUBLISH_TOKEN: ${{ secrets.OVSX_PAT }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vsix
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
