@@ -34,7 +34,22 @@ describe('GitHub Pages site', () => {
     );
     expect(html).toContain('>0123456<');
     expect(html).toContain('<time datetime="2026-12-03T12:00:00+00:00"');
-    expect(html.match(/class="badge">default</g)).toHaveLength(1);
+  });
+
+  it('labels the long-lived branches and links the favicon', () => {
+    const html = renderLanding(
+      [
+        branch(),
+        branch({ name: 'dev', slug: 'dev', isDefault: false }),
+        branch({ name: 'feat/x', slug: 'feat-x', isDefault: false }),
+      ],
+      null,
+      'now',
+    );
+    expect(html).toContain('<span class="badge">release</span>');
+    expect(html).toContain('<span class="badge">development</span>');
+    expect(html.match(/class="badge">(release|development)</g)).toHaveLength(2);
+    expect(html).toContain('<link rel="icon" href="icon.svg"');
   });
 
   it('escapes branch names, commit messages and authors', () => {

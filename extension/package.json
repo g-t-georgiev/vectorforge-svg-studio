@@ -89,6 +89,11 @@
       }
     }
   },
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#1e3a8a",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.85.0"
   }

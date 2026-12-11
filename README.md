@@ -83,13 +83,13 @@ The web app is a Progressive Web App: in Chrome or Edge, use the **Install app**
 - **works offline**: `scripts/vite/serviceWorker.ts` generates `sw.js` at build time, precaching the app shell (HTML, hashed JS/CSS, manifest, icons). Page loads go to the network first, so you always get the latest deploy when online, and fall back to the cached app when offline. Google Fonts are cached as they load.
 - **opens `.svg` files**: the manifest registers a file handler, so "Open with → VectorForge SVG Studio" in your file manager opens the file in a new tab (Chromium-based browsers).
 
-Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes.
+Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes and the extension's `extension/icon.png`.
 
 ## Branch previews on GitHub Pages
 
 `.github/workflows/pages.yml` publishes the web app to GitHub Pages: the site root is a landing page listing every active branch with its latest commit (message, hash, time, author), and each branch's build is served from `b/<branch>/` (`feat/x` becomes `b/feat-x/`). Every deploy rebuilds all branches from scratch with `scripts/pages/build-site.ts`, so deleted branches disappear and nothing is committed to git; a branch that fails to build is listed as failed.
 
-Deployments always run on the default branch (the `github-pages` environment only accepts those): a push to any other branch dispatches the workflow on `main`, and pushes to `main` and branch deletions run it directly.
+Deployments always run on `main` (the `github-pages` environment only accepts those): a push to any other branch, and a branch deletion, dispatches the workflow on `main`, and pushes to `main` run it directly. `main` and `dev` are listed first, labelled **release** and **development**.
 
 One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
@@ -149,12 +149,17 @@ Open the repository root in VS Code and press `F5` (**Run VectorForge Extension*
 
 ### 4. Publish
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`). Versions are never bumped by hand:
+Releases are automated with [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`). Versions are never bumped by hand.
 
-1. Merge pull requests into `main` with [Conventional Commit](https://www.conventionalcommits.org/) titles. The repository squash-merges, using the pull request title as the commit message. `feat:` makes a minor release, `fix:` and `perf:` a patch release, and `!` or `BREAKING CHANGE:` a major release. `docs:`, `refactor:`, `test:`, `ci:`, `chore:` and `style:` don't make a release.
+Two branches live forever: `dev` (the default branch, for development and testing) and `main` (releases and publishing). Feature branches start from `dev` and go back into it; `dev` goes into `main` when a release is due.
+
+1. Squash-merge feature pull requests into `dev` with [Conventional Commit](https://www.conventionalcommits.org/) titles; the pull request title becomes the commit message. Merge `dev` into `main` with a **merge commit** (title `chore: merge dev into main`), so release-please sees each feature's commit. `feat:` makes a minor release, `fix:` and `perf:` a patch release, and `!` or `BREAKING CHANGE:` a major release. `docs:`, `refactor:`, `test:`, `ci:`, `chore:` and `style:` don't make a release.
 2. release-please keeps a **"chore: release x.y.z"** pull request open. It updates `extension/package.json` and `extension/CHANGELOG.md` with everything merged since the last release.
 3. Merging that pull request tags `vX.Y.Z`, creates the GitHub Release and attaches the `.vsix`.
 4. When the repository variables `PUBLISH_MARKETPLACE` and `PUBLISH_OPENVSX` are `true`, the same run publishes to the [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage) and to [Open VSX](https://open-vsx.org) with trusted publishing (GitHub OIDC). No access token is stored.
+5. After every push to `main`, the workflow merges `main` back into `dev` (usually a fast-forward), so `dev` carries the release commit too.
+
+**Pre-releases:** with the repository variable `PUBLISH_PRERELEASE=true`, every `feat:`, `fix:`, `perf:` or `revert:` merged into `dev` is published to VS Code's pre-release channel in the stores switched on above, as `<major>.<minor>.<1000 + run number>` of the last release (for example `1.4.1013`). That gives the extension page's **Install** button its dropdown (**Install Pre-Release Version**, **Install Specific Version…**). Run the Release workflow on `dev` by hand to publish one for any other change. Builds with `VF_PRE_RELEASE=1` are packaged as pre-releases.
 
 The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-georgiev`, display name **VectorForge**).
 
