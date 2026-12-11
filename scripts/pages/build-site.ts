@@ -283,8 +283,8 @@ async function main() {
     path.join(SITE, 'branches.json'),
     JSON.stringify({ builtAt, repository: REPOSITORY, branches: built }, null, 2),
   );
-  // Serve files as they are (no Jekyll processing of folders starting with "_").
-  fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
+  // No .nojekyll: Pages serves the uploaded artifact as it is (Jekyll only runs when a
+  // site is published from a branch), and upload-pages-artifact leaves out dotfiles.
 
   const failed = built.filter((b) => b.status === 'failed');
   console.log(`Done: ${built.length - failed.length} built, ${failed.length} failed.`);
