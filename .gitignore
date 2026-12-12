@@ -8,6 +8,7 @@ dist-extension/
 extension/dist/
 _site/
 .pages-work/
+.pages-cache/
 
 # Tests and coverage
 coverage/
