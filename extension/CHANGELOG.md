@@ -2,6 +2,15 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.5.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.4.1...v1.5.0) (2026-12-12)
+
+
+### Features
+
+* **extension:** optimize SVG files from the Explorer ([#44](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/44)) ([ef5e283](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/ef5e28352d8ce8a46935e12e0980eda391a6e203))
+* **studio:** choose the PNG export scale ([#46](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/46)) ([b6d4fdc](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/b6d4fdc99fb68eece2cf56aff3cca426b3c0bf73))
+* **studio:** copy the SVG as a data URI ([#45](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/45)) ([76cf1be](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/76cf1bee5c4999972ac2fd3f7979fc79eca6d4a8))
+
 ## [1.4.1](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.4.0...v1.4.1) (2026-12-12)
 
 
