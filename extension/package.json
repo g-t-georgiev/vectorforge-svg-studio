@@ -57,9 +57,26 @@
       {
         "command": "vectorforge.optimizeActiveSvg",
         "title": "SVG Studio: Optimize Active SVG"
+      },
+      {
+        "command": "vectorforge.optimizeSvgFiles",
+        "title": "SVG Studio: Optimize SVG"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "vectorforge.optimizeSvgFiles",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "when": "resourceExtname =~ /^\\.svg$/i && !explorerResourceIsFolder",
+          "command": "vectorforge.optimizeSvgFiles",
+          "group": "7_modification@10"
+        }
+      ],
       "editor/title": [
         {
           "when": "resourceExtname == .svg",

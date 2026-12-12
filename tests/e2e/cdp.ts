@@ -108,6 +108,7 @@ const KEYS: Record<string, { code: string; key: string; keyCode: number }> = {
   s: { code: 'KeyS', key: 's', keyCode: 83 },
   t: { code: 'KeyT', key: 't', keyCode: 84 },
   u: { code: 'KeyU', key: 'u', keyCode: 85 },
+  v: { code: 'KeyV', key: 'v', keyCode: 86 },
   Enter: { code: 'Enter', key: 'Enter', keyCode: 13 },
   End: { code: 'End', key: 'End', keyCode: 35 },
   Escape: { code: 'Escape', key: 'Escape', keyCode: 27 },

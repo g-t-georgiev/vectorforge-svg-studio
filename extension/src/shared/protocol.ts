@@ -3,7 +3,7 @@ import type { TextChange } from '../../../src/shared/textChanges.ts';
 
 export type LayoutMode = 'split' | 'code' | 'preview' | 'diff';
 
-/** Settings for the `vectorforge.optimizeActiveSvg` command (extension host side). */
+/** Settings for the optimize commands (`optimizeActiveSvg`, `optimizeSvgFiles`; extension host side). */
 export interface OptimizationSettings {
   removeComments: boolean;
   stripMetadata: boolean;

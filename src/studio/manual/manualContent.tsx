@@ -640,7 +640,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               <P>
                 The editor highlights XML, matches tags, and folds elements. <Kbd>{mod}+F</Kbd>{' '}
                 searches. <strong>Format XML</strong> re-indents the file; <strong>Copy</strong>{' '}
-                copies it.
+                copies it. <strong>Data URI</strong> copies it as a{' '}
+                <code>data:image/svg+xml;charset=utf-8,…</code> address to paste into CSS{' '}
+                <code>background-image: url(…)</code> or an <code>&lt;img src&gt;</code>.
               </P>
               <P>
                 While the XML has an error, a banner names the line and the canvas keeps showing the
@@ -677,6 +679,24 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
             </P>
           ),
         },
+        ...(web
+          ? []
+          : [
+              {
+                id: 'optimize-explorer',
+                title: 'Optimizing files from the Explorer',
+                body: (
+                  <P>
+                    Without opening them: select one or more <code>.svg</code> files in VS Code's
+                    Explorer, right-click and choose <strong>SVG Studio: Optimize SVG</strong>. It
+                    uses the same passes as <strong>Optimize Active SVG</strong> and reports the
+                    bytes saved. Files that aren't open are saved right away; an open file is left
+                    modified, so you can review it, undo or save. Files with XML errors are left as
+                    they are.
+                  </P>
+                ),
+              },
+            ]),
       ],
     },
     {
@@ -687,16 +707,35 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           id: 'export-files',
           title: 'PNG and SVG',
           body: web ? (
-            <P>
-              The download buttons in the canvas toolbar save a PNG at twice the size, or a copy of
-              the SVG.
-            </P>
+            <>
+              <P>
+                The download buttons in the canvas toolbar save a PNG or a copy of the SVG. Pick the
+                PNG scale (1x, 2x or 4x of the drawing's width and height, or of its viewBox without
+                them; 2x by default) in the list next to the PNG button: the file is named{' '}
+                <code>name.png</code>, <code>name@2x.png</code> or <code>name@4x.png</code>.
+              </P>
+              <P>
+                A PNG is limited to 16384 pixels per side and about 67 million pixels in all. When
+                the chosen scale would go past that, the PNG is made as large as fits, named by its
+                size (<code>name-16384x2048.png</code>), and a note above the canvas says so.
+              </P>
+            </>
           ) : (
-            <P>
-              The export buttons in the canvas toolbar save a PNG at twice the size, or a copy of
-              the SVG, through VS Code's save dialog. The copy is proposed as{' '}
-              <code>name-copy.svg</code> so it never replaces the file you are editing.
-            </P>
+            <>
+              <P>
+                The export buttons in the canvas toolbar save a PNG or a copy of the SVG through VS
+                Code's save dialog. Pick the PNG scale (1x, 2x or 4x of the drawing's width and
+                height, or of its viewBox without them; 2x by default) in the list next to the PNG
+                button: the file is proposed as <code>name.png</code>, <code>name@2x.png</code> or{' '}
+                <code>name@4x.png</code>. The SVG copy is proposed as <code>name-copy.svg</code> so
+                it never replaces the file you are editing.
+              </P>
+              <P>
+                A PNG is limited to 16384 pixels per side and about 67 million pixels in all. When
+                the chosen scale would go past that, the PNG is made as large as fits, named by its
+                size (<code>name-16384x2048.png</code>), and a note above the canvas says so.
+              </P>
+            </>
           ),
         },
       ],

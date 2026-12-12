@@ -4,7 +4,7 @@
  * Launches the downloaded VS Code (the one `test:extension` uses) with the built extension
  * and remote debugging, then drives it over the DevTools protocol (see cdp.ts): the
  * "make default editor" prompt, rendering under the real webview CSP, a canvas drag,
- * undo/redo through VS Code, typing, save, PNG/SVG export through VS Code's save dialog,
+ * undo/redo through VS Code, typing, Copy as data URI (pasted back), save, PNG/SVG export through VS Code's save dialog,
  * and the dark, light and high-contrast themes; the light run edits a CRLF file. Screenshots go to test-results/vscode-smoke/.
  *
  * Run: bun run test:smoke   (builds the extension first)
@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { svgToDataUri } from '../../src/shared/svgPreview';
 import { click, drag, press, typeText } from './cdp';
 import {
   centerOf,
@@ -165,6 +166,35 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         !(await codeText(studio)).includes('<!--typed-->'),
       );
 
+      // Copy as data URI reaches the system clipboard from the webview: paste it back into
+      // the code editor, compare, then undo the paste.
+      const beforeCopy = await codeText(studio);
+      await click(vs.page, await centerOf(studio, 'button[aria-label="Copy as data URI"]'));
+      const copiedState = await waitFor(
+        () =>
+          inStudio<boolean>(
+            studio,
+            `!!document.querySelector('button[aria-label="Data URI copied"]')`,
+          ),
+        3000,
+      ).catch(() => false);
+      check('Copy as data URI shows its copied state', copiedState);
+      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
+      await press(vs.page, 'End', [MOD]);
+      await press(vs.page, 'v', [MOD]);
+      await sleep(700);
+      const pasted = await codeText(studio);
+      check(
+        'the copied data URI is the document as data:image/svg+xml',
+        pasted.endsWith(svgToDataUri(beforeCopy)),
+        pasted.slice(beforeCopy.length, beforeCopy.length + 60),
+      );
+      if (pasted !== beforeCopy) {
+        await press(vs.page, 'z', [MOD]);
+        await sleep(900);
+      }
+      check('undo removes the pasted data URI', (await codeText(studio)) === beforeCopy);
+
       // Save.
       await press(vs.page, 's', [MOD]);
       await sleep(1200);
@@ -177,10 +207,23 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
       check('the rest of the file is unchanged', onDisk.split('\n')[1] === SAMPLE.split('\n')[1]);
 
       // Export through VS Code's save dialog (simple dialog: Enter accepts the proposal).
-      for (const [title, expected] of [
-        ['Export PNG at 2x', 'sample@2x.png'],
-        ['Export SVG copy', 'sample-copy.svg'],
+      // The PNG scale list defaults to 2x; 4x is chosen through it before the second export.
+      for (const [title, expected, scale] of [
+        ['Export PNG at 2x', 'sample@2x.png', null],
+        ['Export PNG at 4x', 'sample@4x.png', '4'],
+        ['Export SVG copy', 'sample-copy.svg', null],
       ] as const) {
+        if (scale) {
+          await inStudio(
+            studio,
+            `(() => {
+              const select = document.querySelector('select[title="PNG export scale"]');
+              Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '${scale}');
+              select.dispatchEvent(new Event('change', { bubbles: true }));
+            })()`,
+          );
+          await sleep(200);
+        }
         await click(vs.page, await centerOf(studio, `button[title="${title}"]`));
         const proposed = await waitFor(
           () =>
@@ -200,11 +243,19 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         );
         await press(vs.page, 'Escape');
       }
-      const png = path.join(workspace, 'sample@2x.png');
-      if (fs.existsSync(png)) {
+      // SAMPLE has only a viewBox (100 x 100): 2x is 200 px, 4x is 400 px (IHDR width/height).
+      for (const [name, side] of [
+        ['sample@2x.png', 200],
+        ['sample@4x.png', 400],
+      ] as const) {
+        const png = path.join(workspace, name);
+        if (!fs.existsSync(png)) continue;
+        const bytes = fs.readFileSync(png);
+        const size = `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
         check(
-          'the exported PNG is a PNG',
-          fs.readFileSync(png).subarray(1, 4).toString() === 'PNG',
+          `${name} is a ${side}x${side} PNG`,
+          bytes.subarray(1, 4).toString() === 'PNG' && size === `${side}x${side}`,
+          size,
         );
       }
       check(

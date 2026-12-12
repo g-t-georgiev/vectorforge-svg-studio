@@ -23,6 +23,16 @@ export function ensureSvgNamespaces(svg: string): string {
   });
 }
 
+/**
+ * The markup as a `data:image/svg+xml` URI, for an <img src> and for the studio's
+ * "Copy as data URI". Besides what encodeURIComponent escapes, the quotes and parentheses
+ * it leaves alone are escaped too, so the result can be pasted into CSS `url(...)`, quoted
+ * or not, without ending it early.
+ */
 export function svgToDataUri(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ensureSvgNamespaces(svg))}`;
+  const encoded = encodeURIComponent(ensureSvgNamespaces(svg)).replace(
+    /['()]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `data:image/svg+xml;charset=utf-8,${encoded}`;
 }

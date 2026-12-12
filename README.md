@@ -210,7 +210,7 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 - **`.vite-hooks/pre-commit`**: Runs `vp staged` (`vp check --fix` on staged files).
 - **`.vite-hooks/pre-push`**: Blocks pushes if `typecheck`, `fmt:check`, `lint`, or `test:integration` fails.
 
-On Windows, Git's default `core.autocrlf=true` checks files out with CRLF line endings, which `fmt:check` reports as formatting issues. Run `bun run fmt` or set `git config core.autocrlf input` in this clone.
+`.gitattributes` forces LF line endings in every working copy (`* text=auto eol=lf`), which overrides Git's `core.autocrlf` on Windows. Only files checked out before `.gitattributes` existed can still have CRLF; `git ls-files --eol` lists them as `w/crlf`, and checking them out again (or a fresh clone) fixes them.
 
 ---
 
