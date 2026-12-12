@@ -207,10 +207,23 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
       check('the rest of the file is unchanged', onDisk.split('\n')[1] === SAMPLE.split('\n')[1]);
 
       // Export through VS Code's save dialog (simple dialog: Enter accepts the proposal).
-      for (const [title, expected] of [
-        ['Export PNG at 2x', 'sample@2x.png'],
-        ['Export SVG copy', 'sample-copy.svg'],
+      // The PNG scale list defaults to 2x; 4x is chosen through it before the second export.
+      for (const [title, expected, scale] of [
+        ['Export PNG at 2x', 'sample@2x.png', null],
+        ['Export PNG at 4x', 'sample@4x.png', '4'],
+        ['Export SVG copy', 'sample-copy.svg', null],
       ] as const) {
+        if (scale) {
+          await inStudio(
+            studio,
+            `(() => {
+              const select = document.querySelector('select[title="PNG export scale"]');
+              Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, '${scale}');
+              select.dispatchEvent(new Event('change', { bubbles: true }));
+            })()`,
+          );
+          await sleep(200);
+        }
         await click(vs.page, await centerOf(studio, `button[title="${title}"]`));
         const proposed = await waitFor(
           () =>
@@ -230,11 +243,19 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         );
         await press(vs.page, 'Escape');
       }
-      const png = path.join(workspace, 'sample@2x.png');
-      if (fs.existsSync(png)) {
+      // SAMPLE has only a viewBox (100 x 100): 2x is 200 px, 4x is 400 px (IHDR width/height).
+      for (const [name, side] of [
+        ['sample@2x.png', 200],
+        ['sample@4x.png', 400],
+      ] as const) {
+        const png = path.join(workspace, name);
+        if (!fs.existsSync(png)) continue;
+        const bytes = fs.readFileSync(png);
+        const size = `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
         check(
-          'the exported PNG is a PNG',
-          fs.readFileSync(png).subarray(1, 4).toString() === 'PNG',
+          `${name} is a ${side}x${side} PNG`,
+          bytes.subarray(1, 4).toString() === 'PNG' && size === `${side}x${side}`,
+          size,
         );
       }
       check(
