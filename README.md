@@ -176,19 +176,20 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 
 ## Quality Checks, Tests & Git Hooks
 
-| Command                    | Tooling                                      | Purpose                                                                                            |
-| -------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `bun run typecheck`        | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                                |
-| `bun run lint`             | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                                           |
-| `bun run fmt`              | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                                       |
-| `bun run fmt:check`        | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                                          |
-| `bun run check`            | Vite+ (`vp check`)                           | Combined format + lint + type-aware check                                                          |
-| `bun run test:integration` | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks                |
-| `bun run test:extension`   | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the Mocha suite inside a downloaded VS Code                          |
-| `bun run test:smoke`       | DevTools protocol (`tests/e2e/`)             | Drives the built extension in a real VS Code window: edits, undo/redo, save, exports, three themes |
-| `bun run hooks:status`     | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                                              |
+| Command                           | Tooling                                      | Purpose                                                                                            |
+| --------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bun run typecheck`               | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                                |
+| `bun run lint`                    | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                                           |
+| `bun run fmt`                     | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                                       |
+| `bun run fmt:check`               | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                                          |
+| `bun run check`                   | Vite+ (`vp check`)                           | Combined format + lint + type-aware check                                                          |
+| `bun run test:integration`        | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks                |
+| `bun run test:extension`          | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the Mocha suite inside a downloaded VS Code                          |
+| `bun run test:extension:insiders` | `@vscode/test-cli` + `@vscode/test-electron` | Same suite against VS Code Insiders (`--code-version insiders`)                                    |
+| `bun run test:smoke`              | DevTools protocol (`tests/e2e/`)             | Drives the built extension in a real VS Code window: edits, undo/redo, save, exports, three themes |
+| `bun run hooks:status`            | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                                              |
 
-`bun run test:extension` downloads a VS Code build into `.vscode-test/` on first run (git-ignored) and briefly opens a VS Code window.
+`bun run test:extension` downloads a VS Code build into `.vscode-test/` on first run (git-ignored) and briefly opens a VS Code window; `test:extension:insiders` does the same with Insiders, which it downloads again whenever a newer Insiders build is out.
 
 ### Continuous Integration
 
@@ -199,6 +200,8 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 - **checks**: `typecheck`, `lint`, `fmt:check`, `test:integration`, `build:web` (skipped for docs-only changes)
 - **extension**: `test:extension` under `xvfb-run` (packages the `.vsix` and runs the VS Code host tests), then uploads the `.vsix` as a build artifact (skipped for docs-only changes)
 - **ci-ok** (shown as **CI result**): always runs and fails only when a job above failed or was cancelled; a skipped job counts as passed. Mark this one check as required in a branch ruleset, not `docs`, `checks` or `extension`, one of which is always skipped.
+
+`.github/workflows/insiders.yml` runs `test:extension:insiders` under `xvfb-run` every Monday, on demand (`workflow_dispatch`) and on pushes to `dev`, as an early warning for changes coming in VS Code. It never runs on pull requests and its job is `continue-on-error`, so it cannot block a merge; check its runs in the Actions tab.
 
 ### Automated Hooks
 
