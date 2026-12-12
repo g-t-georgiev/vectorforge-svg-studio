@@ -57,6 +57,7 @@ import {
   type GradientKind,
   type PaintProperty,
 } from '../shared/svgGradients';
+import { lineEndingView } from '../shared/lineEndings';
 import { readTextContent, setTextContentChanges } from '../shared/svgText';
 import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
 import {
@@ -97,10 +98,12 @@ export interface StudioShellProps {
   /** Identity of the open document; per-document state resets when it changes. */
   documentKey: string;
   filename: string;
+  /** The document as the host keeps it, with its own line endings (`\r\n`, mixed). */
   text: string;
   /**
    * Every document change arrives here as TextChanges against `text`: typing, Format XML,
-   * applying or reverting an optimization. Hosts apply them as range edits.
+   * applying or reverting an optimization. Hosts apply them as range edits. Line breaks
+   * the studio inserts take the document's own line ending.
    */
   onEdit: (changes: readonly TextChange[]) => void;
   initialUiState?: Partial<StudioUiState>;
@@ -133,7 +136,7 @@ export function StudioShell({
   variant,
   documentKey,
   filename,
-  text,
+  text: sourceText,
   onEdit: hostEdit,
   initialUiState,
   onUiStateChange,
@@ -220,6 +223,16 @@ export function StudioShell({
     onUiStateChange?.({ layoutMode, inspectorOpen, splitPercent, options, inspectorTab });
   }, [onUiStateChange, layoutMode, inspectorOpen, splitPercent, options, inspectorTab]);
 
+  // CodeMirror holds every line break as one `\n`, so the whole studio works on that form
+  // of the document and its offsets match the code editor's. Edits are mapped back onto
+  // the host's text (with `\r\n` or mixed line endings) in `onEdit` below.
+  const text = useMemo(() => lineEndingView(sourceText).text, [sourceText]);
+  // The host's text including edits sent since the host last rendered (keystrokes can
+  // arrive faster), so every edit is mapped against the text it was made on.
+  const source = useRef({ prop: sourceText, current: sourceText });
+  if (source.current.prop !== sourceText)
+    source.current = { prop: sourceText, current: sourceText };
+
   // The optimizer is pure TypeScript and runs locally in both hosts, so results always
   // match the current text and options.
   const analysis = useMemo(() => optimizeSvg(text, options), [text, options]);
@@ -236,7 +249,9 @@ export function StudioShell({
   const onEdit = useCallback(
     (changes: readonly TextChange[], relocate?: (offset: number) => number | null | undefined) => {
       noteEdit(changes, relocate);
-      hostEdit(changes);
+      const toSource = lineEndingView(source.current.current).toSource(changes);
+      source.current.current = applyTextChanges(source.current.current, toSource);
+      hostEdit(toSource);
     },
     [noteEdit, hostEdit],
   );

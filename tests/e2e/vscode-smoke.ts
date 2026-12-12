@@ -5,7 +5,7 @@
  * and remote debugging, then drives it over the DevTools protocol (see cdp.ts): the
  * "make default editor" prompt, rendering under the real webview CSP, a canvas drag,
  * undo/redo through VS Code, typing, save, PNG/SVG export through VS Code's save dialog,
- * and the dark, light and high-contrast themes. Screenshots go to test-results/vscode-smoke/.
+ * and the dark, light and high-contrast themes; the light run edits a CRLF file. Screenshots go to test-results/vscode-smoke/.
  *
  * Run: bun run test:smoke   (builds the extension first)
  */
@@ -52,10 +52,12 @@ const dotLine = (t: string) =>
     .find((l) => l.includes('id="dot"'))
     ?.trim();
 
-async function run(label: string, theme: string, port: number, full: boolean) {
+async function run(label: string, theme: string, port: number, full: boolean, crlf = false) {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'vf-smoke-ws-'));
   const file = path.join(workspace, 'sample.svg');
-  fs.writeFileSync(file, SAMPLE);
+  // A CRLF file: the studio edits it with `\n` line breaks and maps every edit back.
+  const sample = crlf ? SAMPLE.replace(/\n/g, '\r\n') : SAMPLE;
+  fs.writeFileSync(file, sample);
   // The full run starts like a fresh install: no association, so the prompt can be tested.
   const profile = profileFor(theme, !full);
   let vscode: VsCode | null = null;
@@ -408,6 +410,41 @@ async function run(label: string, theme: string, port: number, full: boolean) {
       await press(vs.page, 'Escape');
     }
 
+    if (crlf) {
+      // A canvas drag, then typing two lines at the end of the code, then save.
+      const from = await centerOf(studio, 'circle');
+      await drag(vs.page, from, { x: from.x + 40, y: from.y + 20 }, 8);
+      await sleep(900);
+      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
+      await press(vs.page, 'End', [MOD]);
+      await typeText(vs.page, '<!--a-->');
+      await press(vs.page, 'Enter');
+      await typeText(vs.page, '<!--b-->');
+      await sleep(900);
+      await press(vs.page, 's', [MOD]);
+      await sleep(1200);
+      const onDisk = fs.readFileSync(file, 'utf8');
+      const lines = onDisk.split('\r\n');
+      const sampleLines = sample.split('\r\n');
+      check(
+        `[${label}] CRLF file: the drag edits the circle and nothing else`,
+        !onDisk.includes('cx="50"') &&
+          lines[1] === sampleLines[1] &&
+          lines[3] === '</svg>' &&
+          lines[0] === sampleLines[0],
+        dotLine(onDisk.replace(/\r/g, '')),
+      );
+      check(
+        `[${label}] CRLF file: typing lands at the end, Enter writes CRLF`,
+        /<\/svg>\r\n<!--a-->\r\n\s*<!--b-->$/.test(onDisk),
+        JSON.stringify(onDisk.slice(-40)),
+      );
+      check(
+        `[${label}] CRLF file: no bare LF line breaks`,
+        !onDisk.replace(/\r\n/g, '').includes('\n'),
+      );
+    }
+
     const csp = studio.logs.filter((l) => /Content Security Policy|Refused to/i.test(l));
     check(`[${label}] no CSP violations`, csp.length === 0, csp.slice(0, 2).join(' | '));
     studio.session.close();
@@ -426,7 +463,7 @@ async function main() {
   }
   await run('dark', 'Default Dark Modern', 9341, true);
   if (!process.env.SMOKE_DARK_ONLY) {
-    await run('light', 'Default Light Modern', 9342, false);
+    await run('light', 'Default Light Modern', 9342, false, true);
     await run('high-contrast', 'Default High Contrast', 9343, false);
   }
   const failed = results.filter((r) => !r.ok);
