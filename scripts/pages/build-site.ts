@@ -6,12 +6,18 @@
  *   _site/b/<slug>/           that branch's build of the web app
  *
  * Every active branch (origin/*) is checked out into its own worktree, installed and
- * built from scratch, so the site always matches the repository: deleted branches drop
- * out, and nothing is committed to git. A branch whose build fails is listed with the
- * failure instead of a link.
+ * built, so the site always matches the repository: deleted branches drop out, and
+ * nothing is committed to git. A branch whose build fails is listed with the failure
+ * instead of a link.
+ *
+ * Builds are cached by commit in PAGES_CACHE_DIR (`<sha>/site/` plus `<sha>/build.json`):
+ * a branch whose commit, release tags and toolchain match a cached build reuses it
+ * instead of building again (see `cacheKey`). Only successful builds are stored, and
+ * entries for commits no branch points at any more are pruned after every run.
  *
  * Run from the repository root with all branches fetched:  bun run scripts/pages/build-site.ts
  * Environment: SITE_DIR (default _site), MAX_BRANCHES (default 30),
+ *              PAGES_CACHE_DIR (default .pages-cache; PAGES_CACHE=0 builds everything),
  *              GITHUB_REPOSITORY (owner/name, for commit links),
  *              PAGES_LOCAL=1 to preview locally: lists local branches and builds the
  *              checked-out branch from the working tree, uncommitted changes included.
@@ -27,6 +33,10 @@ const WORK = path.resolve(ROOT, '.pages-work');
 const MAX_BRANCHES = Number(process.env.MAX_BRANCHES ?? 30);
 const REPOSITORY = process.env.GITHUB_REPOSITORY ?? repositoryFromRemote();
 const LOCAL = process.env.PAGES_LOCAL === '1';
+const CACHE =
+  process.env.PAGES_CACHE === '0'
+    ? null
+    : path.resolve(ROOT, process.env.PAGES_CACHE_DIR ?? '.pages-cache');
 
 interface Branch {
   name: string;
@@ -38,6 +48,65 @@ interface Branch {
   isDefault: boolean;
   status: 'ok' | 'failed';
   error?: string;
+  /** How the build got onto the site this run. */
+  source?: 'built' | 'cached';
+}
+
+/**
+ * What a branch build depends on besides the files of its commit. The web build stamps
+ * APP_VERSION from the tags on its commit (`scripts/appVersion.ts`: a commit tagged
+ * v<version> shows the plain version, any other adds `+<sha>`), so a release tag added
+ * to an already built commit must rebuild it; and a new Bun can produce different output.
+ * Bump `format` when the stored layout or the build recipe in this script changes.
+ */
+export interface CacheKey {
+  format: number;
+  sha: string;
+  /** Tags pointing at the commit, sorted. */
+  tags: string[];
+  /** The Bun version that ran the build. */
+  bun: string;
+}
+
+export const CACHE_FORMAT = 1;
+
+export function cacheKey(sha: string, tags: readonly string[], bun: string): CacheKey {
+  return { format: CACHE_FORMAT, sha, tags: [...tags].sort(), bun };
+}
+
+/** Whether a stored build (its build.json, or null when missing or unreadable) matches. */
+export function isCacheHit(stored: unknown, wanted: CacheKey): boolean {
+  if (!stored || typeof stored !== 'object') return false;
+  const s = stored as Partial<CacheKey>;
+  return (
+    s.format === wanted.format &&
+    s.sha === wanted.sha &&
+    s.bun === wanted.bun &&
+    Array.isArray(s.tags) &&
+    s.tags.length === wanted.tags.length &&
+    s.tags.every((tag, i) => tag === wanted.tags[i])
+  );
+}
+
+/**
+ * Whether a branch may use the cache at all. The working tree of a local preview has no
+ * commit that describes it (uncommitted changes are built too), so it is always built
+ * and never stored.
+ */
+export function usesCache(options: { inPlace: boolean; cacheEnabled: boolean }): boolean {
+  return options.cacheEnabled && !options.inPlace;
+}
+
+/**
+ * The cache entries to delete after a run: every entry that is not the commit of a branch
+ * on the site, including half-written `.tmp-*` entries left by a cancelled run.
+ */
+export function staleCacheEntries(
+  entries: readonly string[],
+  liveShas: Iterable<string>,
+): string[] {
+  const live = new Set(liveShas);
+  return entries.filter((entry) => !live.has(entry));
 }
 
 function git(...args: string[]): string {
@@ -121,9 +190,67 @@ function currentBranch(): string | null {
   }
 }
 
+function tagsAt(sha: string): string[] {
+  return git('tag', '--points-at', sha).split('\n').filter(Boolean);
+}
+
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Copies a cached build onto the site when it matches; false when it has to be built. */
+function reuseCached(branch: Branch, key: CacheKey): boolean {
+  if (!CACHE) return false;
+  const entry = path.join(CACHE, branch.sha);
+  if (!isCacheHit(readJson(path.join(entry, 'build.json')), key)) return false;
+  if (!fs.existsSync(path.join(entry, 'site', 'index.html'))) return false;
+  fs.cpSync(path.join(entry, 'site'), path.join(SITE, 'b', branch.slug), { recursive: true });
+  return true;
+}
+
+/** Stores a successful build; written aside and renamed, so a cancelled run leaves no half entry. */
+function storeCached(branch: Branch, key: CacheKey, dist: string) {
+  if (!CACHE) return;
+  const entry = path.join(CACHE, branch.sha);
+  const tmp = path.join(CACHE, `.tmp-${branch.sha}-${process.pid}`);
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.cpSync(dist, path.join(tmp, 'site'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'build.json'), JSON.stringify(key, null, 2));
+    fs.rmSync(entry, { recursive: true, force: true });
+    fs.renameSync(tmp, entry);
+  } catch (error) {
+    // A cache that cannot be written only costs a rebuild next time.
+    fs.rmSync(tmp, { recursive: true, force: true });
+    console.log(`  (not cached: ${(error as Error).message})`);
+  }
+}
+
+function pruneCache(branches: Branch[]) {
+  if (!CACHE || !fs.existsSync(CACHE)) return;
+  const stale = staleCacheEntries(
+    fs.readdirSync(CACHE),
+    branches.filter((b) => b.status === 'ok' && b.source).map((b) => b.sha),
+  );
+  for (const entry of stale) fs.rmSync(path.join(CACHE, entry), { recursive: true, force: true });
+  if (stale.length) console.log(`Pruned ${stale.length} cached build(s).`);
+}
+
 function buildBranch(branch: Branch): Branch {
   // Local preview: the checked-out branch is built as it is on disk.
   const inPlace = LOCAL && branch.name === currentBranch();
+  const cached = usesCache({ inPlace, cacheEnabled: CACHE !== null });
+  const key = cached
+    ? cacheKey(branch.sha, tagsAt(branch.sha), process.versions.bun ?? 'unknown')
+    : null;
+  if (key && reuseCached(branch, key)) {
+    console.log(`  reused ${branch.name} (${branch.sha.slice(0, 7)})`);
+    return { ...branch, status: 'ok', source: 'cached' };
+  }
   const dir = inPlace ? ROOT : path.join(WORK, branch.slug);
   if (!inPlace) fs.rmSync(dir, { recursive: true, force: true });
   try {
@@ -135,8 +262,12 @@ function buildBranch(branch: Branch): Branch {
     const dist = path.join(dir, 'dist');
     if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/index.html');
     fs.cpSync(dist, path.join(SITE, 'b', branch.slug), { recursive: true });
-    console.log(`  built ${branch.name}`);
-    return { ...branch, status: 'ok' };
+    // Only a build that succeeded reaches this point, so a failure is never cached.
+    if (key) storeCached(branch, key, dist);
+    console.log(
+      `  built ${branch.name} (${branch.sha.slice(0, 7)})${inPlace ? ' from the working tree' : ''}`,
+    );
+    return { ...branch, status: 'ok', source: 'built' };
   } catch (error) {
     const err = error as { stderr?: string; message: string };
     const detail = (err.stderr || err.message).trim().split('\n').slice(-5).join('\n');
@@ -282,6 +413,7 @@ async function main() {
   console.log(`Building ${branches.length} branch(es) into ${path.relative(ROOT, SITE)}/`);
   const built = branches.map(buildBranch);
   fs.rmSync(WORK, { recursive: true, force: true });
+  pruneCache(built);
   try {
     git('worktree', 'prune');
   } catch {
@@ -300,7 +432,10 @@ async function main() {
   // site is published from a branch), and upload-pages-artifact leaves out dotfiles.
 
   const failed = built.filter((b) => b.status === 'failed');
-  console.log(`Done: ${built.length - failed.length} built, ${failed.length} failed.`);
+  const reused = built.filter((b) => b.source === 'cached');
+  console.log(
+    `Done: ${built.length - failed.length - reused.length} built, ${reused.length} reused, ${failed.length} failed.`,
+  );
   // The default branch must build; other branches may fail without blocking the site.
   if (built.some((b) => b.isDefault && b.status === 'failed')) process.exit(1);
 }
