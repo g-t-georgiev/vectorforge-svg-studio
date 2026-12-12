@@ -3,16 +3,26 @@
 # when it does, and the light `docs` job only when it does not. `ci-ok` always runs and fails only when a job it needs failed or was
 # cancelled (a skipped job is fine), so it is the one check to mark as required in
 # branch protection or a ruleset; the other jobs may be skipped and must not be required.
+#
+# workflow_dispatch runs everything on the chosen branch. The Release workflow uses it for
+# release-please's "chore: release x.y.z" PR: that PR's branch is pushed with GITHUB_TOKEN,
+# which starts no pull_request or push runs, so release.yml dispatches this workflow on the
+# PR's branch instead. The run's checks land on the PR's head commit, which is where the
+# required "CI result" check is looked up. Closing and reopening the PR (by a person) is the
+# manual fallback.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main, dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A pull request's runs group by refs/pull/<n>/merge, push and dispatched runs by the
+# branch, so a dispatched run on a release PR's branch cancels only an older dispatched run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -31,9 +41,9 @@ jobs:
 
       # Docs-only: Markdown files (except extension/README.md and extension/CHANGELOG.md,
       # which ship in the .vsix and are checked by packaging), docs/, LICENSE, .claude/
-      # and .agents/. Anything else, including workflow edits, counts as code. A push
-      # without a usable `before` commit (a new branch, or a force push that dropped it)
-      # and an empty diff count as code too.
+      # and .agents/. Anything else, including workflow edits, counts as code. A dispatched
+      # run (no diff range), a push without a usable `before` commit (a new branch, or a
+      # force push that dropped it) and an empty diff count as code too.
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
@@ -43,7 +53,9 @@ jobs:
         run: |
           set -euo pipefail
           range=""
-          if [ "$EVENT" = pull_request ]; then
+          if [ "$EVENT" = workflow_dispatch ]; then
+            : # Run everything.
+          elif [ "$EVENT" = pull_request ]; then
             range="$PR_BASE...$PR_HEAD"
           elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ] \
             && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
