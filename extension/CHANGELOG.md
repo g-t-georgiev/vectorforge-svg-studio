@@ -7,9 +7,7 @@ All notable changes to VectorForge SVG Studio. New entries are added automatical
 
 ### Bug Fixes
 
-* keep CRLF line endings and offsets when editing in the studio ([7314641](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/7314641a30714ec39ec121dddc683708aeff6a90))
 * keep CRLF line endings and offsets when editing in the studio ([#37](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/37)) ([6801a35](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/6801a3555a29ac96b1088668c079db96b472cfe6))
-* **pwa:** keep service worker cache writes alive and the offline index intact ([843b795](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/843b795db47211c2bcd85e51d485a9d7d3c9834c))
 * **pwa:** keep service worker cache writes alive and the offline index intact ([#36](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/36)) ([7a500bb](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/7a500bbce7cf6c9e3b0683de567988ea984b597d))
 
 ## [1.4.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.3.0...v1.4.0) (2026-12-07)
