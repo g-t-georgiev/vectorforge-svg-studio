@@ -15,7 +15,7 @@ describe('VS Code Extension Architecture & Packaging Integration', () => {
       contributes: {
         customEditors: Array<{ viewType: string; selector: Array<{ filenamePattern: string }> }>;
         commands: Array<{ command: string }>;
-        menus: { 'editor/title': Array<{ command: string; when: string }> };
+        menus: Record<string, Array<{ command: string; when: string }>>;
       };
     };
 
@@ -28,6 +28,11 @@ describe('VS Code Extension Architecture & Packaging Integration', () => {
     const extensionTs = fs.readFileSync(path.join(EXT_DIR, 'src', 'extension.ts'), 'utf8');
     for (const cmd of registeredCommands) {
       expect(extensionTs).toContain(cmd);
+    }
+    for (const entries of Object.values(manifest.contributes.menus)) {
+      for (const entry of entries) {
+        expect(registeredCommands).toContain(entry.command);
+      }
     }
   });
 
