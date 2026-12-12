@@ -57,11 +57,12 @@ Builds from the development branch are published to the pre-release channel. On 
 
 ## Commands
 
-| Command                                | Description                                              |
-| -------------------------------------- | -------------------------------------------------------- |
-| `SVG Studio: Open Split Preview & XML` | Open the active SVG in the studio.                       |
-| `SVG Studio: Toggle XML Source View`   | Reopen the active SVG in the built-in text editor.       |
-| `SVG Studio: Optimize Active SVG`      | Optimize the active SVG in place (works in either view). |
+| Command                                | Description                                                                                                                                                                        |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SVG Studio: Open Split Preview & XML` | Open the active SVG in the studio.                                                                                                                                                 |
+| `SVG Studio: Toggle XML Source View`   | Reopen the active SVG in the built-in text editor.                                                                                                                                 |
+| `SVG Studio: Optimize Active SVG`      | Optimize the active SVG in place (works in either view).                                                                                                                           |
+| `SVG Studio: Optimize SVG`             | In the Explorer's context menu: optimize the selected `.svg` files without opening them. Files that aren't open are saved; open ones are left modified for you to review and save. |
 
 ## Settings
 

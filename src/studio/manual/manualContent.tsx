@@ -679,6 +679,24 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
             </P>
           ),
         },
+        ...(web
+          ? []
+          : [
+              {
+                id: 'optimize-explorer',
+                title: 'Optimizing files from the Explorer',
+                body: (
+                  <P>
+                    Without opening them: select one or more <code>.svg</code> files in VS Code's
+                    Explorer, right-click and choose <strong>SVG Studio: Optimize SVG</strong>. It
+                    uses the same passes as <strong>Optimize Active SVG</strong> and reports the
+                    bytes saved. Files that aren't open are saved right away; an open file is left
+                    modified, so you can review it, undo or save. Files with XML errors are left as
+                    they are.
+                  </P>
+                ),
+              },
+            ]),
       ],
     },
     {
