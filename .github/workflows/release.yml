@@ -5,6 +5,12 @@ name: Release
 # the last release. Merging that PR tags vX.Y.Z and creates the GitHub Release; the jobs
 # below then attach the .vsix and, when switched on, publish it.
 #
+# CI on the release PR: release-please pushes its branch with GITHUB_TOKEN, and such pushes
+# start no workflows, so the "CI result" check that main's ruleset requires would never
+# appear. Whenever release-please creates or updates the PR, `release-pr-ci` dispatches CI
+# (ci.yml, workflow_dispatch, which GITHUB_TOKEN may start) on the PR's branch; its checks
+# land on the PR's head commit. Fallback: close and reopen the PR by hand.
+#
 # Publishing uses trusted publishing (OIDC): no stored tokens. Switch it on with the
 # repository variables PUBLISH_MARKETPLACE=true and PUBLISH_OPENVSX=true once a trusted
 # publisher for this workflow file (release.yml) is registered with each store.
@@ -42,6 +48,8 @@ jobs:
       pull-requests: write
     outputs:
       created: ${{ steps.release.outputs.release_created }}
+      prs-created: ${{ steps.release.outputs.prs_created }}
+      prs: ${{ steps.release.outputs.prs }}
       tag: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
@@ -52,6 +60,29 @@ jobs:
           manifest-file: .release-please-manifest.json
           # The default branch is dev; releases are cut from main.
           target-branch: main
+
+  # prs_created is true only when release-please opened a release PR or pushed new commits
+  # to one (it leaves an unchanged PR alone), so CI runs once per release PR commit.
+  release-pr-ci:
+    name: Run CI on the release PR
+    needs: release-please
+    if: needs.release-please.outputs.prs-created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch CI on each release PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRS: ${{ needs.release-please.outputs.prs }}
+        run: |
+          set -euo pipefail
+          jq -r '.[] | "\(.number) \(.headBranchName)"' <<<"$PRS" | while read -r number branch; do
+            echo "Dispatching CI on $branch (PR #$number)"
+            gh workflow run ci.yml --ref "$branch"
+          done
 
   package:
     name: Package and attach the .vsix
