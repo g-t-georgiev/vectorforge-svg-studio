@@ -5,11 +5,13 @@ name: Release
 # the last release. Merging that PR tags vX.Y.Z and creates the GitHub Release; the jobs
 # below then attach the .vsix and, when switched on, publish it.
 #
-# CI on the release PR: release-please pushes its branch with GITHUB_TOKEN, and such pushes
-# start no workflows, so the "CI result" check that main's ruleset requires would never
-# appear. Whenever release-please creates or updates the PR, `release-pr-ci` dispatches CI
-# (ci.yml, workflow_dispatch, which GITHUB_TOKEN may start) on the PR's branch; its checks
-# land on the PR's head commit. Fallback: close and reopen the PR by hand.
+# CI on the release PR: release-please opens and updates the PR with GITHUB_TOKEN, and GitHub
+# holds the pull_request runs such an update starts until someone with write access clicks
+# "Approve workflows to run" (on the run, or in the PR's Checks tab). main's ruleset requires
+# the "CI result" check, so the PR can be merged only after that click and a passing run.
+# `release-pr-approval` asks for it in one comment on the PR, linking the held run.
+# Fallback: close and reopen the PR by hand. (A dispatched CI run does not help: its checks
+# land on the same commit but are not counted for the PR.)
 #
 # Publishing uses trusted publishing (OIDC): no stored tokens. Switch it on with the
 # repository variables PUBLISH_MARKETPLACE=true and PUBLISH_OPENVSX=true once a trusted
@@ -62,26 +64,75 @@ jobs:
           target-branch: main
 
   # prs_created is true only when release-please opened a release PR or pushed new commits
-  # to one (it leaves an unchanged PR alone), so CI runs once per release PR commit.
-  release-pr-ci:
-    name: Run CI on the release PR
+  # to one (it leaves an unchanged PR alone). Its push uses GITHUB_TOKEN, so GitHub holds
+  # the PR's CI run for approval; this job says so on the PR, in one comment it keeps up
+  # to date (found again by its hidden marker), with a link to the held run when one shows
+  # up within about a minute, else to the PR's checks. It never approves anything itself.
+  release-pr-approval:
+    name: Ask for approval of the release PR's CI run
     needs: release-please
     if: needs.release-please.outputs.prs-created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: write
+      actions: read
+      pull-requests: write
     steps:
-      - name: Dispatch CI on each release PR branch
+      - name: Comment on each release PR
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ needs.release-please.outputs.prs }}
         run: |
           set -euo pipefail
-          jq -r '.[] | "\(.number) \(.headBranchName)"' <<<"$PRS" | while read -r number branch; do
-            echo "Dispatching CI on $branch (PR #$number)"
-            gh workflow run ci.yml --ref "$branch"
+          marker='<!-- release-pr-ci-approval -->'
+          for number in $(jq -r '.[].number' <<<"$PRS"); do
+            sha=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+            link="https://github.com/$GH_REPO/pull/$number/checks"
+            target="this pull request's **Checks** tab"
+
+            # The held run appears a few seconds after release-please's push. Prefer a run
+            # that waits for approval; any pull_request CI run on the head commit will do.
+            run_url=""
+            for _ in $(seq 12); do
+              run_url=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&event=pull_request&per_page=20" \
+                --jq '[.workflow_runs[] | select(.status == "action_required" or .conclusion == "action_required")] as $held
+                  | (if ($held | length) > 0 then $held else .workflow_runs end) | first | .html_url // empty')
+              [ -n "$run_url" ] && break
+              sleep 5
+            done
+            if [ -n "$run_url" ]; then
+              link="$run_url"
+              target="the held CI run"
+            else
+              echo "::notice::No CI run found yet for PR #$number ($sha); linking its checks."
+            fi
+
+            body=$(cat <<BODY
+          $marker
+          ### CI is waiting for approval
+
+          The release bot opened or updated this pull request with the workflow token, so GitHub holds its CI run until someone with write access approves it.
+
+          1. Open [$target]($link) and click **Approve workflows to run**.
+          2. Wait for the **CI result** check to pass: \`main\` requires it before this pull request can be merged.
+
+          If there is no run to approve, close and reopen this pull request to start CI.
+
+          <sub>Commit \`${sha:0:7}\`. The Release workflow updates this comment whenever it updates the pull request.</sub>
+          BODY
+            )
+
+            ids=$(gh api --paginate "repos/$GH_REPO/issues/$number/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id")
+            id=${ids%%$'\n'*}
+            if [ -n "$id" ]; then
+              echo "Updating comment $id on PR #$number"
+              gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" --silent
+            else
+              echo "Commenting on PR #$number"
+              gh api -X POST "repos/$GH_REPO/issues/$number/comments" -f body="$body" --silent
+            fi
           done
 
   package:

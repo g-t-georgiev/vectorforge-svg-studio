@@ -4,12 +4,10 @@
 # cancelled (a skipped job is fine), so it is the one check to mark as required in
 # branch protection or a ruleset; the other jobs may be skipped and must not be required.
 #
-# workflow_dispatch runs everything on the chosen branch. The Release workflow uses it for
-# release-please's "chore: release x.y.z" PR: that PR's branch is pushed with GITHUB_TOKEN,
-# which starts no pull_request or push runs, so release.yml dispatches this workflow on the
-# PR's branch instead. The run's checks land on the PR's head commit, which is where the
-# required "CI result" check is looked up. Closing and reopening the PR (by a person) is the
-# manual fallback.
+# workflow_dispatch runs everything on the chosen branch, for running CI by hand. Its checks
+# are not counted for a pull request, even on the same commit: release-please's "chore:
+# release x.y.z" PR gets its "CI result" check from the pull_request run, which GitHub holds
+# until someone approves it (see release.yml).
 name: CI
 
 on:
@@ -22,7 +20,7 @@ permissions:
   contents: read
 
 # A pull request's runs group by refs/pull/<n>/merge, push and dispatched runs by the
-# branch, so a dispatched run on a release PR's branch cancels only an older dispatched run.
+# branch, so a run by hand on a PR's branch never cancels the PR's own run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
