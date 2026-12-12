@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { AlertTriangle, Check, Copy, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Link, Sparkles } from 'lucide-react';
+import { svgToDataUri } from '../../shared/svgPreview';
 import { diffText, type TextChange } from '../../shared/textChanges';
 import type { SvgValidationError } from '../../shared/types';
 import { externalSync, setLineMarks, studioEditorExtensions } from '../codemirror/studioCodeMirror';
@@ -47,7 +48,10 @@ export function XmlCodeEditor({
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
-  const [copied, setCopied] = useState(false);
+  /** Which copy button last succeeded, for its brief "Copied" state. */
+  const [copied, setCopied] = useState<'xml' | 'dataUri' | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   // Latest callbacks for the long-lived CodeMirror listener.
   const onEditRef = useRef(onEdit);
@@ -154,11 +158,12 @@ export function XmlCodeEditor({
     // documentKey: a fresh editor state starts without marks.
   }, [errorLine, reveal, documentKey]);
 
-  const handleCopy = async () => {
+  const copyText = async (kind: 'xml' | 'dataUri', text: string) => {
     try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(null), 1600);
     } catch {
       // Clipboard access can be denied; nothing to recover.
     }
@@ -190,11 +195,12 @@ export function XmlCodeEditor({
           </button>
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={() => void copyText('xml', value)}
             title="Copy XML"
+            aria-label={copied === 'xml' ? 'XML copied' : 'Copy XML'}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {copied ? (
+            {copied === 'xml' ? (
               <>
                 <Check className="w-3.5 h-3.5 text-vf-success" />
                 <span className="hidden @md:inline">Copied</span>
@@ -203,6 +209,25 @@ export function XmlCodeEditor({
               <>
                 <Copy className="w-3.5 h-3.5" />
                 <span className="hidden @md:inline">Copy</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyText('dataUri', svgToDataUri(value))}
+            title="Copy as data URI (for CSS url() or an img src)"
+            aria-label={copied === 'dataUri' ? 'Data URI copied' : 'Copy as data URI'}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {copied === 'dataUri' ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-vf-success" />
+                <span className="hidden @md:inline">Copied</span>
+              </>
+            ) : (
+              <>
+                <Link className="w-3.5 h-3.5" />
+                <span className="hidden @md:inline">Data URI</span>
               </>
             )}
           </button>

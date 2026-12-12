@@ -4,7 +4,7 @@
  * Launches the downloaded VS Code (the one `test:extension` uses) with the built extension
  * and remote debugging, then drives it over the DevTools protocol (see cdp.ts): the
  * "make default editor" prompt, rendering under the real webview CSP, a canvas drag,
- * undo/redo through VS Code, typing, save, PNG/SVG export through VS Code's save dialog,
+ * undo/redo through VS Code, typing, Copy as data URI (pasted back), save, PNG/SVG export through VS Code's save dialog,
  * and the dark, light and high-contrast themes; the light run edits a CRLF file. Screenshots go to test-results/vscode-smoke/.
  *
  * Run: bun run test:smoke   (builds the extension first)
@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { svgToDataUri } from '../../src/shared/svgPreview';
 import { click, drag, press, typeText } from './cdp';
 import {
   centerOf,
@@ -164,6 +165,35 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         'Ctrl+Z in the code editor undoes the typing',
         !(await codeText(studio)).includes('<!--typed-->'),
       );
+
+      // Copy as data URI reaches the system clipboard from the webview: paste it back into
+      // the code editor, compare, then undo the paste.
+      const beforeCopy = await codeText(studio);
+      await click(vs.page, await centerOf(studio, 'button[aria-label="Copy as data URI"]'));
+      const copiedState = await waitFor(
+        () =>
+          inStudio<boolean>(
+            studio,
+            `!!document.querySelector('button[aria-label="Data URI copied"]')`,
+          ),
+        3000,
+      ).catch(() => false);
+      check('Copy as data URI shows its copied state', copiedState);
+      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
+      await press(vs.page, 'End', [MOD]);
+      await press(vs.page, 'v', [MOD]);
+      await sleep(700);
+      const pasted = await codeText(studio);
+      check(
+        'the copied data URI is the document as data:image/svg+xml',
+        pasted.endsWith(svgToDataUri(beforeCopy)),
+        pasted.slice(beforeCopy.length, beforeCopy.length + 60),
+      );
+      if (pasted !== beforeCopy) {
+        await press(vs.page, 'z', [MOD]);
+        await sleep(900);
+      }
+      check('undo removes the pasted data URI', (await codeText(studio)) === beforeCopy);
 
       // Save.
       await press(vs.page, 's', [MOD]);

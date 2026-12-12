@@ -640,7 +640,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               <P>
                 The editor highlights XML, matches tags, and folds elements. <Kbd>{mod}+F</Kbd>{' '}
                 searches. <strong>Format XML</strong> re-indents the file; <strong>Copy</strong>{' '}
-                copies it.
+                copies it. <strong>Data URI</strong> copies it as a{' '}
+                <code>data:image/svg+xml;charset=utf-8,…</code> address to paste into CSS{' '}
+                <code>background-image: url(…)</code> or an <code>&lt;img src&gt;</code>.
               </P>
               <P>
                 While the XML has an error, a banner names the line and the canvas keeps showing the

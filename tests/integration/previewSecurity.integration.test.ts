@@ -23,6 +23,23 @@ describe('Isolated <img> preview', () => {
   it('encodes markup into a data URI', () => {
     expect(svgToDataUri('<svg/>')).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
   });
+
+  it('makes a data URI that survives CSS url() and round-trips to the markup', () => {
+    const svg = `<svg viewBox="0 0 2 2"><text font-family="'A B'">(x) é #1 100%</text></svg>`;
+    const uri = svgToDataUri(svg);
+    const payload = uri.slice('data:image/svg+xml;charset=utf-8,'.length);
+    // Nothing that ends url(...), url('...') or url("...") early, and a single line.
+    expect(payload).not.toMatch(/['"()\s\\]/);
+    expect(payload).toContain('%27A%20B%27');
+    expect(payload).toContain('%28x%29');
+    expect(decodeURIComponent(payload)).toBe(ensureSvgNamespaces(svg));
+  });
+
+  it('keeps line breaks of the markup encoded instead of raw', () => {
+    const uri = svgToDataUri('<svg>\n  <rect/>\r\n</svg>');
+    expect(uri).not.toMatch(/[\r\n]/);
+    expect(decodeURIComponent(uri.split(',')[1])).toContain('\n  <rect/>\r\n');
+  });
 });
 
 describe('Extension optimizer (shared AST engine)', () => {
