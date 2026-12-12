@@ -1,7 +1,7 @@
 {
   "name": "vectorforge-svg-studio",
   "displayName": "VectorForge SVG Studio",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Visual SVG editor next to the XML: select, transform, draw, edit points, text and gradients, combine shapes, Layers and Properties, plus an optimizer with a before/after diff.",
   "categories": [
     "Formatters",
