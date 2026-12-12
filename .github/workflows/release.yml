@@ -15,8 +15,10 @@ name: Release
 #
 # Pre-releases: with PUBLISH_PRERELEASE=true, a feat/fix/perf/revert merged into dev is
 # published to VS Code's pre-release channel as <major>.<minor>.<1000 + run number> of the
-# last release, in every store that is switched on. Run the workflow on dev by hand to
-# publish one for any other change.
+# last release, in every store that is switched on, once CI's "CI result" check has passed
+# on that commit (.github/scripts/wait-for-ci.sh; a failure fails the job, a cancelled CI
+# or a newer commit on dev skips it). Run the workflow on dev by hand to publish one for
+# any other change.
 
 on:
   push:
@@ -25,8 +27,9 @@ on:
 
 permissions: {}
 
+# One queue per branch: a dev run waiting for CI never holds up a release from main.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -181,8 +184,11 @@ jobs:
     name: Publish a pre-release
     if: github.ref_name == 'dev' && vars.PUBLISH_PRERELEASE == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Up to 40 minutes of waiting for CI, then the build and the uploads.
+    timeout-minutes: 60
     permissions:
+      actions: read
+      checks: read
       contents: read
       id-token: write
     steps:
@@ -203,23 +209,33 @@ jobs:
       - if: steps.gate.outputs.publish == 'true'
         uses: actions/checkout@v7
 
-      - if: steps.gate.outputs.publish == 'true'
+      # Never publish a commit CI has not passed. Sets publish=true only on a pass.
+      - name: Wait for CI to pass on this commit
+        id: ci
+        if: steps.gate.outputs.publish == 'true'
+        run: bash .github/scripts/wait-for-ci.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+
+      - if: steps.ci.outputs.publish == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - if: steps.gate.outputs.publish == 'true'
+      - if: steps.ci.outputs.publish == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
-      - if: steps.gate.outputs.publish == 'true'
+      - if: steps.ci.outputs.publish == 'true'
         run: bun install --frozen-lockfile
 
       # Higher than any patch release of the same minor, lower than the next minor; never
       # committed. The studio shows it with the commit, e.g. 1.4.1013+abc1234.
       - name: Set the pre-release version
-        if: steps.gate.outputs.publish == 'true'
+        if: steps.ci.outputs.publish == 'true'
         run: |
           RELEASED=$(node -p "require('./extension/package.json').version")
           VERSION="$(echo "$RELEASED" | cut -d. -f1,2).$((1000 + GITHUB_RUN_NUMBER))"
@@ -228,7 +244,7 @@ jobs:
           echo "Pre-release $VERSION"
 
       - name: Package
-        if: steps.gate.outputs.publish == 'true'
+        if: steps.ci.outputs.publish == 'true'
         run: |
           bun run build:extension
           test -f "dist-extension/$VSIX"
@@ -236,7 +252,7 @@ jobs:
           VF_PRE_RELEASE: '1'
 
       - uses: actions/upload-artifact@v7
-        if: steps.gate.outputs.publish == 'true'
+        if: steps.ci.outputs.publish == 'true'
         with:
           name: vsix-prerelease
           path: dist-extension/${{ env.VSIX }}
@@ -244,9 +260,9 @@ jobs:
 
       # The pre-release flag is in the package itself; both stores read it from there.
       - name: Publish to the VS Code Marketplace
-        if: steps.gate.outputs.publish == 'true' && vars.PUBLISH_MARKETPLACE == 'true'
+        if: steps.ci.outputs.publish == 'true' && vars.PUBLISH_MARKETPLACE == 'true'
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "dist-extension/$VSIX"
 
       - name: Publish to Open VSX
-        if: steps.gate.outputs.publish == 'true' && vars.PUBLISH_OPENVSX == 'true'
+        if: steps.ci.outputs.publish == 'true' && vars.PUBLISH_OPENVSX == 'true'
         run: npx --yes ovsx@1.4.0 publish "dist-extension/$VSIX" --trusted-publishing
