@@ -192,10 +192,13 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 
 ### Continuous Integration
 
-`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main` and `dev`:
 
-- **checks**: `typecheck`, `lint`, `fmt:check`, `test:integration`, `build:web`
-- **extension**: `test:extension` under `xvfb-run` (packages the `.vsix` and runs the VS Code host tests), then uploads the `.vsix` as a build artifact
+- **changes**: decides whether anything besides documentation changed. Docs-only means Markdown files (except `extension/README.md` and `extension/CHANGELOG.md`, which ship in the `.vsix`), `docs/`, `LICENSE`, `.claude/` and `.agents/`; everything else, workflow files included, is code.
+- **docs**: for docs-only changes only, `fmt:check` (Oxfmt formats Markdown too) and the integration test that keeps the `.claude/` and `.agents/` skill copies identical
+- **checks**: `typecheck`, `lint`, `fmt:check`, `test:integration`, `build:web` (skipped for docs-only changes)
+- **extension**: `test:extension` under `xvfb-run` (packages the `.vsix` and runs the VS Code host tests), then uploads the `.vsix` as a build artifact (skipped for docs-only changes)
+- **ci-ok** (shown as **CI result**): always runs and fails only when a job above failed or was cancelled; a skipped job counts as passed. Mark this one check as required in a branch ruleset, not `docs`, `checks` or `extension`, one of which is always skipped.
 
 ### Automated Hooks
 

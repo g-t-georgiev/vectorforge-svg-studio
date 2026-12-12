@@ -1,3 +1,8 @@
+# Docs-only changes skip the expensive jobs: `changes` decides whether a pull request
+# or push touches anything besides documentation; `checks` and `extension` run only
+# when it does, and the light `docs` job only when it does not. `ci-ok` always runs and fails only when a job it needs failed or was
+# cancelled (a skipped job is fine), so it is the one check to mark as required in
+# branch protection or a ruleset; the other jobs may be skipped and must not be required.
 name: CI
 
 on:
@@ -13,8 +18,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Docs-only: Markdown files (except extension/README.md and extension/CHANGELOG.md,
+      # which ship in the .vsix and are checked by packaging), docs/, LICENSE, .claude/
+      # and .agents/. Anything else, including workflow edits, counts as code. A push
+      # without a usable `before` commit (a new branch, or a force push that dropped it)
+      # and an empty diff count as code too.
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          range=""
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE...$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ] \
+            && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$GITHUB_SHA"
+          fi
+          files=""
+          if [ -n "$range" ]; then
+            files=$(git diff --name-only --no-renames "$range")
+          fi
+          code=false
+          if [ -z "$files" ]; then
+            code=true
+          fi
+          while IFS= read -r file; do
+            case "$file" in
+              "") ;;
+              extension/README.md | extension/CHANGELOG.md) code=true ;;
+              *.md | docs/* | LICENSE | .claude/* | .agents/*) ;;
+              *) code=true ;;
+            esac
+          done <<< "$files"
+          echo "Range: ${range:-none}"
+          printf 'Changed files:\n%s\n' "${files:-(none)}"
+          echo "code=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  # Docs-only changes still get the checks that read documentation: Oxfmt formats
+  # Markdown and .claude/ JSON, and an integration test keeps the .claude/ and .agents/
+  # copies of the extension skill identical. Code changes run both in `checks`.
+  docs:
+    name: Docs format + skill mirror
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+      - run: bun run fmt:check
+      - run: bun run test:integration tests/integration/extensionBuild.integration.test.ts
+
   checks:
     name: Typecheck, lint, format, tests, web build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,6 +122,8 @@ jobs:
 
   extension:
     name: Extension package + VS Code host tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,3 +148,19 @@ jobs:
           name: vsix
           path: dist-extension/*.vsix
           if-no-files-found: error
+
+  ci-ok:
+    name: CI result
+    needs: [changes, docs, checks, extension]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a needed job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          exit 1
+      - run: echo "All needed jobs succeeded or were skipped."
