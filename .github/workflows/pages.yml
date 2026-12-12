@@ -5,7 +5,9 @@ name: Pages
 #
 # The github-pages environment only accepts deployments from main, so a push to any other
 # branch, and a branch deletion (which runs on the default branch, dev), dispatches this
-# workflow on main, which then rebuilds the whole site.
+# workflow on main, which then rebuilds the whole site. Branch builds are cached by commit
+# (.pages-cache, persisted with actions/cache), so only branches whose commit changed are
+# built again; the rest are copied from the cache.
 on:
   push:
     branches: ['**']
@@ -32,7 +34,7 @@ jobs:
     if: github.ref_name == 'main' && github.event_name != 'delete'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Each run rebuilds every branch, so only the newest run matters.
+    # Each run produces the whole site, so only the newest run matters.
     concurrency:
       group: pages-build
       cancel-in-progress: true
@@ -53,10 +55,30 @@ jobs:
       - name: Fetch all branches
         run: git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
 
+      # Cache entries are immutable, so every run saves a new one under its own key and
+      # the next run restores the newest by prefix. The script prunes builds of commits
+      # no branch points at any more before the save; GitHub evicts old entries by itself.
+      - name: Restore cached branch builds
+        uses: actions/cache/restore@v6
+        with:
+          path: .pages-cache
+          key: pages-builds-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pages-builds-
+
       - name: Build the site
         run: bun run scripts/pages/build-site.ts
         env:
           SITE_DIR: _site
+          PAGES_CACHE_DIR: .pages-cache
+
+      # Also after a failed site build (e.g. main failed but other branches built), so the
+      # successful builds are kept; failed builds are never written to the cache.
+      - name: Save branch builds
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: .pages-cache
+          key: pages-builds-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/configure-pages@v6
 
