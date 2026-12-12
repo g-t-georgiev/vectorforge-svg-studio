@@ -4,6 +4,7 @@ import vscodeIgnoreRaw from '../../extension/.vscodeignore?raw';
 import packageJsonRaw from '../../extension/package.json?raw';
 import readmeRaw from '../../extension/README.md?raw';
 import extensionTsRaw from '../../extension/src/extension.ts?raw';
+import documentSyncTsRaw from '../../extension/src/documentSync.ts?raw';
 import optimizerTsRaw from '../../extension/src/optimizer.ts?raw';
 import protocolTsRaw from '../../extension/src/shared/protocol.ts?raw';
 import providerTsRaw from '../../extension/src/svgEditorProvider.ts?raw';
@@ -51,8 +52,16 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     language: 'typescript',
     category: 'extension-host',
     summary:
-      'CustomTextEditorProvider with nonce CSP, localResourceRoots and an ordered WorkspaceEdit queue.',
+      'CustomTextEditorProvider with nonce CSP, localResourceRoots and typed webview messaging.',
     content: providerTsRaw,
+  },
+  {
+    path: 'src/documentSync.ts',
+    language: 'typescript',
+    category: 'extension-host',
+    summary:
+      'Ordered WorkspaceEdit queue: webview TextChanges become minimal range edits on the TextDocument.',
+    content: documentSyncTsRaw,
   },
   {
     path: 'src/optimizer.ts',

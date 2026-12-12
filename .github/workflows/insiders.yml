@@ -1,0 +1,45 @@
+# Early warning: runs the extension host tests against VS Code Insiders, so API or
+# behaviour changes show up before they reach stable. Advisory only: it never runs on
+# pull requests and the job may fail without failing the run, so it cannot block a merge.
+name: VS Code Insiders
+
+on:
+  schedule:
+    # Mondays 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insiders-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  insiders:
+    name: Extension host tests (VS Code Insiders, advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      # Vite+ tooling needs Node >= 22.18
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Reads the Bun version from "packageManager" in package.json
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      # No cache for .vscode-test/: Insiders ships daily and @vscode/test-electron replaces an
+      # outdated download anyway, so a cached copy would almost never be reused.
+      # Linux runners have no display, so VS Code runs under a virtual X server.
+      - run: xvfb-run -a bun run test:extension:insiders

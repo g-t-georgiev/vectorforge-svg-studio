@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // Runs the bundled tests inside a downloaded VS Code (Extension Development Host).
-// `bun run test:extension` builds the extension and the tests first.
+// `bun run test:extension` builds the extension and the tests first and runs them in VS Code
+// stable; `bun run test:extension:insiders` runs the same config against Insiders
+// (`--code-version insiders`).
 export default defineConfig({
   label: 'extensionHost',
   // Globs are resolved relative to this file.
