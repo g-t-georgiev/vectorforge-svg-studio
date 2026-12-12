@@ -57,33 +57,48 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function networkFirstPage(request) {
+// The page itself: the scope root or index.html, with any query. Only its response may
+// replace the cached index (navigating to an icon or a 404 must not).
+function isAppPage(url) {
+  return url.origin + url.pathname === self.registration.scope || url.origin + url.pathname === INDEX;
+}
+
+// Cache writes go through event.waitUntil: the browser may stop the worker as soon as the
+// response is delivered, and a write that was not waited for is lost.
+async function networkFirstPage(event, url) {
   try {
-    const response = await fetch(request);
-    if (response.ok) (await caches.open(SHELL)).put(INDEX, response.clone());
+    const response = await fetch(event.request);
+    if (response.ok && isAppPage(url)) {
+      event.waitUntil(caches.open(SHELL).then((cache) => cache.put(INDEX, response.clone())));
+    }
     return response;
   } catch {
     return (await caches.match(INDEX)) ?? Response.error();
   }
 }
 
-async function cacheFirst(request) {
+async function cacheFirst(event) {
+  const { request } = event;
   const cached = await caches.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) (await caches.open(RUNTIME)).put(request, response.clone());
+  if (response.ok) {
+    event.waitUntil(caches.open(RUNTIME).then((cache) => cache.put(request, response.clone())));
+  }
   return response;
 }
 
-async function staleWhileRevalidate(request) {
+async function staleWhileRevalidate(event) {
+  const { request } = event;
   const cache = await caches.open(FONTS);
   const cached = await cache.match(request);
   const refresh = fetch(request)
-    .then((response) => {
-      if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
+    .then(async (response) => {
+      if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
       return response;
     })
     .catch(() => cached);
+  event.waitUntil(refresh);
   return cached ?? refresh;
 }
 
@@ -92,11 +107,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (request.mode === 'navigate' && url.href.startsWith(self.registration.scope)) {
-    event.respondWith(networkFirstPage(request));
+    event.respondWith(networkFirstPage(event, url));
   } else if (url.origin === self.location.origin && url.href.startsWith(self.registration.scope)) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirst(event));
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(staleWhileRevalidate(event));
   }
 });
 `;
