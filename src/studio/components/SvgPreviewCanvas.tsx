@@ -12,10 +12,21 @@ import {
   Square,
   Type,
   Blend,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  DEFAULT_PNG_EXPORT_SCALE,
+  isPngExportScale,
+  PNG_EXPORT_SCALES,
+  pngExportName,
+  pngExportSize,
+  svgIntrinsicSize,
+  type PngExportScale,
+} from '../../shared/pngExport';
 import type { BooleanOperation } from '../../shared/svgBooleans';
+import { analyzeSvgMetrics } from '../../shared/svgOptimizer';
 import { ensureSvgNamespaces } from '../../shared/svgPreview';
 import type { ElementGesture } from '../../shared/svgTransform';
 import type { PreviewBackground, SvgMetrics } from '../../shared/types';
@@ -93,6 +104,9 @@ const BG_OPTIONS: Array<{ id: PreviewBackground; label: string }> = [
   { id: 'blueprint', label: 'Grid' },
 ];
 
+/** The last PNG scale chosen, kept while the studio is open (also across documents). */
+let lastPngScale: PngExportScale = DEFAULT_PNG_EXPORT_SCALE;
+
 export function SvgPreviewCanvas({
   svg,
   filename,
@@ -125,6 +139,8 @@ export function SvgPreviewCanvas({
   const [selectionBox, setSelectionBox] = useState<{ width: number; height: number } | null>(null);
   const [bg, setBg] = useState<PreviewBackground>('checker');
   const [showBounds, setShowBounds] = useState(true);
+  const [pngScale, setPngScale] = useState<PngExportScale>(lastPngScale);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (metrics.valid) {
@@ -154,35 +170,58 @@ export function SvgPreviewCanvas({
     });
   };
 
+  const choosePngScale = (value: number) => {
+    if (!isPngExportScale(value)) return;
+    lastPngScale = value;
+    setPngScale(value);
+  };
+
   const handleExportPng = () => {
+    const chosen = pngScale;
+    setExportNotice(null);
     const blob = new Blob([ensureSvgNamespaces(lastValidSvg)], {
       type: 'image/svg+xml;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);
     const img = new Image();
-    img.onload = () => {
-      const naturalW = img.naturalWidth || 512;
-      const naturalH = img.naturalHeight || 512;
-      // 2x export; tiny icons are upscaled so the longer side is at least 240px.
-      // A single factor for both sides keeps the aspect ratio.
-      const scale = 2 * Math.max(1, 240 / Math.max(naturalW, naturalH));
-      const w = Math.round(naturalW * scale);
-      const h = Math.round(naturalH * scale);
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(img, 0, 0, w, h);
-        canvas.toBlob((pngBlob) => {
-          if (!pngBlob) return;
-          void host.exportFile({
-            data: pngBlob,
-            suggestedName: filename.replace(/\.svg$/i, '') + '@2x.png',
-          });
-        }, 'image/png');
-      }
+    img.onerror = () => {
       URL.revokeObjectURL(url);
+      setExportNotice('PNG export failed: the SVG could not be rendered as an image.');
+    };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const { metrics: exported } = analyzeSvgMetrics(lastValidSvg);
+      const intrinsic = svgIntrinsicSize(exported.width, exported.height, exported.viewBox) ?? {
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      };
+      const size = pngExportSize(intrinsic.width, intrinsic.height, chosen);
+      const canvas = document.createElement('canvas');
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        setExportNotice(`PNG export failed: no canvas of ${size.width}×${size.height} px.`);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, size.width, size.height);
+      canvas.toBlob((pngBlob) => {
+        if (!pngBlob) {
+          setExportNotice(
+            `PNG export failed: the browser could not encode ${size.width}×${size.height} px.`,
+          );
+          return;
+        }
+        if (size.clamped) {
+          setExportNotice(
+            `${chosen}x would exceed the canvas limit, so the PNG was saved at ${size.width}×${size.height} px (${size.scale.toFixed(2)}x).`,
+          );
+        }
+        void host.exportFile({
+          data: pngBlob,
+          suggestedName: pngExportName(filename, chosen, size),
+        });
+      }, 'image/png');
     };
     img.src = url;
   };
@@ -284,15 +323,32 @@ export function SvgPreviewCanvas({
 
           <span className="w-px h-4 bg-vf-control-border mx-1" aria-hidden="true" />
 
-          <button
-            type="button"
-            onClick={handleExportPng}
-            title="Export PNG at 2x"
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span className="hidden @2xl:inline">PNG 2x</span>
-          </button>
+          <div className="inline-flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={handleExportPng}
+              title={`Export PNG at ${pngScale}x`}
+              className="inline-flex items-center gap-1 pl-2 pr-1 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded-l whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span className="hidden @2xl:inline">PNG</span>
+            </button>
+            <label>
+              <span className="sr-only">PNG export scale</span>
+              <select
+                value={pngScale}
+                onChange={(e) => choosePngScale(Number(e.target.value))}
+                title="PNG export scale"
+                className="h-6 pl-1 pr-0.5 text-[11px] font-mono tabular-nums rounded border border-vf-control-border bg-vf-input text-vf-fg cursor-pointer"
+              >
+                {PNG_EXPORT_SCALES.map((value) => (
+                  <option key={value} value={value}>
+                    {value}x
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <button
             type="button"
             onClick={handleDownloadSvg}
@@ -310,6 +366,24 @@ export function SvgPreviewCanvas({
         <div className="shrink-0 px-3 py-1.5 bg-vf-warning/10 border-b border-vf-warning/30 text-vf-warning text-xs flex items-center gap-2">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>Showing last valid SVG frame while XML syntax error is resolved.</span>
+        </div>
+      )}
+
+      {exportNotice && (
+        <div
+          role="status"
+          className="shrink-0 px-3 py-1.5 bg-vf-warning/10 border-b border-vf-warning/30 text-vf-warning text-xs flex items-center gap-2"
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span className="flex-1 min-w-0">{exportNotice}</span>
+          <button
+            type="button"
+            onClick={() => setExportNotice(null)}
+            aria-label="Dismiss"
+            className="p-0.5 rounded hover:bg-vf-hover cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
