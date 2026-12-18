@@ -158,6 +158,8 @@ jobs:
           name: vsix
           path: dist-extension/*.vsix
           if-no-files-found: error
+          # Artifacts are only kept for debugging failed runs.
+          retention-days: 2
 
   ci-ok:
     name: CI result

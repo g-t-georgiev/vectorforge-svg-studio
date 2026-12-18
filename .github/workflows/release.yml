@@ -181,6 +181,8 @@ jobs:
           name: vsix
           path: dist-extension/${{ env.VSIX }}
           if-no-files-found: error
+          # Artifacts are only kept for debugging failed runs.
+          retention-days: 2
 
   marketplace:
     name: Publish to the VS Code Marketplace
@@ -351,6 +353,8 @@ jobs:
           name: vsix-prerelease
           path: dist-extension/${{ env.VSIX }}
           if-no-files-found: error
+          # Artifacts are only kept for debugging failed runs.
+          retention-days: 2
 
   prerelease-marketplace:
     name: Publish the pre-release to the VS Code Marketplace
