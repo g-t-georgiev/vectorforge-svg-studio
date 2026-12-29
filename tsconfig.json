@@ -1,23 +1,21 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "strict": true,
-    "experimentalDecorators": true,
-    "useDefineForClassFields": false,
-    "module": "ESNext",
-    "types": ["vite/client"],
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "isolatedModules": true,
-    "moduleDetection": "force",
-    "allowJs": true,
-    "jsx": "react-jsx",
-    "paths": {
-      "@/*": ["./*"]
-    },
-    "allowImportingTsExtensions": true,
-    "noEmit": true
+    "types": ["node"],
+    "outDir": "node_modules/.cache/tsc/root"
   },
-  "exclude": ["dist", "dist-extension", "extension/src/test"]
+  // The root project is the repo tooling (Vite+ config, template machinery); every other
+  // environment has its own project, and `tsc -b` (in `bun run check`) checks them all.
+  "include": ["*.config.ts", "extension/*.config.ts", "template/**/*.ts"],
+  "references": [
+    { "path": "src/shared" },
+    { "path": "src/studio" },
+    { "path": "src/web" }, // module:web
+    { "path": "src/server" },
+    { "path": "extension/src" },
+    { "path": "extension/webview" }, // module:webview
+    { "path": "extension/test" },
+    { "path": "scripts" },
+    { "path": "tests" }
+  ]
 }

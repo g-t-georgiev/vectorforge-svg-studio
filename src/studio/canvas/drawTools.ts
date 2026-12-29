@@ -2,9 +2,9 @@
  * Geometry for the drawing tools, in the user space of the element the new shape goes
  * into. Pure functions, so the canvas only translates pointer positions.
  */
-import { formatNumber } from '../../shared/svgNumber';
+import { formatNumber } from "../../shared/svgNumber";
 
-export type DrawTool = 'select' | 'rect' | 'ellipse' | 'line' | 'pen' | 'text' | 'gradient';
+export type DrawTool = "select" | "rect" | "ellipse" | "line" | "pen" | "text" | "gradient";
 
 export interface Point {
   x: number;
@@ -12,10 +12,10 @@ export interface Point {
 }
 
 /** Defaults for new shapes; filled shapes get a fill, open strokes a stroke. */
-export const DRAW_FILL = '#60a5fa';
-export const DRAW_STROKE = '#2563eb';
+export const DRAW_FILL = "#60a5fa";
+export const DRAW_STROKE = "#2563eb";
 /** New text: a font every platform has, and a size of about this many screen pixels. */
-export const TEXT_FONT_FAMILY = 'sans-serif';
+export const TEXT_FONT_FAMILY = "sans-serif";
 export const TEXT_SCREEN_PX = 24;
 
 /** A tidy font size (user units) that shows at about TEXT_SCREEN_PX at `scale` px per unit. */
@@ -38,12 +38,12 @@ const f = formatNumber;
  * smaller than `minSize`.
  */
 export function shapeFromDrag(
-  tool: 'rect' | 'ellipse' | 'line',
+  tool: "rect" | "ellipse" | "line",
   a: Point,
   b: Point,
   options: { constrain: boolean; fromCenter: boolean; minSize: number; strokeWidth: number },
 ): NewShape | null {
-  if (tool === 'line') {
+  if (tool === "line") {
     let end = b;
     if (options.constrain) {
       const angle = Math.round(Math.atan2(b.y - a.y, b.x - a.x) / (Math.PI / 4)) * (Math.PI / 4);
@@ -52,15 +52,15 @@ export function shapeFromDrag(
     }
     if (Math.hypot(end.x - a.x, end.y - a.y) < options.minSize) return null;
     return {
-      tag: 'line',
+      tag: "line",
       attrs: {
         x1: f(a.x),
         y1: f(a.y),
         x2: f(end.x),
         y2: f(end.y),
         stroke: DRAW_STROKE,
-        'stroke-width': f(options.strokeWidth),
-        'stroke-linecap': 'round',
+        "stroke-width": f(options.strokeWidth),
+        "stroke-linecap": "round",
       },
     };
   }
@@ -82,19 +82,19 @@ export function shapeFromDrag(
   const height = Math.abs(y2 - y1);
   if (width < options.minSize || height < options.minSize) return null;
 
-  if (tool === 'rect') {
+  if (tool === "rect") {
     return {
-      tag: 'rect',
+      tag: "rect",
       attrs: { x: f(x), y: f(y), width: f(width), height: f(height), fill: DRAW_FILL },
     };
   }
   const cx = x + width / 2;
   const cy = y + height / 2;
   if (f(width) === f(height)) {
-    return { tag: 'circle', attrs: { cx: f(cx), cy: f(cy), r: f(width / 2), fill: DRAW_FILL } };
+    return { tag: "circle", attrs: { cx: f(cx), cy: f(cy), r: f(width / 2), fill: DRAW_FILL } };
   }
   return {
-    tag: 'ellipse',
+    tag: "ellipse",
     attrs: { cx: f(cx), cy: f(cy), rx: f(width / 2), ry: f(height / 2), fill: DRAW_FILL },
   };
 }
@@ -129,15 +129,15 @@ export function penPathData(
   closed: boolean,
   cursor?: Point | null,
 ): string {
-  if (anchors.length === 0) return '';
+  if (anchors.length === 0) return "";
   const parts = [`M${f(anchors[0].p.x)} ${f(anchors[0].p.y)}`];
   for (let i = 1; i < anchors.length; i++) parts.push(segment(anchors[i - 1], anchors[i]));
   if (closed && anchors.length > 2) {
-    parts.push(segment(anchors[anchors.length - 1], anchors[0]), 'Z');
+    parts.push(segment(anchors[anchors.length - 1], anchors[0]), "Z");
   } else if (cursor) {
     parts.push(segment(anchors[anchors.length - 1], { p: cursor, out: null }));
   }
-  return parts.join(' ');
+  return parts.join(" ");
 }
 
 /** Drops anchors that repeat the previous one (the extra clicks of a double-click). */

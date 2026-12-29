@@ -1,15 +1,15 @@
-# Early warning: runs the extension host tests against VS Code Insiders, so API or
-# behaviour changes show up before they reach stable. Advisory only: it never runs on
-# pull requests and the job may fail without failing the run, so it cannot block a merge.
 name: VS Code Insiders
 
+# Early warning: the host tests against VS Code Insiders, so API or behaviour changes show up
+# before they reach stable. Advisory only: it never runs on pull requests, and a failing test
+# leaves a warning on the run and its summary instead of failing it, so it cannot block a merge.
 on:
   schedule:
-    # Mondays 06:00 UTC
-    - cron: '0 6 * * 1'
-  workflow_dispatch:
+    # Mondays 06:00 UTC.
+    - cron: "0 6 * * 1"
   push:
     branches: [dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,26 +20,57 @@ concurrency:
 
 jobs:
   insiders:
-    name: Extension host tests (VS Code Insiders, advisory)
+    name: Host tests (VS Code Insiders, advisory)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
 
-      # Vite+ tooling needs Node >= 22.18
+      # Vite+ needs Node >= 22.18.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      # Reads the Bun version from "packageManager" in package.json
+      # Reads the Bun version from "packageManager" in package.json.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-      # No cache for .vscode-test/: Insiders ships daily and @vscode/test-electron replaces an
-      # outdated download anyway, so a cached copy would almost never be reused.
+      # Insiders is rebuilt about daily: one cache entry per day, starting from the newest
+      # earlier one. The test runner checks the cached build against the latest Insiders and
+      # downloads again only when it is out of date.
+      - name: Date the Insiders cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache VS Code Insiders
+        uses: actions/cache@v6
+        with:
+          path: .vscode-test/vscode-linux-x64-insiders
+          key: vscode-insiders-${{ runner.os }}-${{ steps.day.outputs.day }}
+          restore-keys: vscode-insiders-${{ runner.os }}-
+
       # Linux runners have no display, so VS Code runs under a virtual X server.
-      - run: xvfb-run -a bun run test:extension:insiders
+      - name: Run the host tests on Insiders
+        id: tests
+        continue-on-error: true
+        env:
+          VSCODE_TEST_VERSION: insiders
+        run: xvfb-run -a bun run test:host
+
+      - name: Report the Insiders result
+        if: always()
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          product=$(find .vscode-test/vscode-linux-x64-insiders -path '*/resources/app/product.json' 2>/dev/null | head -n 1)
+          version=$(jq -r '"\(.version) (\(.commit[0:10]))"' "$product" 2>/dev/null || echo "(version unknown)")
+          if [ "$OUTCOME" = "success" ]; then
+            echo "Host tests pass on VS Code Insiders $version." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=VS Code Insiders::Host tests $OUTCOME on VS Code Insiders $version. Stable is unaffected; see the 'Run the host tests on Insiders' step."
+            echo "⚠️ Host tests $OUTCOME on VS Code Insiders $version (advisory)." >> "$GITHUB_STEP_SUMMARY"
+          fi

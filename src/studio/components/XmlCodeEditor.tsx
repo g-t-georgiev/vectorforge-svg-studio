@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { isolateHistory, redo, undo } from '@codemirror/commands';
-import { EditorState } from '@codemirror/state';
-import { EditorView, type ViewUpdate } from '@codemirror/view';
-import { AlertTriangle, Check, Copy, Link, Sparkles } from 'lucide-react';
-import { svgToDataUri } from '../../shared/svgPreview';
-import { diffText, type TextChange } from '../../shared/textChanges';
-import type { SvgValidationError } from '../../shared/types';
-import { externalSync, setLineMarks, studioEditorExtensions } from '../codemirror/studioCodeMirror';
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { isolateHistory, redo, undo } from "@codemirror/commands";
+import { EditorState } from "@codemirror/state";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
+import { AlertTriangle, Check, Copy, Link, Sparkles } from "lucide-react";
+import { svgToDataUri } from "../../shared/svgPreview";
+import { diffText, type TextChange } from "../../shared/textChanges";
+import type { SvgValidationError } from "../../shared/types";
+import { externalSync, setLineMarks, studioEditorExtensions } from "../codemirror/studioCodeMirror";
 
 /** Undo/redo of the editor's history (web host), for shortcuts pressed elsewhere. */
 export interface EditorCommands {
@@ -49,7 +49,7 @@ export function XmlCodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   /** Which copy button last succeeded, for its brief "Copied" state. */
-  const [copied, setCopied] = useState<'xml' | 'dataUri' | null>(null);
+  const [copied, setCopied] = useState<"xml" | "dataUri" | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
@@ -70,7 +70,7 @@ export function XmlCodeEditor({
           const fromHost = update.transactions.some((tr) => tr.annotation(externalSync));
           // Undo/redo put the cursor back where the edit was; that is not a new pick either.
           const fromHistory = update.transactions.some(
-            (tr) => tr.isUserEvent('undo') || tr.isUserEvent('redo'),
+            (tr) => tr.isUserEvent("undo") || tr.isUserEvent("redo"),
           );
           if (update.docChanged) {
             if (!fromHost) {
@@ -131,7 +131,7 @@ export function XmlCodeEditor({
         changes: change,
         // One edit from the canvas or a panel is one undo step, however quickly the next
         // one follows (CodeMirror would otherwise join changes made within 500 ms).
-        annotations: [externalSync.of(true), isolateHistory.of('full')],
+        annotations: [externalSync.of(true), isolateHistory.of("full")],
       });
     }
   }, [value]);
@@ -148,7 +148,7 @@ export function XmlCodeEditor({
     view.dispatch({
       effects: [
         setLineMarks.of({ errorLine, reveal: range }),
-        ...(isNewReveal && range ? [EditorView.scrollIntoView(range.from, { y: 'center' })] : []),
+        ...(isNewReveal && range ? [EditorView.scrollIntoView(range.from, { y: "center" })] : []),
       ],
       ...(isNewReveal && range ? { selection: { anchor: range.from } } : {}),
       // Revealing a selection made elsewhere is not the user picking an element here (it
@@ -158,7 +158,7 @@ export function XmlCodeEditor({
     // documentKey: a fresh editor state starts without marks.
   }, [errorLine, reveal, documentKey]);
 
-  const copyText = async (kind: 'xml' | 'dataUri', text: string) => {
+  const copyText = async (kind: "xml" | "dataUri", text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(kind);
@@ -195,12 +195,12 @@ export function XmlCodeEditor({
           </button>
           <button
             type="button"
-            onClick={() => void copyText('xml', value)}
+            onClick={() => void copyText("xml", value)}
             title="Copy XML"
-            aria-label={copied === 'xml' ? 'XML copied' : 'Copy XML'}
+            aria-label={copied === "xml" ? "XML copied" : "Copy XML"}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {copied === 'xml' ? (
+            {copied === "xml" ? (
               <>
                 <Check className="w-3.5 h-3.5 text-vf-success" />
                 <span className="hidden @md:inline">Copied</span>
@@ -214,12 +214,12 @@ export function XmlCodeEditor({
           </button>
           <button
             type="button"
-            onClick={() => void copyText('dataUri', svgToDataUri(value))}
+            onClick={() => void copyText("dataUri", svgToDataUri(value))}
             title="Copy as data URI (for CSS url() or an img src)"
-            aria-label={copied === 'dataUri' ? 'Data URI copied' : 'Copy as data URI'}
+            aria-label={copied === "dataUri" ? "Data URI copied" : "Copy as data URI"}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {copied === 'dataUri' ? (
+            {copied === "dataUri" ? (
               <>
                 <Check className="w-3.5 h-3.5 text-vf-success" />
                 <span className="hidden @md:inline">Copied</span>

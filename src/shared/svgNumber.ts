@@ -1,7 +1,7 @@
 /** Formats a coordinate for writing back into SVG: at most 3 decimals, no trailing zeros. */
 export function formatNumber(value: number): string {
   const rounded = Math.round(value * 1000) / 1000;
-  if (Object.is(rounded, -0) || rounded === 0) return '0';
+  if (Object.is(rounded, -0) || rounded === 0) return "0";
   return String(rounded);
 }
 

@@ -12,10 +12,10 @@
  * Cache names include the worker's scope: GitHub Pages serves every branch build from the
  * same origin, and each one must only clean up its own caches.
  */
-import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import type { Plugin } from 'vite';
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite-plus";
 
 function listFiles(dir: string, base = dir): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -23,7 +23,7 @@ function listFiles(dir: string, base = dir): string[] {
     const full = path.join(dir, entry.name);
     return entry.isDirectory()
       ? listFiles(full, base)
-      : [path.relative(base, full).split(path.sep).join('/')];
+      : [path.relative(base, full).split(path.sep).join("/")];
   });
 }
 
@@ -118,36 +118,36 @@ self.addEventListener('fetch', (event) => {
 }
 
 export function serviceWorker(): Plugin {
-  let publicDir = '';
+  let publicDir = "";
   return {
-    name: 'vectorforge-service-worker',
-    apply: 'build',
+    name: "vectorforge-service-worker",
+    apply: "build",
     // After Vite's HTML plugin, so index.html is already part of the bundle.
-    enforce: 'post',
+    enforce: "post",
     configResolved(config) {
       publicDir = config.publicDir;
     },
     generateBundle(_options, bundle) {
       // Only the web app build (the one with an index.html) gets a worker.
-      if (!bundle['index.html']) return;
-      const hash = createHash('sha256');
+      if (!bundle["index.html"]) return;
+      const hash = createHash("sha256");
       const files = new Set<string>();
       for (const [fileName, output] of Object.entries(bundle)) {
-        if (fileName.endsWith('.map')) continue;
+        if (fileName.endsWith(".map")) continue;
         files.add(fileName);
         hash.update(fileName);
-        hash.update(output.type === 'chunk' ? output.code : output.source);
+        hash.update(output.type === "chunk" ? output.code : output.source);
       }
       for (const file of listFiles(publicDir)) {
         files.add(file);
         hash.update(file);
         hash.update(fs.readFileSync(path.join(publicDir, file)));
       }
-      const precache = ['./', ...[...files].sort()];
+      const precache = ["./", ...[...files].sort()];
       this.emitFile({
-        type: 'asset',
-        fileName: 'sw.js',
-        source: workerSource(precache, hash.digest('hex').slice(0, 12)),
+        type: "asset",
+        fileName: "sw.js",
+        source: workerSource(precache, hash.digest("hex").slice(0, 12)),
       });
     },
   };

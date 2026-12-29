@@ -5,8 +5,8 @@
  * into the host page. This replaces regex sanitizing, which could be bypassed.
  */
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const XLINK_NS = 'http://www.w3.org/1999/xlink';
+const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
 
 /**
  * An <img> parses SVG as strict XML, so a root <svg> without xmlns (fine when inlined
@@ -14,7 +14,7 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink';
  */
 export function ensureSvgNamespaces(svg: string): string {
   return svg.replace(/<svg\b([^>]*)>/i, (full: string, attrs: string) => {
-    let extra = '';
+    let extra = "";
     if (!/\sxmlns\s*=/.test(attrs)) extra += ` xmlns="${SVG_NS}"`;
     if (/\bxlink:/.test(svg) && !/\sxmlns:xlink\s*=/.test(attrs)) {
       extra += ` xmlns:xlink="${XLINK_NS}"`;

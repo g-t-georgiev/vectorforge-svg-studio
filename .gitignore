@@ -2,24 +2,24 @@
 node_modules/
 
 # Build output
-build/
 dist/
 dist-extension/
-extension/dist/
+*.vsix
+
+# Pages site (scripts/pages/build-site.ts)
 _site/
-.pages-work/
 .pages-cache/
+.pages-work/
 
 # Tests and coverage
 coverage/
 test-results/
 .vscode-test/
-extension/src/test/fixtures/explorer-scratch/
 
 # Git hooks installed by Vite+ (vp hooks enable)
 .vite-hooks/_/
 
-# Environment (.env.example documents the variables)
+# Environment
 .env*
 !.env.example
 
@@ -30,6 +30,13 @@ extension/src/test/fixtures/explorer-scratch/
 .DS_Store
 Thumbs.db
 
-# Agent tools: local preview servers and personal settings
+# Editor: only the shared launch and task configs
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Agent tools: local preview servers, personal settings and worktrees
 .claude/launch.json
 .claude/settings.local.json
+.claude/worktrees/

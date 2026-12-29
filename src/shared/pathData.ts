@@ -2,7 +2,7 @@
  * Path data (`d`) parsing, affine scale/translate and serialization. Commands keep their
  * absolute/relative form; implicit repeats are written out explicitly on serialize.
  */
-import { formatNumber } from './svgNumber.ts';
+import { formatNumber } from "./svgNumber.ts";
 
 export interface PathSegment {
   /** Command letter as written (case = absolute/relative). */
@@ -49,18 +49,18 @@ export function parsePathData(d: string): PathSegment[] | null {
       if (!(lower in ARG_COUNTS) || args.length > 0) return null;
       command = ch;
       i++;
-      if (lower === 'z') {
+      if (lower === "z") {
         segments.push({ command, args: [] });
       }
       continue;
     }
 
-    if (command === null || command.toLowerCase() === 'z') return null;
+    if (command === null || command.toLowerCase() === "z") return null;
     const lower = command.toLowerCase();
 
     // Arc flags are single 0/1 characters and may be written without separators.
-    if (lower === 'a' && (args.length === 3 || args.length === 4)) {
-      if (ch !== '0' && ch !== '1') return null;
+    if (lower === "a" && (args.length === 3 || args.length === 4)) {
+      if (ch !== "0" && ch !== "1") return null;
       args.push(Number(ch));
       spans.push([i, i + 1]);
       i++;
@@ -78,7 +78,7 @@ export function parsePathData(d: string): PathSegment[] | null {
       args = [];
       spans = [];
       // Extra coordinate pairs after a moveto are implicit linetos.
-      if (lower === 'm') command = command === 'm' ? 'l' : 'L';
+      if (lower === "m") command = command === "m" ? "l" : "L";
     }
   }
 
@@ -88,9 +88,9 @@ export function parsePathData(d: string): PathSegment[] | null {
 export function serializePathData(segments: readonly PathSegment[]): string {
   return segments
     .map((seg) =>
-      seg.args.length === 0 ? seg.command : `${seg.command}${seg.args.map(formatNumber).join(' ')}`,
+      seg.args.length === 0 ? seg.command : `${seg.command}${seg.args.map(formatNumber).join(" ")}`,
     )
-    .join(' ');
+    .join(" ");
 }
 
 /**
@@ -115,16 +115,16 @@ export function scalePathData(
     const Y = (y: number) => sy * y + (absolute ? ty : 0);
 
     switch (lower) {
-      case 'z':
+      case "z":
         out.push({ command, args: [] });
         break;
-      case 'h':
+      case "h":
         out.push({ command, args: [X(args[0])] });
         break;
-      case 'v':
+      case "v":
         out.push({ command, args: [Y(args[0])] });
         break;
-      case 'a': {
+      case "a": {
         const [rx, ry, rotation, large, sweep, x, y] = args;
         if (rotation % 180 !== 0 && Math.abs(sx) !== Math.abs(sy)) return null;
         const flipped = sx * sy < 0;
@@ -191,8 +191,8 @@ export function patchNumbers(
   let out = text;
   for (const r of [...replacements].sort((a, b) => b.from - a.from)) {
     let insert = r.text;
-    const prev = out[r.from - 1] ?? '';
-    const nextCh = out[r.to] ?? '';
+    const prev = out[r.from - 1] ?? "";
+    const nextCh = out[r.to] ?? "";
     if (/[0-9.eE]/.test(prev) && !/^[-+]/.test(insert)) insert = ` ${insert}`;
     else if (/[0-9.eE]/.test(prev) && /^[-+]/.test(insert) && /[eE]/.test(prev))
       insert = ` ${insert}`;

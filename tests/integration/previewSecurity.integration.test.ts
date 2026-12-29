@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { optimizeSvgSource } from '../../extension/src/optimizer';
-import { ensureSvgNamespaces, svgToDataUri } from '../../src/shared/svgPreview';
+import { describe, expect, it } from "vite-plus/test";
+import { optimizeSvgSource } from "../../extension/src/optimizer";
+import { ensureSvgNamespaces, svgToDataUri } from "../../src/shared/svgPreview";
 
 const EXT_SETTINGS = {
   removeComments: true,
@@ -11,8 +11,8 @@ const EXT_SETTINGS = {
   preferViewBox: true,
 };
 
-describe('Isolated <img> preview', () => {
-  it('adds missing svg/xlink namespaces so <img> can parse the document', () => {
+describe("Isolated <img> preview", () => {
+  it("adds missing svg/xlink namespaces so <img> can parse the document", () => {
     const out = ensureSvgNamespaces('<svg viewBox="0 0 1 1"><use xlink:href="#a"/></svg>');
     expect(out).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(out).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
@@ -20,38 +20,38 @@ describe('Isolated <img> preview', () => {
     expect(ensureSvgNamespaces(untouched)).toBe(untouched);
   });
 
-  it('encodes markup into a data URI', () => {
-    expect(svgToDataUri('<svg/>')).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+  it("encodes markup into a data URI", () => {
+    expect(svgToDataUri("<svg/>")).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
   });
 
-  it('makes a data URI that survives CSS url() and round-trips to the markup', () => {
+  it("makes a data URI that survives CSS url() and round-trips to the markup", () => {
     const svg = `<svg viewBox="0 0 2 2"><text font-family="'A B'">(x) é #1 100%</text></svg>`;
     const uri = svgToDataUri(svg);
-    const payload = uri.slice('data:image/svg+xml;charset=utf-8,'.length);
+    const payload = uri.slice("data:image/svg+xml;charset=utf-8,".length);
     // Nothing that ends url(...), url('...') or url("...") early, and a single line.
     expect(payload).not.toMatch(/['"()\s\\]/);
-    expect(payload).toContain('%27A%20B%27');
-    expect(payload).toContain('%28x%29');
+    expect(payload).toContain("%27A%20B%27");
+    expect(payload).toContain("%28x%29");
     expect(decodeURIComponent(payload)).toBe(ensureSvgNamespaces(svg));
   });
 
-  it('keeps line breaks of the markup encoded instead of raw', () => {
-    const uri = svgToDataUri('<svg>\n  <rect/>\r\n</svg>');
+  it("keeps line breaks of the markup encoded instead of raw", () => {
+    const uri = svgToDataUri("<svg>\n  <rect/>\r\n</svg>");
     expect(uri).not.toMatch(/[\r\n]/);
-    expect(decodeURIComponent(uri.split(',')[1])).toContain('\n  <rect/>\r\n');
+    expect(decodeURIComponent(uri.split(",")[1])).toContain("\n  <rect/>\r\n");
   });
 });
 
-describe('Extension optimizer (shared AST engine)', () => {
-  it('removes an Inkscape namedview that has children without leaving orphan tags', () => {
+describe("Extension optimizer (shared AST engine)", () => {
+  it("removes an Inkscape namedview that has children without leaving orphan tags", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="s" xmlns:inkscape="i" viewBox="0 0 1 1" width="10" height="10"><sodipodi:namedview id="n"><inkscape:grid id="g"/></sodipodi:namedview><rect width="1" height="1"/></svg>`;
     const result = optimizeSvgSource(svg, EXT_SETTINGS);
     expect(result.valid).toBe(true);
-    expect(result.optimizedSvg).not.toContain('namedview');
+    expect(result.optimizedSvg).not.toContain("namedview");
     expect(result.optimizedSvg).not.toMatch(/\swidth="10"|\sheight="10"/);
   });
 
-  it('does not round unrelated attributes such as data-x', () => {
+  it("does not round unrelated attributes such as data-x", () => {
     const result = optimizeSvgSource(
       `<svg viewBox="0 0 9 9"><rect data-x="1.23456" x="1.23456"/></svg>`,
       EXT_SETTINGS,
@@ -60,19 +60,19 @@ describe('Extension optimizer (shared AST engine)', () => {
     expect(result.optimizedSvg).toContain('x="1.23"');
   });
 
-  it('keeps spaces between tspans', () => {
+  it("keeps spaces between tspans", () => {
     const result = optimizeSvgSource(
       `<svg viewBox="0 0 9 9"><text><tspan>Hello</tspan> <tspan>World</tspan></text></svg>`,
       EXT_SETTINGS,
     );
-    expect(result.optimizedSvg).toContain('<tspan>Hello</tspan> <tspan>World</tspan>');
+    expect(result.optimizedSvg).toContain("<tspan>Hello</tspan> <tspan>World</tspan>");
   });
 
-  it('refuses to rewrite malformed XML', () => {
-    const broken = '<svg><g></svg>';
+  it("refuses to rewrite malformed XML", () => {
+    const broken = "<svg><g></svg>";
     const result = optimizeSvgSource(broken, EXT_SETTINGS);
     expect(result.valid).toBe(false);
-    expect(result.error).toContain('Mismatched closing tag');
+    expect(result.error).toContain("Mismatched closing tag");
     expect(result.optimizedSvg).toBe(broken);
   });
 });

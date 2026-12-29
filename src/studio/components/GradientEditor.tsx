@@ -1,14 +1,14 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { Plus, X } from 'lucide-react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { Plus, X } from "lucide-react";
 import {
   gradientCss,
   type GradientKind,
   type PaintProperty,
   type ResolvedGradient,
-} from '../../shared/svgGradients';
-import { formatNumber } from '../../shared/svgNumber';
-import type { SvgElementNode } from '../../shared/types';
-import { DraftInput } from './PropertiesPanel';
+} from "../../shared/svgGradients";
+import { formatNumber } from "../../shared/svgNumber";
+import type { SvgElementNode } from "../../shared/types";
+import { DraftInput } from "./PropertiesPanel";
 
 /** What the panels need to show and edit the document's gradients. */
 export interface GradientActions {
@@ -39,11 +39,11 @@ const percent = (fraction: number) => formatNumber(Math.round(fraction * 1000) /
 
 /** Parses "40", "40%" or "0.4" (a value below 1 without %) as a fraction. */
 function parsePercent(text: string): number | null {
-  const v = text.trim().replace(/%$/, '');
-  if (v === '') return null;
+  const v = text.trim().replace(/%$/, "");
+  if (v === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  return Math.min(1, Math.max(0, text.includes('%') || n > 1 ? n / 100 : n));
+  return Math.min(1, Math.max(0, text.includes("%") || n > 1 ? n / 100 : n));
 }
 
 /** One color input whose picker changes are coalesced into one edit. */
@@ -60,7 +60,7 @@ function StopColor({ color, onCommit }: { color: string; onCommit: (next: string
       <input
         type="color"
         aria-label="Stop color"
-        value={hex ?? '#000000'}
+        value={hex ?? "#000000"}
         onChange={(e) => {
           const next = e.target.value;
           window.clearTimeout(timer.current);
@@ -106,7 +106,7 @@ export function GradientEditor({
         <span className="font-mono text-vf-accent-text truncate">#{gradient.domId}</span>
         <span className="ml-auto shrink-0 text-vf-subtle">
           {gradient.kind}
-          {users > 1 ? ` · used by ${users}` : ''}
+          {users > 1 ? ` · used by ${users}` : ""}
         </span>
       </div>
       <div
@@ -129,7 +129,7 @@ export function GradientEditor({
       </div>
       {borrowed && (
         <p className="text-[10px] leading-snug text-vf-subtle">
-          The stops belong to #{gradient.stopsOwner!.attributes.id ?? 'another gradient'}; editing
+          The stops belong to #{gradient.stopsOwner!.attributes.id ?? "another gradient"}; editing
           them changes every gradient built on it.
         </p>
       )}

@@ -12,10 +12,10 @@ import {
   type GradientNodeLike,
   type PaintProperty,
   type ResolvedGradient,
-} from '../../shared/svgGradients';
-import { SOURCE_ID_ATTR, SVG_NS } from './sanitizeSvg';
+} from "../../shared/svgGradients";
+import { SOURCE_ID_ATTR, SVG_NS } from "./sanitizeSvg";
 
-export type GradientHandleKey = 'start' | 'end' | 'center' | 'radius' | 'focal';
+export type GradientHandleKey = "start" | "end" | "center" | "radius" | "focal";
 
 interface Point {
   x: number;
@@ -25,7 +25,7 @@ interface Point {
 /** A live element as the shared gradient reader sees it (ids are source ids). */
 function toNodeLike(el: Element): GradientNodeLike {
   return {
-    id: el.getAttribute(SOURCE_ID_ATTR) ?? '',
+    id: el.getAttribute(SOURCE_ID_ATTR) ?? "",
     tag: el.localName,
     attributes: Object.fromEntries(Array.from(el.attributes, (a) => [a.name, a.value])),
     children: Array.from(el.children, toNodeLike),
@@ -49,15 +49,15 @@ export function gradientTarget(el: SVGGraphicsElement, root: ShadowRoot): Gradie
     const found = root.getElementById(id);
     return found ? toNodeLike(found) : null;
   };
-  for (const prop of ['fill', 'stroke'] as const) {
+  for (const prop of ["fill", "stroke"] as const) {
     const ref = paintReference(style.getPropertyValue(prop));
     const gradient = ref ? resolveGradient(byId, ref) : null;
     if (gradient) return { el, prop, gradient, gradientEl: root.getElementById(ref!) };
   }
   // No gradient: a drag paints the fill, or the stroke of an unfilled outline.
-  const fill = style.getPropertyValue('fill').trim();
-  const stroke = style.getPropertyValue('stroke').trim();
-  const prop = fill === 'none' && stroke !== '' && stroke !== 'none' ? 'stroke' : 'fill';
+  const fill = style.getPropertyValue("fill").trim();
+  const stroke = style.getPropertyValue("stroke").trim();
+  const prop = fill === "none" && stroke !== "" && stroke !== "none" ? "stroke" : "fill";
   return { el, prop, gradient: null, gradientEl: null };
 }
 
@@ -71,15 +71,15 @@ export function gradientMatrix(target: GradientTarget): DOMMatrix | null {
   if (!ctm) return null;
   let m = DOMMatrix.fromMatrix(ctm);
   const g = target.gradient;
-  if (!g || gradientUnits(g) === 'objectBoundingBox') {
+  if (!g || gradientUnits(g) === "objectBoundingBox") {
     const bb = target.el.getBBox();
     if (bb.width <= 0 || bb.height <= 0) return null;
     m = m.translate(bb.x, bb.y).scale(bb.width, bb.height);
   }
   const transform = g?.attrs.gradientTransform;
   if (transform) {
-    const parsed = document.createElementNS(SVG_NS, 'linearGradient') as SVGLinearGradientElement;
-    parsed.setAttribute('gradientTransform', transform);
+    const parsed = document.createElementNS(SVG_NS, "linearGradient") as SVGLinearGradientElement;
+    parsed.setAttribute("gradientTransform", transform);
     const gm = parsed.gradientTransform.baseVal.consolidate()?.matrix;
     if (gm) m = m.multiply(DOMMatrix.fromMatrix(gm));
   }
@@ -93,13 +93,13 @@ const apply = (m: DOMMatrix, p: Point): Point => {
 
 /** The axis the stops lie on (start -> end, or center -> radius), in gradient space. */
 export function stopAxis(geo: GradientGeometry): { a: Point; b: Point } {
-  return geo.kind === 'linear'
+  return geo.kind === "linear"
     ? { a: { x: geo.x1, y: geo.y1 }, b: { x: geo.x2, y: geo.y2 } }
     : { a: { x: geo.cx, y: geo.cy }, b: { x: geo.cx + geo.r, y: geo.cy } };
 }
 
 export interface GradientOverlay {
-  kind: 'linear' | 'radial';
+  kind: "linear" | "radial";
   /** In stage pixels. */
   axis: { a: Point; b: Point };
   ring: Point[] | null;
@@ -110,7 +110,7 @@ export interface GradientOverlay {
 /** Handles, axis, stops and (radial) ring in stage pixels; `origin` is the stage corner. */
 export function gradientOverlay(
   geo: GradientGeometry,
-  stops: ResolvedGradient['stops'],
+  stops: ResolvedGradient["stops"],
   m: DOMMatrix,
   origin: Point,
   showFocal: boolean,
@@ -123,19 +123,19 @@ export function gradientOverlay(
   const a = stage(axis.a);
   const b = stage(axis.b);
   const lerp = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-  const handles: GradientOverlay['handles'] =
-    geo.kind === 'linear'
+  const handles: GradientOverlay["handles"] =
+    geo.kind === "linear"
       ? [
-          { key: 'start', ...a },
-          { key: 'end', ...b },
+          { key: "start", ...a },
+          { key: "end", ...b },
         ]
       : [
-          { key: 'center', ...a },
-          { key: 'radius', ...b },
-          ...(showFocal ? [{ key: 'focal' as const, ...stage({ x: geo.fx, y: geo.fy }) }] : []),
+          { key: "center", ...a },
+          { key: "radius", ...b },
+          ...(showFocal ? [{ key: "focal" as const, ...stage({ x: geo.fx, y: geo.fy }) }] : []),
         ];
   const ring =
-    geo.kind === 'radial'
+    geo.kind === "radial"
       ? Array.from({ length: 48 }, (_, i) => {
           const t = (i / 48) * Math.PI * 2;
           return stage({ x: geo.cx + geo.r * Math.cos(t), y: geo.cy + geo.r * Math.sin(t) });
@@ -166,27 +166,27 @@ export function constrainAngle(from: Point, to: Point): Point {
 /** The geometry after dragging `handle` to `p` (gradient space); `start` is where it began. */
 export function draggedGeometry(
   geo: GradientGeometry,
-  handle: GradientHandleKey | 'draw',
+  handle: GradientHandleKey | "draw",
   p: Point,
   start: Point,
 ): GradientGeometry {
-  if (geo.kind === 'linear') {
-    if (handle === 'start') return { ...geo, x1: p.x, y1: p.y };
-    if (handle === 'end') return { ...geo, x2: p.x, y2: p.y };
-    if (handle === 'draw') return { ...geo, x1: start.x, y1: start.y, x2: p.x, y2: p.y };
+  if (geo.kind === "linear") {
+    if (handle === "start") return { ...geo, x1: p.x, y1: p.y };
+    if (handle === "end") return { ...geo, x2: p.x, y2: p.y };
+    if (handle === "draw") return { ...geo, x1: start.x, y1: start.y, x2: p.x, y2: p.y };
     return geo;
   }
   switch (handle) {
-    case 'center': {
+    case "center": {
       const dx = p.x - geo.cx;
       const dy = p.y - geo.cy;
       return { ...geo, cx: p.x, cy: p.y, fx: geo.fx + dx, fy: geo.fy + dy };
     }
-    case 'radius':
+    case "radius":
       return { ...geo, r: Math.hypot(p.x - geo.cx, p.y - geo.cy) };
-    case 'focal':
+    case "focal":
       return { ...geo, fx: p.x, fy: p.y };
-    case 'draw':
+    case "draw":
       return {
         ...geo,
         cx: start.x,
@@ -208,7 +208,7 @@ export function geometryValues(
   geo: GradientGeometry,
   attrs: Record<string, string>,
 ): Record<string, number> {
-  if (geo.kind === 'linear') return { x1: geo.x1, y1: geo.y1, x2: geo.x2, y2: geo.y2 };
+  if (geo.kind === "linear") return { x1: geo.x1, y1: geo.y1, x2: geo.x2, y2: geo.y2 };
   const out: Record<string, number> = { cx: geo.cx, cy: geo.cy, r: geo.r };
   if (attrs.fx !== undefined || attrs.fy !== undefined) {
     out.fx = geo.fx;

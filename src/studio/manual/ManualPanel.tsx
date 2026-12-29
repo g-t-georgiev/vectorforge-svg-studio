@@ -6,14 +6,14 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
-import { BookOpen, ChevronDown, ChevronRight, X } from 'lucide-react';
-import { manualChapters } from './manualContent';
-import { APP_VERSION } from '../version';
-import { activeAnchor, modifierLabel, type Anchor } from './manualState';
+} from "react";
+import { BookOpen, ChevronDown, ChevronRight, X } from "lucide-react";
+import { manualChapters } from "./manualContent";
+import { APP_VERSION } from "../version";
+import { activeAnchor, modifierLabel, type Anchor } from "./manualState";
 
 interface ManualPanelProps {
-  host: 'web' | 'vscode';
+  host: "web" | "vscode";
   /** Where the reader was last time (scroll position of the content). */
   initialScrollTop: number;
   onPositionChange: (scrollTop: number, anchorId: string | null) => void;
@@ -57,7 +57,7 @@ export function ManualPanel({
     const scroller = scrollerRef.current;
     if (!scroller) return [];
     const base = scroller.getBoundingClientRect().top - scroller.scrollTop;
-    return Array.from(scroller.querySelectorAll<HTMLElement>('[data-anchor]')).map((el) => ({
+    return Array.from(scroller.querySelectorAll<HTMLElement>("[data-anchor]")).map((el) => ({
       id: el.id,
       top: el.getBoundingClientRect().top - base,
     }));
@@ -107,9 +107,9 @@ export function ManualPanel({
     pendingRef.current = { id, top };
     setActive(id);
     setExpanded(chapterOf.get(id) ?? null);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = scroller.scrollTop;
-    scroller.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    scroller.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
     // Where smooth scrolling does not run (stalled or unsupported), jump instead.
     window.setTimeout(() => {
       if (pendingRef.current?.id === id && Math.abs(scroller.scrollTop - start) < 1) {
@@ -124,7 +124,7 @@ export function ManualPanel({
   const isOpen = (chapterId: string) => chapterId === activeChapter || chapterId === expanded;
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       e.stopPropagation();
       onClose();
     }
@@ -158,10 +158,10 @@ export function ManualPanel({
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-current={current && active === chapter.id ? 'location' : undefined}
+                  aria-current={current && active === chapter.id ? "location" : undefined}
                   onClick={() => goTo(chapter.id)}
                   className={`w-full flex items-center gap-1.5 px-3 py-1.5 text-left cursor-pointer transition-colors ${
-                    current ? 'text-vf-accent-text font-semibold' : 'text-vf-fg hover:bg-vf-hover'
+                    current ? "text-vf-accent-text font-semibold" : "text-vf-fg hover:bg-vf-hover"
                   }`}
                 >
                   {open ? (
@@ -180,12 +180,12 @@ export function ManualPanel({
                         <li key={section.id}>
                           <button
                             type="button"
-                            aria-current={sectionCurrent ? 'location' : undefined}
+                            aria-current={sectionCurrent ? "location" : undefined}
                             onClick={() => goTo(section.id)}
                             className={`w-full pl-12 pr-3 py-1 text-left border-l-2 cursor-pointer transition-colors truncate ${
                               sectionCurrent
-                                ? 'border-vf-accent text-vf-accent-text font-medium bg-vf-accent/10'
-                                : 'border-transparent text-vf-muted hover:text-vf-fg hover:bg-vf-hover'
+                                ? "border-vf-accent text-vf-accent-text font-medium bg-vf-accent/10"
+                                : "border-transparent text-vf-muted hover:text-vf-fg hover:bg-vf-hover"
                             }`}
                           >
                             {section.title}
@@ -208,7 +208,7 @@ export function ManualPanel({
             <BookOpen className="w-3.5 h-3.5 shrink-0 text-vf-accent-text" />
             <span className="sr-only">Go to</span>
             <select
-              value={active ?? ''}
+              value={active ?? ""}
               onChange={(e) => goTo(e.target.value)}
               className="min-w-0 max-w-full h-6 px-1 rounded border border-vf-control-border bg-vf-input text-vf-fg cursor-pointer"
             >
@@ -217,7 +217,7 @@ export function ManualPanel({
                   <option value={chapter.id}>{chapter.title}</option>
                   {chapter.sections.map((section) => (
                     <option key={section.id} value={section.id}>
-                      {'  '}
+                      {"  "}
                       {section.title}
                     </option>
                   ))}

@@ -4,7 +4,7 @@ Edit `.svg` files visually and as code, side by side. Select, move, resize and r
 
 Also available as a [web app](https://g-t-georgiev.github.io/vectorforge-svg-studio/b/main/) that runs in your browser and installs as a desktop app.
 
-![Canvas editing: a selected shape with its handles, its source line highlighted in the code](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/media/listing-canvas.png)
+![Canvas editing: a selected shape with its handles, its source line highlighted in the code](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/store/listing-canvas.png)
 
 ## Features
 
@@ -23,13 +23,13 @@ Each gesture is one small edit to the file, so `Ctrl+Z` undoes it in one step.
 
 ### Layers and Properties
 
-![Layers: the element tree, with a path inside a group selected](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/media/listing-layers.png)
+![Layers: the element tree, with a path inside a group selected](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/store/listing-layers.png)
 
 - **Layers**: the document's element tree. Drag rows to reorder or move elements into groups (also `Ctrl`/`Cmd`+`[` and `]`), group with `Ctrl`/`Cmd`+`G` and ungroup with `Ctrl`/`Cmd`+`Shift`+`G`.
 - **Lock and hide**: lock an element or hide it on the canvas without touching the file. VS Code remembers both for each file in the workspace, so they are back when you reopen it.
 - **Properties**: fill, stroke, opacity, geometry, text, gradients, file visibility (`display="none"`) and any attribute; each change is one undo step.
 
-![Properties of the selected path: fill, stroke, opacity and its attributes](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/media/listing-properties.png)
+![Properties of the selected path: fill, stroke, opacity and its attributes](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/store/listing-properties.png)
 
 ### Code
 
@@ -38,7 +38,7 @@ Each gesture is one small edit to the file, so `Ctrl+Z` undoes it in one step.
 
 ### Optimizer
 
-![The optimizer: presets, passes and the bytes each one saves](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/media/listing-optimizer.png)
+![The optimizer: presets, passes and the bytes each one saves](https://raw.githubusercontent.com/g-t-georgiev/vectorforge-svg-studio/dev/extension/store/listing-optimizer.png)
 
 - Strips comments, editor metadata (Inkscape, Sketch, Illustrator), hidden and empty nodes, rounds coordinates, compacts path data and removes redundant default attributes.
 - Safe, Balanced and Aggressive presets, or pick passes yourself and see the bytes each one saves.

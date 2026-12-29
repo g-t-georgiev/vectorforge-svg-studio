@@ -5,26 +5,28 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "bun run scripts/build.ts --mode=web",
-    "build:web": "bun run scripts/build.ts --mode=web",
-    "build:extension": "bun run scripts/build.ts --mode=extension",
-    "pages:build": "bun run scripts/pages/build-site.ts",
+    "dev": "tsx src/server/index.ts",
+    "dev:web": "vp dev --config web.config.ts",
+    "build:web": "vp build --config web.config.ts",
+    "build:extension": "bun scripts/build-extension.ts",
+    "pages:build": "bun scripts/pages/build-site.ts",
     "icons": "bun run scripts/render-icons.ts",
-    "start": "tsx server.ts",
-    "preview": "vp preview",
+    "start": "tsx src/server/index.ts",
+    "preview:web": "vp preview --config web.config.ts",
     "clean": "rm -rf dist dist-extension .vscode-test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p extension/tsconfig.json && tsc --noEmit -p extension/tsconfig.test.json",
+    "typecheck": "tsc -b",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
-    "check": "vp check",
+    "check": "vp check && tsc -b",
     "test": "vp test",
     "test:integration": "vp test",
-    "test:extension": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs",
-    "test:extension:insiders": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs --code-version insiders",
-    "test:smoke": "bun run build:extension && tsx tests/e2e/vscode-smoke.ts",
-    "screenshots:listing": "bun run build:extension && tsx tests/e2e/listing-screenshots.ts",
+    "test:host": "bun run build:extension --tests && vscode-test --config extension/.vscode-test.mjs",
+    "test:smoke": "bun extension/test/smoke/run.ts",
+    "screenshots:listing": "bun extension/test/listing/screenshots.ts",
+    "template:sync": "bun template/sync.ts",
+    "setup:repo": "bun scripts/setup-repo.ts",
+    "skills:sync": "bun scripts/skills.ts",
     "hooks:install": "vp hooks enable",
     "hooks:status": "vp hooks status"
   },
@@ -43,8 +45,7 @@
     "lucide-react": "^0.546.0",
     "path-bool": "^1.0.4",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "react-dom": "^19.0.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -61,7 +62,11 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
   },
   "packageManager": "bun@1.4.5"
 }

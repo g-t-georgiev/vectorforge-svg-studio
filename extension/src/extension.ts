@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
 import {
   type OptimizeFilesSummary,
   optimizationSettings,
@@ -6,8 +6,8 @@ import {
   optimizeSvgFiles,
   reportOptimizeFilesSummary,
   selectedSvgUris,
-} from './optimizeFiles';
-import { SvgStudioEditorProvider } from './svgEditorProvider';
+} from "./optimizeFiles";
+import { SvgStudioEditorProvider } from "./svgEditorProvider";
 
 /**
  * The document behind the focused editor tab. `activeTextEditor` is undefined while a
@@ -22,7 +22,7 @@ function activeDocumentUri(): vscode.Uri | undefined {
 }
 
 function isSvg(uri: vscode.Uri | undefined): uri is vscode.Uri {
-  return !!uri && uri.path.toLowerCase().endsWith('.svg');
+  return !!uri && uri.path.toLowerCase().endsWith(".svg");
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -38,14 +38,14 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('vectorforge.openSplitStudio', async (uri?: vscode.Uri) => {
+    vscode.commands.registerCommand("vectorforge.openSplitStudio", async (uri?: vscode.Uri) => {
       const targetUri = uri ?? activeDocumentUri();
       if (!isSvg(targetUri)) {
-        void vscode.window.showInformationMessage('Open an SVG file first.');
+        void vscode.window.showInformationMessage("Open an SVG file first.");
         return;
       }
       await vscode.commands.executeCommand(
-        'vscode.openWith',
+        "vscode.openWith",
         targetUri,
         SvgStudioEditorProvider.viewType,
       );
@@ -53,31 +53,31 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('vectorforge.openNativeText', async (uri?: vscode.Uri) => {
+    vscode.commands.registerCommand("vectorforge.openNativeText", async (uri?: vscode.Uri) => {
       const targetUri = uri ?? activeDocumentUri();
       if (!isSvg(targetUri)) {
-        void vscode.window.showInformationMessage('Open an SVG file first.');
+        void vscode.window.showInformationMessage("Open an SVG file first.");
         return;
       }
-      await vscode.commands.executeCommand('vscode.openWith', targetUri, 'default');
+      await vscode.commands.executeCommand("vscode.openWith", targetUri, "default");
     }),
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('vectorforge.optimizeActiveSvg', async () => {
+    vscode.commands.registerCommand("vectorforge.optimizeActiveSvg", async () => {
       const uri = activeDocumentUri();
       if (!isSvg(uri)) {
-        void vscode.window.showInformationMessage('Open an SVG file to optimize.');
+        void vscode.window.showInformationMessage("Open an SVG file to optimize.");
         return;
       }
       // Returns the same TextDocument the custom editor is bound to, so the studio
       // receives the change through onDidChangeTextDocument.
       const document = await vscode.workspace.openTextDocument(uri);
       const outcome = await optimizeDocument(document, optimizationSettings());
-      if (outcome.status === 'invalid') {
+      if (outcome.status === "invalid") {
         void vscode.window.showWarningMessage(`SVG not optimized: ${outcome.error}`);
-      } else if (outcome.status === 'unchanged') {
-        void vscode.window.showInformationMessage('SVG is already optimized.');
+      } else if (outcome.status === "unchanged") {
+        void vscode.window.showInformationMessage("SVG is already optimized.");
       } else {
         const saved = Math.max(0, outcome.originalBytes - outcome.optimizedBytes);
         void vscode.window.showInformationMessage(
@@ -90,11 +90,11 @@ export function activate(context: vscode.ExtensionContext): void {
   // Explorer context menu: VS Code passes the clicked file and the whole selection.
   context.subscriptions.push(
     vscode.commands.registerCommand(
-      'vectorforge.optimizeSvgFiles',
+      "vectorforge.optimizeSvgFiles",
       async (uri?: unknown, uris?: unknown): Promise<OptimizeFilesSummary | undefined> => {
         const targets = selectedSvgUris(uri, uris);
         if (targets.length === 0) {
-          void vscode.window.showInformationMessage('Select one or more SVG files to optimize.');
+          void vscode.window.showInformationMessage("Select one or more SVG files to optimize.");
           return undefined;
         }
         const summary = await optimizeSvgFiles(targets);

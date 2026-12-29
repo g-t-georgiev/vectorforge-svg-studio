@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,11 +9,11 @@ import {
   FileX2,
   Lock,
   LockOpen,
-} from 'lucide-react';
-import { isHidden, type DropPosition } from '../../shared/svgDocumentEdits';
-import { findElementById } from '../../shared/svgSource';
-import type { SvgElementNode } from '../../shared/types';
-import { hasFlagInChain, type EditorFlagName } from '../useEditorFlags';
+} from "lucide-react";
+import { isHidden, type DropPosition } from "../../shared/svgDocumentEdits";
+import { findElementById } from "../../shared/svgSource";
+import type { SvgElementNode } from "../../shared/types";
+import { hasFlagInChain, type EditorFlagName } from "../useEditorFlags";
 
 export interface LayersPanelProps {
   tree: SvgElementNode | null;
@@ -34,26 +34,26 @@ export interface LayersPanelProps {
 
 /** Elements that only define resources; they are listed but never drawn directly. */
 const NON_RENDERED = new Set([
-  'defs',
-  'metadata',
-  'style',
-  'title',
-  'desc',
-  'linearGradient',
-  'radialGradient',
-  'stop',
-  'clipPath',
-  'mask',
-  'pattern',
-  'filter',
-  'marker',
-  'symbol',
+  "defs",
+  "metadata",
+  "style",
+  "title",
+  "desc",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "clipPath",
+  "mask",
+  "pattern",
+  "filter",
+  "marker",
+  "symbol",
 ]);
 
 /** Elements another element can be dropped into. */
-const DROP_CONTAINERS = new Set(['svg', 'g', 'a', 'switch', 'defs', 'symbol']);
+const DROP_CONTAINERS = new Set(["svg", "g", "a", "switch", "defs", "symbol"]);
 
-const DRAG_TYPE = 'application/x-vectorforge-element';
+const DRAG_TYPE = "application/x-vectorforge-element";
 
 interface DragState {
   draggingId: string | null;
@@ -71,13 +71,13 @@ function dropPositionFor(
   target: SvgElementNode,
   isRoot: boolean,
 ): DropPosition {
-  if (isRoot) return 'inside';
+  if (isRoot) return "inside";
   const rect = e.currentTarget.getBoundingClientRect();
   const ratio = (e.clientY - rect.top) / Math.max(1, rect.height);
   if (DROP_CONTAINERS.has(target.tag)) {
-    return ratio < 0.3 ? 'before' : ratio > 0.7 ? 'after' : 'inside';
+    return ratio < 0.3 ? "before" : ratio > 0.7 ? "after" : "inside";
   }
-  return ratio < 0.5 ? 'before' : 'after';
+  return ratio < 0.5 ? "before" : "after";
 }
 
 function LayerRow({
@@ -100,7 +100,7 @@ function LayerRow({
   const containsSelection = props.selectedIds.some((id) => id.startsWith(`${node.id}.`));
   const rowRef = useRef<HTMLDivElement>(null);
   const isRoot = depth === 0;
-  const drawable = !isRoot && !NON_RENDERED.has(node.tag) && !node.tag.includes(':');
+  const drawable = !isRoot && !NON_RENDERED.has(node.tag) && !node.tag.includes(":");
 
   const hiddenInFile = isHidden(node);
   const lockedHere = props.lockedIds.has(node.id);
@@ -114,7 +114,7 @@ function LayerRow({
     if (containsSelection) setExpanded(true);
   }, [containsSelection]);
   useEffect(() => {
-    if (isSelected) rowRef.current?.scrollIntoView({ block: 'nearest' });
+    if (isSelected) rowRef.current?.scrollIntoView({ block: "nearest" });
   }, [isSelected]);
 
   const draggingThis = drag.draggingId === node.id;
@@ -124,8 +124,8 @@ function LayerRow({
     draggingId !== null && draggingId !== node.id && !node.id.startsWith(`${draggingId}.`);
 
   const iconButton =
-    'p-0.5 rounded text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer disabled:opacity-30 disabled:cursor-default';
-  const onHover = 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100';
+    "p-0.5 rounded text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer disabled:opacity-30 disabled:cursor-default";
+  const onHover = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100";
 
   return (
     <div>
@@ -138,13 +138,13 @@ function LayerRow({
         onClick={(e) => props.onSelect(node, e.shiftKey || e.ctrlKey || e.metaKey)}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, node.id);
-          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.effectAllowed = "move";
           setDrag({ draggingId: node.id, hint: null });
         }}
         onDragOver={(e) => {
           if (!canDropHere(drag.draggingId)) return;
           e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
+          e.dataTransfer.dropEffect = "move";
           const position = dropPositionFor(e, node, isRoot);
           if (hint !== position) setDrag({ ...drag, hint: { id: node.id, position } });
         }}
@@ -164,15 +164,15 @@ function LayerRow({
         onDragEnd={() => setDrag({ draggingId: null, hint: null })}
         style={{ paddingLeft: `${depth * 14 + 6}px` }}
         className={`group relative pr-2 py-1 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-          isSelected || hint === 'inside'
-            ? 'bg-vf-accent/15 text-vf-accent-text font-medium'
-            : 'text-vf-fg hover:bg-vf-hover'
-        } ${dimmed ? 'opacity-50' : ''} ${draggingThis ? 'opacity-40' : ''}`}
+          isSelected || hint === "inside"
+            ? "bg-vf-accent/15 text-vf-accent-text font-medium"
+            : "text-vf-fg hover:bg-vf-hover"
+        } ${dimmed ? "opacity-50" : ""} ${draggingThis ? "opacity-40" : ""}`}
       >
-        {hint === 'before' && (
+        {hint === "before" && (
           <span aria-hidden="true" className="absolute left-0 right-0 top-0 h-0.5 bg-vf-accent" />
         )}
-        {hint === 'after' && (
+        {hint === "after" && (
           <span
             aria-hidden="true"
             className="absolute left-0 right-0 bottom-0 h-0.5 bg-vf-accent"
@@ -183,7 +183,7 @@ function LayerRow({
           {hasChildren ? (
             <button
               type="button"
-              aria-label={expanded ? 'Collapse' : 'Expand'}
+              aria-label={expanded ? "Collapse" : "Expand"}
               onClick={(e) => {
                 e.stopPropagation();
                 setExpanded((x) => !x);
@@ -255,19 +255,19 @@ function LayerRow({
                   type="button"
                   title={
                     lockedAbove
-                      ? 'Locked by a group above'
+                      ? "Locked by a group above"
                       : lockedHere
-                        ? 'Unlock (editor only)'
-                        : 'Lock: cannot be picked or changed on the canvas (editor only)'
+                        ? "Unlock (editor only)"
+                        : "Lock: cannot be picked or changed on the canvas (editor only)"
                   }
-                  aria-label={lockedHere ? 'Unlock element' : 'Lock element'}
+                  aria-label={lockedHere ? "Unlock element" : "Lock element"}
                   aria-pressed={lockedHere}
                   disabled={lockedAbove}
                   onClick={(e) => {
                     e.stopPropagation();
-                    props.onToggleFlag(node, 'locked');
+                    props.onToggleFlag(node, "locked");
                   }}
-                  className={`${iconButton} ${lockedHere || lockedAbove ? '' : onHover}`}
+                  className={`${iconButton} ${lockedHere || lockedAbove ? "" : onHover}`}
                 >
                   {lockedHere || lockedAbove ? (
                     <Lock className="w-3 h-3" />
@@ -279,19 +279,19 @@ function LayerRow({
                   type="button"
                   title={
                     hiddenAbove
-                      ? 'Hidden by a group above'
+                      ? "Hidden by a group above"
                       : hiddenHere
-                        ? 'Show on the canvas'
-                        : 'Hide on the canvas (editor only; the file is unchanged)'
+                        ? "Show on the canvas"
+                        : "Hide on the canvas (editor only; the file is unchanged)"
                   }
-                  aria-label={hiddenHere ? 'Show element' : 'Hide element'}
+                  aria-label={hiddenHere ? "Show element" : "Hide element"}
                   aria-pressed={hiddenHere}
                   disabled={hiddenAbove}
                   onClick={(e) => {
                     e.stopPropagation();
-                    props.onToggleFlag(node, 'hidden');
+                    props.onToggleFlag(node, "hidden");
                   }}
-                  className={`${iconButton} ${hiddenHere || hiddenAbove ? '' : onHover}`}
+                  className={`${iconButton} ${hiddenHere || hiddenAbove ? "" : onHover}`}
                 >
                   {hiddenHere || hiddenAbove ? (
                     <EyeOff className="w-3 h-3" />

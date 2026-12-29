@@ -1,6 +1,6 @@
-export type EditorLayoutMode = 'split' | 'code' | 'preview' | 'diff';
-export type PreviewBackground = 'checker' | 'light' | 'dark' | 'blueprint';
-export type AppSection = 'studio' | 'extension' | 'architecture';
+export type EditorLayoutMode = "split" | "code" | "preview" | "diff";
+export type PreviewBackground = "checker" | "light" | "dark" | "blueprint";
+export type AppSection = "studio" | "extension" | "architecture";
 
 export interface OptimizationOptions {
   removeCommentsAndDoctype: boolean;
@@ -30,7 +30,7 @@ export const DEFAULT_OPTIMIZATION_OPTIONS: OptimizationOptions = {
 };
 
 export interface OptimizationPassResult {
-  id: keyof Omit<OptimizationOptions, 'floatPrecision'>;
+  id: keyof Omit<OptimizationOptions, "floatPrecision">;
   label: string;
   description: string;
   enabled: boolean;
@@ -101,8 +101,8 @@ export interface OptimizationResponse {
 
 export interface ExtensionFileEntry {
   path: string;
-  language: 'json' | 'typescript' | 'tsx' | 'css' | 'markdown' | 'javascript' | 'text';
-  category: 'manifest' | 'extension-host' | 'shared' | 'webview' | 'build' | 'tests';
+  language: "json" | "typescript" | "tsx" | "css" | "markdown" | "javascript" | "text";
+  category: "manifest" | "extension-host" | "shared" | "webview" | "build" | "tests";
   summary: string;
   content: string;
 }

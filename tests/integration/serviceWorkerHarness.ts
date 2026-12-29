@@ -8,20 +8,20 @@
  * that dispatches `install`, `activate` and `fetch` events and waits for everything the
  * worker handed to `waitUntil` and `respondWith`.
  */
-import vm from 'node:vm';
+import vm from "node:vm";
 
 type Listener = (event: unknown) => void;
 
 export interface FakeRequest {
   url: string;
   method: string;
-  mode: 'navigate' | 'cors' | 'no-cors' | 'same-origin';
+  mode: "navigate" | "cors" | "no-cors" | "same-origin";
 }
 
 export type RequestInput = string | FakeRequest;
 
 function keyOf(input: RequestInput): string {
-  return typeof input === 'string' ? input : input.url;
+  return typeof input === "string" ? input : input.url;
 }
 
 /** Writes land a little later than the call, like a real disk-backed cache. */
@@ -31,14 +31,18 @@ function later(): Promise<void> {
 
 export class FakeCache {
   readonly entries = new Map<string, Response>();
-  constructor(private readonly origin: FakeOrigin) {}
+  private readonly origin: FakeOrigin;
+
+  constructor(origin: FakeOrigin) {
+    this.origin = origin;
+  }
 
   async match(input: RequestInput): Promise<Response | undefined> {
     return this.entries.get(keyOf(input))?.clone();
   }
 
   async put(input: RequestInput, response: Response): Promise<void> {
-    if (response.bodyUsed) throw new TypeError('Response body is already used');
+    if (response.bodyUsed) throw new TypeError("Response body is already used");
     const body = await response.arrayBuffer();
     await later();
     this.entries.set(
@@ -66,7 +70,11 @@ export class FakeCache {
 
 export class FakeCacheStorage {
   readonly store = new Map<string, FakeCache>();
-  constructor(private readonly origin: FakeOrigin) {}
+  private readonly origin: FakeOrigin;
+
+  constructor(origin: FakeOrigin) {
+    this.origin = origin;
+  }
 
   async open(name: string): Promise<FakeCache> {
     let cache = this.store.get(name);
@@ -124,25 +132,29 @@ export class FakeOrigin {
   readonly failing = new Set<string>();
   readonly requests: string[] = [];
 
-  constructor(readonly href: string) {}
+  readonly href: string;
+
+  constructor(href: string) {
+    this.href = href;
+  }
 
   url(path: string): string {
     return new URL(path, this.href).href;
   }
 
-  serve(path: string, body: string, init: Omit<Served, 'body'> = {}): void {
+  serve(path: string, body: string, init: Omit<Served, "body"> = {}): void {
     this.files.set(this.url(path), { body, ...init });
   }
 
   readonly fetch = async (input: RequestInput): Promise<Response> => {
     const url = keyOf(input);
     this.requests.push(url);
-    if (!this.online || this.failing.has(url)) throw new TypeError('Failed to fetch');
+    if (!this.online || this.failing.has(url)) throw new TypeError("Failed to fetch");
     const file = this.files.get(url);
-    if (!file) return new Response('not found', { status: 404 });
+    if (!file) return new Response("not found", { status: 404 });
     return new Response(file.body, {
       status: file.status ?? 200,
-      headers: { 'content-type': file.type ?? 'text/plain' },
+      headers: { "content-type": file.type ?? "text/plain" },
     });
   };
 
@@ -156,21 +168,28 @@ class ExtendableEvent {
   readonly pending: Promise<unknown>[] = [];
   /** Set once everything the event waited for has settled; the worker may be stopped. */
   finished = false;
-  constructor(readonly type: string) {}
+  readonly type: string;
+
+  constructor(type: string) {
+    this.type = type;
+  }
   waitUntil(promise: Promise<unknown>): void {
     // Browsers throw an InvalidStateError here: the work would be cut off.
-    if (this.finished) throw new Error('waitUntil called after the event finished');
+    if (this.finished) throw new Error("waitUntil called after the event finished");
     this.pending.push(promise);
   }
 }
 
 class FetchEvent extends ExtendableEvent {
   response: Promise<Response> | undefined;
-  constructor(readonly request: FakeRequest) {
-    super('fetch');
+  readonly request: FakeRequest;
+
+  constructor(request: FakeRequest) {
+    super("fetch");
+    this.request = request;
   }
   respondWith(response: Promise<Response> | Response): void {
-    if (this.response) throw new Error('respondWith called twice');
+    if (this.response) throw new Error("respondWith called twice");
     this.response = Promise.resolve(response);
   }
 }
@@ -180,14 +199,15 @@ export class FakeWorker {
   skippedWaiting = false;
   claimedClients = false;
 
-  constructor(
-    readonly origin: FakeOrigin,
-    source: string,
-    readonly scope: string,
-  ) {
+  readonly origin: FakeOrigin;
+  readonly scope: string;
+
+  constructor(origin: FakeOrigin, source: string, scope: string) {
+    this.origin = origin;
+    this.scope = scope;
     const self = {
       registration: { scope },
-      location: new URL('sw.js', scope),
+      location: new URL("sw.js", scope),
       addEventListener: (type: string, listener: Listener) => {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
       },
@@ -202,8 +222,8 @@ export class FakeWorker {
     };
     // The worker gets its own self, caches and fetch; the rest (URL, Response) are Node's.
     const run = vm.runInThisContext(`(function (self, caches, fetch) {\n${source}\n})`, {
-      filename: 'sw.js',
-    }) as (self: unknown, caches: FakeCacheStorage, fetch: FakeOrigin['fetch']) => void;
+      filename: "sw.js",
+    }) as (self: unknown, caches: FakeCacheStorage, fetch: FakeOrigin["fetch"]) => void;
     run(self, origin.caches, origin.fetch);
   }
 
@@ -212,13 +232,13 @@ export class FakeWorker {
   }
 
   async install(): Promise<void> {
-    const event = new ExtendableEvent('install');
+    const event = new ExtendableEvent("install");
     this.emit(event);
     await Promise.all(event.pending);
   }
 
   async activate(): Promise<void> {
-    const event = new ExtendableEvent('activate');
+    const event = new ExtendableEvent("activate");
     this.emit(event);
     await Promise.all(event.pending);
   }
@@ -236,7 +256,7 @@ export class FakeWorker {
    */
   async fetch(
     path: string,
-    { mode = 'no-cors', method = 'GET' }: { mode?: FakeRequest['mode']; method?: string } = {},
+    { mode = "no-cors", method = "GET" }: { mode?: FakeRequest["mode"]; method?: string } = {},
   ): Promise<FetchResult> {
     const event = new FetchEvent({ url: this.origin.url(path), method, mode });
     this.emit(event);
@@ -254,13 +274,13 @@ export class FakeWorker {
   }
 
   navigate(path: string): Promise<FetchResult> {
-    return this.fetch(path, { mode: 'navigate' });
+    return this.fetch(path, { mode: "navigate" });
   }
 }
 
 /** The body a fetch result carries, or a marker for a network error / unhandled request. */
 export function bodyOf(result: FetchResult): string {
-  if (!result.handled) return '<not handled>';
-  if ('error' in result) return '<network error>';
+  if (!result.handled) return "<not handled>";
+  if ("error" in result) return "<network error>";
   return result.text;
 }

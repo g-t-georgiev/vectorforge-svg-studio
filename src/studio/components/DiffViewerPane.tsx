@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
-import { computeLineDiff } from '../../shared/svgOptimizer';
-import { svgToDataUri } from '../../shared/svgPreview';
-import type { SvgMetrics } from '../../shared/types';
+import { useMemo } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { computeLineDiff } from "../../shared/svgOptimizer";
+import { svgToDataUri } from "../../shared/svgPreview";
+import type { SvgMetrics } from "../../shared/types";
 
 interface DiffViewerPaneProps {
   originalSvg: string;
@@ -26,7 +26,7 @@ export function DiffViewerPane({
 
   const bytesSaved = Math.max(0, originalMetrics.bytes - optimizedMetrics.bytes);
   const percentSaved =
-    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : '0.0';
+    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : "0.0";
 
   const hasChanges = originalSvg !== optimizedSvg;
 
@@ -96,21 +96,21 @@ export function DiffViewerPane({
             <tbody>
               {diffLines.map((line, index) => {
                 const rowBg =
-                  line.type === 'add'
-                    ? 'bg-vf-success/10 text-vf-fg'
-                    : line.type === 'remove'
-                      ? 'bg-vf-danger/10 text-vf-fg'
-                      : 'text-vf-muted';
+                  line.type === "add"
+                    ? "bg-vf-success/10 text-vf-fg"
+                    : line.type === "remove"
+                      ? "bg-vf-danger/10 text-vf-fg"
+                      : "text-vf-muted";
 
-                const marker = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
+                const marker = line.type === "add" ? "+" : line.type === "remove" ? "-" : " ";
 
                 return (
                   <tr key={index} className={rowBg}>
                     <td className="w-10 px-2 text-right select-none text-vf-subtle tabular-nums border-r border-vf-border/60">
-                      {line.lineNumberOld ?? ''}
+                      {line.lineNumberOld ?? ""}
                     </td>
                     <td className="w-10 px-2 text-right select-none text-vf-subtle tabular-nums border-r border-vf-border/60">
-                      {line.lineNumberNew ?? ''}
+                      {line.lineNumberNew ?? ""}
                     </td>
                     <td className="w-6 text-center select-none font-semibold">{marker}</td>
                     <td className="px-3 whitespace-pre-wrap break-all">{line.text}</td>

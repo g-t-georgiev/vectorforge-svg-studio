@@ -1,10 +1,10 @@
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw } from "lucide-react";
 import {
   MAX_FLOAT_PRECISION,
   type OptimizationOptions,
   type OptimizationPassResult,
   type SvgMetrics,
-} from '../../shared/types';
+} from "../../shared/types";
 
 export interface OptimizePanelProps {
   options: OptimizationOptions;
@@ -32,10 +32,10 @@ export function OptimizePanel({
 }: OptimizePanelProps) {
   const bytesSaved = Math.max(0, originalMetrics.bytes - optimizedMetrics.bytes);
   const percentSaved =
-    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : '0.0';
+    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : "0.0";
 
-  const applyPreset = (preset: 'safe' | 'balanced' | 'aggressive') => {
-    if (preset === 'safe') {
+  const applyPreset = (preset: "safe" | "balanced" | "aggressive") => {
+    if (preset === "safe") {
       onChangeOptions({
         removeCommentsAndDoctype: true,
         stripEditorMetadata: true,
@@ -47,7 +47,7 @@ export function OptimizePanel({
         minifyWhitespaceAndStyles: false,
         preferViewBox: false,
       });
-    } else if (preset === 'balanced') {
+    } else if (preset === "balanced") {
       onChangeOptions({
         removeCommentsAndDoctype: true,
         stripEditorMetadata: true,
@@ -98,7 +98,7 @@ export function OptimizePanel({
 
         {/* Presets */}
         <div className="mt-4 grid grid-cols-3 gap-1.5">
-          {(['safe', 'balanced', 'aggressive'] as const).map((preset) => (
+          {(["safe", "balanced", "aggressive"] as const).map((preset) => (
             <button
               key={preset}
               type="button"
@@ -163,7 +163,7 @@ export function OptimizePanel({
               </div>
             </div>
             <span className="font-mono text-[11px] tabular-nums text-vf-muted shrink-0">
-              {pass.bytesSaved > 0 ? `-${pass.bytesSaved} B` : '0 B'}
+              {pass.bytesSaved > 0 ? `-${pass.bytesSaved} B` : "0 B"}
             </span>
           </label>
         ))}

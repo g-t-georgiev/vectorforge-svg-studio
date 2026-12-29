@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vite-plus/test';
-import { SOURCE_ID_ATTR, sanitizeSvgForCanvas } from '../../src/studio/canvas/sanitizeSvg';
-import { analyzeSvgMetrics } from '../../src/shared/svgOptimizer';
-import type { SvgElementNode } from '../../src/shared/types';
+import { describe, expect, it } from "vite-plus/test";
+import { SOURCE_ID_ATTR, sanitizeSvgForCanvas } from "../../src/studio/canvas/sanitizeSvg";
+import { analyzeSvgMetrics } from "../../src/shared/svgOptimizer";
+import type { SvgElementNode } from "../../src/shared/types";
 
 function render(svg: string): SVGSVGElement {
   const out = sanitizeSvgForCanvas(svg, document);
-  if (!out) throw new Error('expected a rendered <svg>');
+  if (!out) throw new Error("expected a rendered <svg>");
   return out;
 }
 
@@ -14,8 +14,8 @@ function markup(svg: string): string {
   return render(svg).outerHTML;
 }
 
-describe('Canvas sanitizer: active content', () => {
-  it('drops script, foreignObject, animation and non-SVG elements', () => {
+describe("Canvas sanitizer: active content", () => {
+  it("drops script, foreignObject, animation and non-SVG elements", () => {
     const out = markup(`<svg xmlns="http://www.w3.org/2000/svg">
       <script>alert(1)</script>
       <foreignObject><div xmlns="http://www.w3.org/1999/xhtml"><embed src="https://x"/></div></foreignObject>
@@ -24,10 +24,10 @@ describe('Canvas sanitizer: active content', () => {
       <rect width="1" height="1"/>
     </svg>`);
     expect(out).not.toMatch(/script|foreignObject|embed|<set|<animate|alert/i);
-    expect(out).toContain('<rect');
+    expect(out).toContain("<rect");
   });
 
-  it('drops event handlers and script URLs in any attribute', () => {
+  it("drops event handlers and script URLs in any attribute", () => {
     const out = markup(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">
       <rect width="1" height="1" onclick="alert(2)" ONMOUSEOVER="alert(3)"/>
       <a href="javascript:alert(4)"><circle r="1"/></a>
@@ -38,7 +38,7 @@ describe('Canvas sanitizer: active content', () => {
     expect(out).toMatch(/<g[^>]*><circle/);
   });
 
-  it('keeps fragment references and data images but drops external fetches', () => {
+  it("keeps fragment references and data images but drops external fetches", () => {
     const out =
       markup(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
       <defs><linearGradient id="g"><stop offset="0"/></linearGradient><path id="p" d="M0 0"/></defs>
@@ -51,25 +51,25 @@ describe('Canvas sanitizer: active content', () => {
       <style>@import url(https://evil.example/a.css); rect { fill: url('https://evil.example/b.svg#c'); }</style>
     </svg>`);
     expect(out).toContain('href="#p"');
-    expect(out).toContain('data:image/png;base64,AAAA');
+    expect(out).toContain("data:image/png;base64,AAAA");
     expect(out).toContain('fill="url(#g)"');
-    expect(out).toContain('stroke: url(#g)');
-    expect(out).not.toContain('evil.example');
-    expect(out).not.toContain('tracker.example');
-    expect(out).not.toContain('@import');
+    expect(out).toContain("stroke: url(#g)");
+    expect(out).not.toContain("evil.example");
+    expect(out).not.toContain("tracker.example");
+    expect(out).not.toContain("@import");
   });
 
-  it('drops editor metadata attributes but keeps presentation attributes', () => {
+  it("drops editor metadata attributes but keeps presentation attributes", () => {
     const out = markup(
       `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><g inkscape:label="Layer" fill="red" transform="translate(1 2)"/></svg>`,
     );
-    expect(out).not.toContain('inkscape');
+    expect(out).not.toContain("inkscape");
     expect(out).toContain('fill="red"');
     expect(out).toContain('transform="translate(1 2)"');
   });
 });
 
-describe('Canvas sanitizer: source ids', () => {
+describe("Canvas sanitizer: source ids", () => {
   const SOURCE = `<?xml version="1.0"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
   <metadata>dropped</metadata>
@@ -89,7 +89,7 @@ describe('Canvas sanitizer: source ids', () => {
     return out;
   }
 
-  it('tags every kept element with the id the element tree uses', () => {
+  it("tags every kept element with the id the element tree uses", () => {
     const expected = ids(analyzeSvgMetrics(SOURCE).tree!);
     const rendered = render(SOURCE);
     const tagged = [rendered, ...Array.from(rendered.querySelectorAll(`[${SOURCE_ID_ATTR}]`))];
@@ -99,17 +99,17 @@ describe('Canvas sanitizer: source ids', () => {
       expect(expected.get(id)).toBe(el.localName);
     }
     // Dropped siblings still count, so later elements keep their source position.
-    expect(rendered.querySelector('circle')!.getAttribute(SOURCE_ID_ATTR)).toBe('0.2.2');
-    expect(rendered.querySelector('path')!.getAttribute(SOURCE_ID_ATTR)).toBe('0.3');
+    expect(rendered.querySelector("circle")!.getAttribute(SOURCE_ID_ATTR)).toBe("0.2.2");
+    expect(rendered.querySelector("path")!.getAttribute(SOURCE_ID_ATTR)).toBe("0.3");
   });
 
-  it('renders a document whose root lacks the SVG namespace', () => {
+  it("renders a document whose root lacks the SVG namespace", () => {
     expect(
-      render('<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>').querySelector('rect'),
+      render('<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>').querySelector("rect"),
     ).not.toBeNull();
   });
 
-  it('returns null when there is no <svg> root', () => {
-    expect(sanitizeSvgForCanvas('<div>nope</div>', document)).toBeNull();
+  it("returns null when there is no <svg> root", () => {
+    expect(sanitizeSvgForCanvas("<div>nope</div>", document)).toBeNull();
   });
 });

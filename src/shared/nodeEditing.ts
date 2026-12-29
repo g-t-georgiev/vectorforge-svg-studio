@@ -4,7 +4,7 @@
  * Edits produce new attribute values that keep the original formatting wherever the
  * structure is unchanged.
  */
-import { parsePathData, patchNumbers, patchPathData, type PathSegment } from './pathData.ts';
+import { parsePathData, patchNumbers, patchPathData, type PathSegment } from "./pathData.ts";
 import {
   deletePathNode,
   fromAbsolute,
@@ -16,15 +16,15 @@ import {
   type AbsSegment,
   type PathPoint,
   type Point,
-} from './pathEditing.ts';
-import { formatNumber, parseUserLength } from './svgNumber.ts';
+} from "./pathEditing.ts";
+import { formatNumber, parseUserLength } from "./svgNumber.ts";
 
-export type { PathPoint, Point } from './pathEditing.ts';
+export type { PathPoint, Point } from "./pathEditing.ts";
 
 export type NodeModel =
-  | { kind: 'path'; d: string; parsed: PathSegment[]; segments: AbsSegment[] }
+  | { kind: "path"; d: string; parsed: PathSegment[]; segments: AbsSegment[] }
   | {
-      kind: 'poly';
+      kind: "poly";
       closed: boolean;
       value: string;
       /** Number tokens of the original value, two per point. */
@@ -32,7 +32,7 @@ export type NodeModel =
       original: Point[];
       points: Point[];
     }
-  | { kind: 'line'; original: [Point, Point]; points: [Point, Point] };
+  | { kind: "line"; original: [Point, Point]; points: [Point, Point] };
 
 const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 
@@ -40,13 +40,13 @@ export function nodeModelFor(
   tag: string,
   attrs: Record<string, string | undefined>,
 ): NodeModel | null {
-  if (tag === 'path') {
-    const d = attrs.d ?? '';
+  if (tag === "path") {
+    const d = attrs.d ?? "";
     const parsed = parsePathData(d);
-    return parsed ? { kind: 'path', d, parsed, segments: toAbsolute(parsed) } : null;
+    return parsed ? { kind: "path", d, parsed, segments: toAbsolute(parsed) } : null;
   }
-  if (tag === 'polygon' || tag === 'polyline') {
-    const value = attrs.points ?? '';
+  if (tag === "polygon" || tag === "polyline") {
+    const value = attrs.points ?? "";
     const spans: Array<[number, number]> = [];
     const nums: number[] = [];
     for (const m of value.matchAll(NUMBER_TOKEN)) {
@@ -56,38 +56,38 @@ export function nodeModelFor(
     if (nums.length < 4 || nums.length % 2 !== 0) return null;
     const points: Point[] = [];
     for (let i = 0; i < nums.length; i += 2) points.push({ x: nums[i], y: nums[i + 1] });
-    return { kind: 'poly', closed: tag === 'polygon', value, spans, original: points, points };
+    return { kind: "poly", closed: tag === "polygon", value, spans, original: points, points };
   }
-  if (tag === 'line') {
-    const v = ['x1', 'y1', 'x2', 'y2'].map((n) => parseUserLength(attrs[n]));
+  if (tag === "line") {
+    const v = ["x1", "y1", "x2", "y2"].map((n) => parseUserLength(attrs[n]));
     if (v.some((n) => n === null)) return null;
     const [x1, y1, x2, y2] = v as number[];
     const ends: [Point, Point] = [
       { x: x1, y: y1 },
       { x: x2, y: y2 },
     ];
-    return { kind: 'line', original: ends, points: ends };
+    return { kind: "line", original: ends, points: ends };
   }
   return null;
 }
 
 export function modelPoints(model: NodeModel): PathPoint[] {
-  if (model.kind === 'path') return pathPoints(model.segments);
-  return model.points.map((p, i) => ({ key: `${i}:anchor`, segment: i, role: 'anchor', ...p }));
+  if (model.kind === "path") return pathPoints(model.segments);
+  return model.points.map((p, i) => ({ key: `${i}:anchor`, segment: i, role: "anchor", ...p }));
 }
 
-function parseKey(key: string): { index: number; role: PathPoint['role'] } {
-  const [index, role] = key.split(':');
-  return { index: Number(index), role: role as PathPoint['role'] };
+function parseKey(key: string): { index: number; role: PathPoint["role"] } {
+  const [index, role] = key.split(":");
+  return { index: Number(index), role: role as PathPoint["role"] };
 }
 
 export function moveNode(model: NodeModel, key: string, to: Point): NodeModel {
   const { index, role } = parseKey(key);
-  if (model.kind === 'path') {
+  if (model.kind === "path") {
     return { ...model, segments: movePathPoint(model.segments, index, role, to) };
   }
   const points = model.points.map((p, i) => (i === index ? to : p));
-  return model.kind === 'line'
+  return model.kind === "line"
     ? { ...model, points: points as [Point, Point] }
     : { ...model, points };
 }
@@ -95,12 +95,12 @@ export function moveNode(model: NodeModel, key: string, to: Point): NodeModel {
 /** Removes a node, or returns null when the shape would become degenerate. */
 export function deleteNode(model: NodeModel, key: string): NodeModel | null {
   const { index, role } = parseKey(key);
-  if (role !== 'anchor') return null;
-  if (model.kind === 'path') {
+  if (role !== "anchor") return null;
+  if (model.kind === "path") {
     const segments = deletePathNode(model.segments, index);
     return segments ? { ...model, segments } : null;
   }
-  if (model.kind === 'poly') {
+  if (model.kind === "poly") {
     const min = model.closed ? 3 : 2;
     if (model.points.length <= min) return null;
     return { ...model, points: model.points.filter((_, i) => i !== index) };
@@ -122,13 +122,13 @@ export function insertNode(
   p: Point,
   maxDistance: number,
 ): { model: NodeModel; key: string } | null {
-  if (model.kind === 'path') {
+  if (model.kind === "path") {
     const result = insertPathNode(model.segments, p, maxDistance);
     return result
       ? { model: { ...model, segments: result.segments }, key: `${result.segment}:anchor` }
       : null;
   }
-  if (model.kind !== 'poly') return null;
+  if (model.kind !== "poly") return null;
   const pts = model.points;
   const edges = model.closed ? pts.length : pts.length - 1;
   let best: { i: number; d: number; t: number } | null = null;
@@ -147,17 +147,17 @@ export function insertNode(
 /** Straight <-> curved for the path segment ending at the node (paths only). */
 export function toggleNode(model: NodeModel, key: string): NodeModel | null {
   const { index, role } = parseKey(key);
-  if (model.kind !== 'path' || role !== 'anchor') return null;
+  if (model.kind !== "path" || role !== "anchor") return null;
   const segments = toggleSegmentCurve(model.segments, index);
   return segments ? { ...model, segments } : null;
 }
 
 /** The attribute values that write `model` back, keeping untouched numbers as written. */
 export function modelAttributes(model: NodeModel): Record<string, string> {
-  if (model.kind === 'path') {
+  if (model.kind === "path") {
     return { d: patchPathData(model.d, model.parsed, fromAbsolute(model.segments)) };
   }
-  if (model.kind === 'poly') {
+  if (model.kind === "poly") {
     if (model.points.length === model.original.length) {
       const replacements: Array<{ from: number; to: number; text: string }> = [];
       model.points.forEach((p, i) => {
@@ -180,15 +180,15 @@ export function modelAttributes(model: NodeModel): Record<string, string> {
       return { points: patchNumbers(model.value, replacements) };
     }
     return {
-      points: model.points.map((p) => `${formatNumber(p.x)},${formatNumber(p.y)}`).join(' '),
+      points: model.points.map((p) => `${formatNumber(p.x)},${formatNumber(p.y)}`).join(" "),
     };
   }
   const out: Record<string, string> = {};
   const names: Array<[keyof Point, string, number]> = [
-    ['x', 'x1', 0],
-    ['y', 'y1', 0],
-    ['x', 'x2', 1],
-    ['y', 'y2', 1],
+    ["x", "x1", 0],
+    ["y", "y1", 0],
+    ["x", "x2", 1],
+    ["y", "y2", 1],
   ];
   for (const [axis, name, i] of names) {
     if (formatNumber(model.points[i][axis]) !== formatNumber(model.original[i][axis])) {

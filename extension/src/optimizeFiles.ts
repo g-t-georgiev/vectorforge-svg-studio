@@ -1,25 +1,25 @@
-import * as vscode from 'vscode';
-import { diffText } from '../../src/shared/textChanges.ts';
-import { optimizeSvgSource } from './optimizer';
-import type { OptimizationSettings } from './shared/protocol';
+import * as vscode from "vscode";
+import { diffText } from "../../src/shared/textChanges.ts";
+import { optimizeSvgSource } from "./optimizer";
+import type { OptimizationSettings } from "../../src/shared/protocol.ts";
 
 /** The passes both optimize commands run; the precision comes from the user's settings. */
 export function optimizationSettings(): OptimizationSettings {
-  const config = vscode.workspace.getConfiguration('vectorforge');
+  const config = vscode.workspace.getConfiguration("vectorforge");
   return {
     removeComments: true,
     stripMetadata: true,
     roundPrecision: true,
-    floatPrecision: config.get<number>('optimization.floatPrecision', 2),
+    floatPrecision: config.get<number>("optimization.floatPrecision", 2),
     minifyPaths: true,
     preferViewBox: false,
   };
 }
 
 export type DocumentOptimization =
-  | { status: 'optimized'; originalBytes: number; optimizedBytes: number }
-  | { status: 'unchanged' }
-  | { status: 'invalid'; error: string };
+  | { status: "optimized"; originalBytes: number; optimizedBytes: number }
+  | { status: "unchanged" }
+  | { status: "invalid"; error: string };
 
 /**
  * Optimizes a TextDocument in place with a WorkspaceEdit that replaces only the span that
@@ -32,11 +32,11 @@ export async function optimizeDocument(
   const original = document.getText();
   const result = optimizeSvgSource(original, settings);
   if (!result.valid) {
-    return { status: 'invalid', error: result.error ?? 'invalid XML' };
+    return { status: "invalid", error: result.error ?? "invalid XML" };
   }
   const change = diffText(original, result.optimizedSvg);
   if (!change) {
-    return { status: 'unchanged' };
+    return { status: "unchanged" };
   }
   const edit = new vscode.WorkspaceEdit();
   edit.replace(
@@ -45,10 +45,10 @@ export async function optimizeDocument(
     change.insert,
   );
   if (!(await vscode.workspace.applyEdit(edit))) {
-    throw new Error('VS Code rejected the edit');
+    throw new Error("VS Code rejected the edit");
   }
   return {
-    status: 'optimized',
+    status: "optimized",
     originalBytes: result.originalBytes,
     optimizedBytes: result.optimizedBytes,
   };
@@ -65,7 +65,7 @@ export interface OptimizeFilesSummary {
 }
 
 function isSvgUri(uri: unknown): uri is vscode.Uri {
-  return uri instanceof vscode.Uri && uri.path.toLowerCase().endsWith('.svg');
+  return uri instanceof vscode.Uri && uri.path.toLowerCase().endsWith(".svg");
 }
 
 /** Whether any editor tab (text, studio or diff) shows the document. */
@@ -121,7 +121,7 @@ export async function optimizeSvgFiles(uris: vscode.Uri[]): Promise<OptimizeFile
   const settings = optimizationSettings();
 
   await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Window, title: 'Optimizing SVG files' },
+    { location: vscode.ProgressLocation.Window, title: "Optimizing SVG files" },
     async (progress) => {
       for (const uri of uris) {
         const file = fileLabel(uri);
@@ -132,11 +132,11 @@ export async function optimizeSvgFiles(uris: vscode.Uri[]): Promise<OptimizeFile
           // Never save unsaved changes someone else made to a hidden document.
           const saveAfter = !shown && !document.isDirty;
           const outcome = await optimizeDocument(document, settings);
-          if (outcome.status === 'invalid') {
+          if (outcome.status === "invalid") {
             summary.failed.push({ file, error: outcome.error });
             continue;
           }
-          if (outcome.status === 'unchanged') {
+          if (outcome.status === "unchanged") {
             summary.unchanged.push(file);
             continue;
           }
@@ -144,7 +144,7 @@ export async function optimizeSvgFiles(uris: vscode.Uri[]): Promise<OptimizeFile
           summary.bytesSaved += Math.max(0, outcome.originalBytes - outcome.optimizedBytes);
           if (saveAfter) {
             if (!(await document.save())) {
-              throw new Error('could not save the file');
+              throw new Error("could not save the file");
             }
             summary.saved.push(file);
           }
@@ -162,7 +162,7 @@ export async function optimizeSvgFiles(uris: vscode.Uri[]): Promise<OptimizeFile
 }
 
 function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** Reports a summary: one information message, plus a warning naming any failures. */
@@ -170,23 +170,23 @@ export function reportOptimizeFilesSummary(summary: OptimizeFilesSummary): void 
   const { optimized, unchanged, failed, bytesSaved } = summary;
   const parts: string[] = [];
   if (optimized.length > 0) {
-    const what = optimized.length === 1 ? optimized[0] : plural(optimized.length, 'SVG file');
+    const what = optimized.length === 1 ? optimized[0] : plural(optimized.length, "SVG file");
     parts.push(`Optimized ${what}: saved ${bytesSaved} bytes.`);
   }
   if (unchanged.length > 0) {
     parts.push(
       unchanged.length === 1 && optimized.length === 0 && failed.length === 0
         ? `${unchanged[0]} is already optimized.`
-        : `${plural(unchanged.length, 'file')} already optimized.`,
+        : `${plural(unchanged.length, "file")} already optimized.`,
     );
   }
   if (parts.length > 0) {
-    void vscode.window.showInformationMessage(parts.join(' '));
+    void vscode.window.showInformationMessage(parts.join(" "));
   }
   if (failed.length > 0) {
-    const details = failed.map(({ file, error }) => `${file} (${error})`).join('; ');
+    const details = failed.map(({ file, error }) => `${file} (${error})`).join("; ");
     void vscode.window.showWarningMessage(
-      `${plural(failed.length, 'SVG file')} not optimized: ${details}`,
+      `${plural(failed.length, "SVG file")} not optimized: ${details}`,
     );
   }
 }

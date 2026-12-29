@@ -1,9 +1,9 @@
-import * as crypto from 'crypto';
-import * as path from 'path';
-import * as vscode from 'vscode';
-import type { SavedEditorFlags } from '../../src/shared/editorFlagRefs.ts';
-import { DocumentSync } from './documentSync';
-import type { ExtensionMessage, LayoutMode, WebviewMessage } from './shared/protocol';
+import * as crypto from "crypto";
+import * as path from "path";
+import * as vscode from "vscode";
+import type { SavedEditorFlags } from "../../src/shared/editorFlagRefs.ts";
+import { DocumentSync } from "./documentSync";
+import type { ExtensionMessage, LayoutMode, WebviewMessage } from "../../src/shared/protocol.ts";
 
 /**
  * Saves an SVG copy or PNG render from the webview. Webviews cannot trigger downloads,
@@ -16,24 +16,27 @@ async function exportDerivedFile(
 ): Promise<void> {
   // The name comes from the webview; keep only a bare file name. A copy proposed under
   // the document's own name would replace the file being edited, so suggest "-copy".
-  let safeName = path.basename(suggestedName) || 'export.svg';
+  let safeName = path.basename(suggestedName) || "export.svg";
   if (safeName.toLowerCase() === path.basename(documentUri.path).toLowerCase()) {
     const ext = path.extname(safeName);
     safeName = `${safeName.slice(0, safeName.length - ext.length)}-copy${ext}`;
   }
-  const isPng = safeName.toLowerCase().endsWith('.png');
+  const isPng = safeName.toLowerCase().endsWith(".png");
   const target = await vscode.window.showSaveDialog({
-    defaultUri: vscode.Uri.joinPath(documentUri, '..', safeName),
-    filters: isPng ? { 'PNG image': ['png'] } : { 'SVG image': ['svg'] },
+    defaultUri: vscode.Uri.joinPath(documentUri, "..", safeName),
+    filters: isPng ? { "PNG image": ["png"] } : { "SVG image": ["svg"] },
   });
   if (!target) {
     return;
   }
-  await vscode.workspace.fs.writeFile(target, Buffer.from(base64, 'base64'));
+  await vscode.workspace.fs.writeFile(target, Buffer.from(base64, "base64"));
   void vscode.window.showInformationMessage(`Saved ${path.basename(target.fsPath)}.`);
 }
 
-const DEFAULT_PROMPT_KEY = 'vectorforge.defaultEditorPrompt';
+/** Stamped by scripts/build-extension.ts, e.g. "1.2.0" or "1.2.0+f97b93f". */
+declare const __APP_VERSION__: string;
+
+const DEFAULT_PROMPT_KEY = "vectorforge.defaultEditorPrompt";
 
 /**
  * VS Code's built-in Image Preview also claims *.svg and wins over this editor, and an
@@ -42,26 +45,26 @@ const DEFAULT_PROMPT_KEY = 'vectorforge.defaultEditorPrompt';
  * user approves); "Don't Ask Again" is remembered.
  */
 async function offerDefaultEditor(context: vscode.ExtensionContext): Promise<void> {
-  if (context.globalState.get(DEFAULT_PROMPT_KEY) === 'dismissed') return;
-  const workbench = vscode.workspace.getConfiguration('workbench');
-  const associations = workbench.get<Record<string, string>>('editorAssociations') ?? {};
-  if (associations['*.svg'] === SvgStudioEditorProvider.viewType) return;
+  if (context.globalState.get(DEFAULT_PROMPT_KEY) === "dismissed") return;
+  const workbench = vscode.workspace.getConfiguration("workbench");
+  const associations = workbench.get<Record<string, string>>("editorAssociations") ?? {};
+  if (associations["*.svg"] === SvgStudioEditorProvider.viewType) return;
 
-  const makeDefault = 'Make Default';
+  const makeDefault = "Make Default";
   const never = "Don't Ask Again";
   const choice = await vscode.window.showInformationMessage(
-    'Open .svg files in SVG Studio by default? (VS Code otherwise opens them in Image Preview.)',
+    "Open .svg files in SVG Studio by default? (VS Code otherwise opens them in Image Preview.)",
     makeDefault,
     never,
   );
   if (choice === makeDefault) {
     await workbench.update(
-      'editorAssociations',
-      { ...associations, '*.svg': SvgStudioEditorProvider.viewType },
+      "editorAssociations",
+      { ...associations, "*.svg": SvgStudioEditorProvider.viewType },
       vscode.ConfigurationTarget.Global,
     );
   } else if (choice === never) {
-    await context.globalState.update(DEFAULT_PROMPT_KEY, 'dismissed');
+    await context.globalState.update(DEFAULT_PROMPT_KEY, "dismissed");
   }
 }
 
@@ -92,16 +95,20 @@ function writeEditorFlags(
 }
 
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
-  public static readonly viewType = 'vectorforge.svgStudio';
+  public static readonly viewType = "vectorforge.svgStudio";
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  private readonly context: vscode.ExtensionContext;
+
+  constructor(context: vscode.ExtensionContext) {
+    this.context = context;
+  }
 
   public async resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken,
   ): Promise<void> {
-    const webviewRoot = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview');
+    const webviewRoot = vscode.Uri.joinPath(this.context.extensionUri, "webview");
     void offerDefaultEditor(this.context);
 
     webviewPanel.webview.options = {
@@ -118,14 +125,14 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
     };
 
     const sendInit = () => {
-      const config = vscode.workspace.getConfiguration('vectorforge');
-      const defaultLayout = config.get<LayoutMode>('defaultLayout', 'split');
-      const floatPrecision = config.get<number>('optimization.floatPrecision', 2);
+      const config = vscode.workspace.getConfiguration("vectorforge");
+      const defaultLayout = config.get<LayoutMode>("defaultLayout", "split");
+      const floatPrecision = config.get<number>("optimization.floatPrecision", 2);
 
       const content = document.getText();
       sync.reset(content, false);
       void postMessage({
-        type: 'document:init',
+        type: "document:init",
         uri: document.uri.toString(),
         fileName: path.basename(document.fileName),
         content,
@@ -139,7 +146,7 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
     const sendExternalChange = () => {
       const content = document.getText();
       sync.reset(content, true);
-      void postMessage({ type: 'document:externalChange', content, version: sync.version });
+      void postMessage({ type: "document:externalChange", content, version: sync.version });
     };
 
     const docSubscription = vscode.workspace.onDidChangeTextDocument((event) => {
@@ -163,11 +170,11 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
     const messageSubscription = webviewPanel.webview.onDidReceiveMessage(
       (message: WebviewMessage) => {
         switch (message.type) {
-          case 'webview:ready': {
+          case "webview:ready": {
             sendInit();
             break;
           }
-          case 'document:edit': {
+          case "document:edit": {
             const accepted = sync.applyWebviewEdit(message.changes, message.baseVersion);
             // A current-version edit that does not fit means the webview drifted from the
             // document; resend the document. Stale edits need nothing: the webview already
@@ -177,16 +184,16 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
             }
             break;
           }
-          case 'file:export': {
+          case "file:export": {
             void exportDerivedFile(document.uri, message.suggestedName, message.base64);
             break;
           }
-          case 'editorFlags:save': {
+          case "editorFlags:save": {
             void writeEditorFlags(this.context, document.uri, message.flags);
             break;
           }
-          case 'editor:openNativeText': {
-            void vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');
+          case "editor:openNativeText": {
+            void vscode.commands.executeCommand("vscode.openWith", document.uri, "default");
             break;
           }
         }
@@ -200,12 +207,12 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
   }
 
   private buildWebviewHtml(webview: vscode.Webview, webviewRoot: vscode.Uri): string {
-    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(webviewRoot, 'webview.js'));
-    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(webviewRoot, 'webview.css'));
-    const nonce = crypto.randomBytes(16).toString('base64');
+    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(webviewRoot, "webview.js"));
+    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(webviewRoot, "webview.css"));
+    const nonce = crypto.randomBytes(16).toString("base64");
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app-version="${__APP_VERSION__}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

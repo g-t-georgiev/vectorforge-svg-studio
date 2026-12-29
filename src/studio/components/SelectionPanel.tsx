@@ -6,13 +6,13 @@ import {
   SquaresUnite,
   Trash2,
   Ungroup,
-} from 'lucide-react';
-import { BOOLEAN_OPERATIONS, type BooleanOperation } from '../../shared/svgBooleans';
-import { readProperty } from '../../shared/svgDocumentEdits';
-import { parentOf } from '../../shared/svgSelectionEdits';
-import type { SvgElementNode } from '../../shared/types';
-import { modifierLabel } from '../manual/manualState';
-import { DraftInput, PaintField, Section } from './PropertiesPanel';
+} from "lucide-react";
+import { BOOLEAN_OPERATIONS, type BooleanOperation } from "../../shared/svgBooleans";
+import { readProperty } from "../../shared/svgDocumentEdits";
+import { parentOf } from "../../shared/svgSelectionEdits";
+import type { SvgElementNode } from "../../shared/types";
+import { modifierLabel } from "../manual/manualState";
+import { DraftInput, PaintField, Section } from "./PropertiesPanel";
 
 export interface SelectionActions {
   /** Sets (or removes) a presentation property on every selected element: one edit. */
@@ -61,15 +61,15 @@ export function SelectionPanel({
   const mod = modifierLabel();
   const parent = parentOf(nodes[0].id);
   const siblings = parent !== null && nodes.every((n) => parentOf(n.id) === parent);
-  const groups = nodes.filter((n) => n.tag === 'g');
+  const groups = nodes.filter((n) => n.tag === "g");
   const ungroupable = groups.filter((g) => ungroupBlocker(g) === null);
-  const fill = shared(nodes, 'fill');
-  const stroke = shared(nodes, 'stroke');
-  const strokeWidth = shared(nodes, 'stroke-width');
+  const fill = shared(nodes, "fill");
+  const stroke = shared(nodes, "stroke");
+  const strokeWidth = shared(nodes, "stroke-width");
   const tags = [...new Set(nodes.map((n) => n.tag))];
 
   const button =
-    'inline-flex items-center gap-1 h-6 px-1.5 text-[11px] rounded cursor-pointer disabled:opacity-40 disabled:cursor-default';
+    "inline-flex items-center gap-1 h-6 px-1.5 text-[11px] rounded cursor-pointer disabled:opacity-40 disabled:cursor-default";
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
@@ -77,7 +77,7 @@ export function SelectionPanel({
         <span className="mr-auto text-xs font-semibold text-vf-fg truncate">
           {nodes.length} elements
           <span className="ml-2 font-normal font-mono text-[11px] text-vf-subtle">
-            {tags.map((t) => `<${t}>`).join(' ')}
+            {tags.map((t) => `<${t}>`).join(" ")}
           </span>
         </span>
         <button
@@ -100,7 +100,7 @@ export function SelectionPanel({
             title={
               siblings
                 ? `Group (${mod}+G)`
-                : 'Only elements in the same group (or all at the top level) can be grouped.'
+                : "Only elements in the same group (or all at the top level) can be grouped."
             }
             className={`${button} border border-vf-control-border text-vf-fg hover:bg-vf-hover`}
           >
@@ -147,7 +147,7 @@ export function SelectionPanel({
         </div>
         <p className="text-[10px] leading-snug text-vf-subtle">
           {combineBlocked ??
-            'The result is a path that takes the place and look of the bottom-most shape.'}
+            "The result is a path that takes the place and look of the bottom-most shape."}
         </p>
       </Section>
 
@@ -155,22 +155,22 @@ export function SelectionPanel({
         <PaintField
           label="Fill"
           value={fill.value}
-          placeholder={fill.mixed ? 'mixed' : 'not set'}
-          onCommit={(v) => onSetPropertyAll('fill', v)}
+          placeholder={fill.mixed ? "mixed" : "not set"}
+          onCommit={(v) => onSetPropertyAll("fill", v)}
         />
         <PaintField
           label="Stroke"
           value={stroke.value}
-          placeholder={stroke.mixed ? 'mixed' : 'not set'}
-          onCommit={(v) => onSetPropertyAll('stroke', v)}
+          placeholder={stroke.mixed ? "mixed" : "not set"}
+          onCommit={(v) => onSetPropertyAll("stroke", v)}
         />
         <div className="flex items-center gap-1.5">
           <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
           <DraftInput
             label="Stroke width"
-            value={strokeWidth.value ?? ''}
-            placeholder={strokeWidth.mixed ? 'mixed' : '1'}
-            onCommit={(v) => onSetPropertyAll('stroke-width', v.trim() === '' ? null : v.trim())}
+            value={strokeWidth.value ?? ""}
+            placeholder={strokeWidth.mixed ? "mixed" : "1"}
+            onCommit={(v) => onSetPropertyAll("stroke-width", v.trim() === "" ? null : v.trim())}
             className="flex-1"
           />
         </div>

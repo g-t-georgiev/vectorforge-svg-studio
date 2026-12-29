@@ -1,0 +1,120 @@
+{
+  "$comment": "Optional modules: whole files and folders, plus the manifest keys, package.json scripts and dependencies, .gitignore lines and marked lines (ending in a `module:<name>` comment) they own. `bun run init` deletes what the modules not chosen own; core files check whether a module's files exist instead of being edited. `seeds` are the project's own files once init has run: template:sync never touches them. They include the files shaped by the project's layout and build (the root and per-environment tsconfigs, which say what each environment includes and references, and the webview and web app build configs); tsconfig.base.json, which holds the compiler rules, stays the template's.",
+  "seeds": [
+    "README.md",
+    "LICENSE",
+    "docs/",
+    "bun.lock",
+    ".release-please-manifest.json",
+    "release-please-config.json",
+    "template/project.json",
+    "vite.config.ts",
+    "tsconfig.json",
+    "extension/src/tsconfig.json",
+    "extension/test/tsconfig.json",
+    "extension/webview/tsconfig.json",
+    "extension/webview.config.ts",
+    "src/web/tsconfig.json",
+    "web.config.ts",
+    "extension/package.json",
+    "extension/README.md",
+    "extension/CHANGELOG.md",
+    "extension/store/",
+    "extension/src/extension.ts",
+    "extension/test/host/",
+    "extension/test/fixtures/",
+    "extension/test/smoke/*.smoke.ts",
+    "src/shared/greeting.ts",
+    "src/shared/greeting.test.ts",
+    "src/shared/protocol.ts",
+    "extension/src/sampleEditor.ts",
+    "extension/webview/index.html",
+    "extension/webview/main.ts",
+    "extension/webview/style.css",
+    "src/web/index.html",
+    "src/web/main.ts",
+    "src/web/style.css",
+    "src/web/public/",
+    "src-tauri/",
+    "scripts/distribution.ts",
+    "scripts/distribution.test.ts"
+  ],
+  "modules": {
+    "webview": {
+      "description": "A custom text editor in a webview: a CSP with a nonce, a typed protocol in src/shared, and minimal-edit document sync.",
+      "requires": [],
+      "paths": [
+        "extension/webview",
+        "extension/webview.config.ts",
+        "extension/src/sampleEditor.ts",
+        "extension/src/webviewHtml.ts",
+        "extension/src/webviewHtml.test.ts",
+        "extension/test/host/sampleEditor.host.ts",
+        "extension/test/fixtures/hello.sample",
+        "extension/test/smoke/sampleEditor.smoke.ts",
+        "src/shared/protocol.ts",
+        "src/shared/textEdits.ts",
+        "src/shared/textEdits.test.ts"
+      ],
+      "manifestKeys": ["contributes.customEditors"],
+      "markedFiles": ["tsconfig.json", "extension/src/extension.ts", "extension/README.md"],
+      "scripts": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
+    },
+    "web": {
+      "description": "A web app (PWA) in src/web: the shared code in a page, built by web.config.ts into dist/web with a generated offline service worker.",
+      "requires": [],
+      "paths": ["src/web", "web.config.ts"],
+      "manifestKeys": [],
+      "markedFiles": ["tsconfig.json"],
+      "scripts": ["dev:web", "build:web", "preview:web"],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
+    },
+    "pages": {
+      "description": "Branch previews on GitHub Pages: every active branch's web app build under <pages.prefix>/<slug>/, with a landing page.",
+      "requires": ["web"],
+      "paths": [".github/workflows/pages.yml", "scripts/pages"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": ["pages:build"],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": [
+        "# Pages site (scripts/pages/build-site.ts)",
+        "_site/",
+        ".pages-cache/",
+        ".pages-work/"
+      ]
+    },
+    "tauri": {
+      "description": "A desktop app (Tauri 2) around the web app: src-tauri/, built in CI by desktop.yml (a debug compile on pull requests, installers on dev and main).",
+      "requires": ["web"],
+      "paths": ["src-tauri", ".github/workflows/desktop.yml", "scripts/tauri.test.ts"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": ["tauri", "dev:desktop", "build:desktop"],
+      "dependencies": [],
+      "devDependencies": ["@tauri-apps/cli"],
+      "gitignore": [
+        "# Desktop app (src-tauri): Rust build output and generated schemas",
+        "src-tauri/target/",
+        "src-tauri/gen/"
+      ]
+    },
+    "github-updates": {
+      "description": "Two builds of the extension: a GitHub build attached to each GitHub Release (for an extension that updates itself from there) and a marketplace build for the stores. scripts/distribution.ts says how their manifests differ; the update check is the project's code.",
+      "requires": [],
+      "paths": ["scripts/distribution.ts", "scripts/distribution.test.ts"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
+    }
+  }
+}

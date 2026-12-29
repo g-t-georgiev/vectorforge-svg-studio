@@ -1,5 +1,5 @@
-import { optimizeSvg } from '../../src/shared/svgOptimizer.ts';
-import type { OptimizationSettings } from './shared/protocol';
+import { optimizeSvg } from "../../src/shared/svgOptimizer.ts";
+import type { OptimizationSettings } from "../../src/shared/protocol.ts";
 
 export interface OptimizeResult {
   optimizedSvg: string;
@@ -13,7 +13,7 @@ export interface OptimizeResult {
 /**
  * Adapter over the shared AST optimizer used by the web companion app, so both targets
  * produce identical output. It has no vscode or DOM dependencies and is bundled into
- * dist/extension.js.
+ * dist/extension.cjs.
  */
 export function optimizeSvgSource(svg: string, settings: OptimizationSettings): OptimizeResult {
   const result = optimizeSvg(svg, {

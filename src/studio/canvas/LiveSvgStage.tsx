@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-} from 'react';
+} from "react";
 import {
   deleteNode,
   insertNode,
@@ -16,16 +16,16 @@ import {
   nodeModelFor,
   toggleNode,
   type NodeModel,
-} from '../../shared/nodeEditing';
-import { BOOLEAN_OPERATIONS, type BooleanOperation } from '../../shared/svgBooleans';
-import { elementMarkup } from '../../shared/svgDocumentEdits';
-import { toggleInSelection } from '../../shared/svgSelectionEdits';
-import { geometryAttributes, type GradientKind } from '../../shared/svgGradients';
-import { formatNumber } from '../../shared/svgNumber';
-import { textMarkup } from '../../shared/svgText';
-import { isTransformableTag, type Box, type ElementGesture } from '../../shared/svgTransform';
-import { hasFlagInChain } from '../useEditorFlags';
-import { useElementSize } from '../useElementSize';
+} from "../../shared/nodeEditing";
+import { BOOLEAN_OPERATIONS, type BooleanOperation } from "../../shared/svgBooleans";
+import { elementMarkup } from "../../shared/svgDocumentEdits";
+import { toggleInSelection } from "../../shared/svgSelectionEdits";
+import { geometryAttributes, type GradientKind } from "../../shared/svgGradients";
+import { formatNumber } from "../../shared/svgNumber";
+import { textMarkup } from "../../shared/svgText";
+import { isTransformableTag, type Box, type ElementGesture } from "../../shared/svgTransform";
+import { hasFlagInChain } from "../useEditorFlags";
+import { useElementSize } from "../useElementSize";
 import {
   applyVector,
   boxPoint,
@@ -44,7 +44,7 @@ import {
   type Point,
   type Rect,
   type ResizeHandleKey,
-} from './canvasGeometry';
+} from "./canvasGeometry";
 import {
   dedupeAnchors,
   DRAW_FILL,
@@ -55,7 +55,7 @@ import {
   textSizeFor,
   type DrawTool,
   type PenAnchor,
-} from './drawTools';
+} from "./drawTools";
 import {
   constrainAngle,
   draggedGeometry,
@@ -69,8 +69,8 @@ import {
   type GradientHandleKey,
   type GradientOverlay,
   type GradientTarget,
-} from './gradientHandles';
-import { SOURCE_ID_ATTR, SVG_NS, sanitizeSvgForCanvas } from './sanitizeSvg';
+} from "./gradientHandles";
+import { SOURCE_ID_ATTR, SVG_NS, sanitizeSvgForCanvas } from "./sanitizeSvg";
 
 export interface Viewport {
   /** Multiplier on top of the fit-to-stage size. */
@@ -116,7 +116,7 @@ interface LiveSvgStageProps {
   /** Gradient tool: a drag across a shape without a gradient creates one (bbox fractions). */
   onCreateGradient: (
     elementId: string,
-    prop: 'fill' | 'stroke',
+    prop: "fill" | "stroke",
     kind: GradientKind,
     geometry: Record<string, number>,
   ) => void;
@@ -147,14 +147,14 @@ const ROTATE_HANDLE_PX = 22;
 const PREVIEW_TIMEOUT_MS = 1500;
 
 const HANDLE_CURSORS: Record<ResizeHandleKey, string> = {
-  nw: 'nwse-resize',
-  se: 'nwse-resize',
-  ne: 'nesw-resize',
-  sw: 'nesw-resize',
-  n: 'ns-resize',
-  s: 'ns-resize',
-  e: 'ew-resize',
-  w: 'ew-resize',
+  nw: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+  n: "ns-resize",
+  s: "ns-resize",
+  e: "ew-resize",
+  w: "ew-resize",
 };
 
 interface SelectionOverlay {
@@ -166,22 +166,22 @@ interface SelectionOverlay {
 }
 
 /** Tags whose points can be edited one by one. */
-const NODE_EDITABLE = new Set(['path', 'polygon', 'polyline', 'line']);
-const NODE_ATTRIBUTES = ['d', 'points', 'x1', 'y1', 'x2', 'y2'];
+const NODE_EDITABLE = new Set(["path", "polygon", "polyline", "line"]);
+const NODE_ATTRIBUTES = ["d", "points", "x1", "y1", "x2", "y2"];
 /** Marks elements hidden in the editor only (see the shadow stylesheet). */
-const EDITOR_HIDDEN_ATTR = 'data-vf-editor-hidden';
+const EDITOR_HIDDEN_ATTR = "data-vf-editor-hidden";
 /** Elements new shapes can be drawn into. */
-const CONTAINERS = new Set(['svg', 'g', 'a', 'switch']);
+const CONTAINERS = new Set(["svg", "g", "a", "switch"]);
 /** Clicking within this many pixels of the first pen anchor closes the path. */
 const CLOSE_PATH_PX = 8;
 const TOOL_KEYS: Record<string, DrawTool> = {
-  v: 'select',
-  r: 'rect',
-  e: 'ellipse',
-  l: 'line',
-  p: 'pen',
-  t: 'text',
-  g: 'gradient',
+  v: "select",
+  r: "rect",
+  e: "ellipse",
+  l: "line",
+  p: "pen",
+  t: "text",
+  g: "gradient",
 };
 /** How far (px) stop markers sit beside the gradient line, clear of its end handles. */
 const STOP_OFFSET_PX = 14;
@@ -191,8 +191,8 @@ const INSERT_NODE_PX = 8;
 /** Text being typed on the canvas: a new <text>, or the characters of an existing one. */
 interface TextEdit {
   target:
-    | { kind: 'new'; parentId: string; at: Point; fontSize: number }
-    | { kind: 'edit'; id: string; original: string };
+    | { kind: "new"; parentId: string; at: Point; fontSize: number }
+    | { kind: "edit"; id: string; original: string };
   /** Top-left of the field and its font, in stage pixels. */
   left: number;
   top: number;
@@ -205,8 +205,8 @@ let measureContext: CanvasRenderingContext2D | null | undefined;
 
 /** Width (px) of the typed text in its font, so the field fits it without scrolling. */
 function measureTextWidth(edit: TextEdit): number {
-  measureContext ??= document.createElement('canvas').getContext('2d');
-  const sample = edit.value || 'M';
+  measureContext ??= document.createElement("canvas").getContext("2d");
+  const sample = edit.value || "M";
   if (!measureContext) return sample.length * edit.fontPx * 0.6;
   const { style, weight, family } = edit.font;
   measureContext.font = `${style} ${weight} ${edit.fontPx}px ${family}`;
@@ -240,7 +240,7 @@ interface GradientDrag {
   elementId: string;
   pointerId: number;
 
-  handle: GradientHandleKey | 'draw' | 'stop';
+  handle: GradientHandleKey | "draw" | "stop";
   stopIndex: number;
   target: GradientTarget;
   /** Gradient space -> client pixels, and back. */
@@ -258,7 +258,7 @@ interface GradientDrag {
   draft: { a: Point; b: Point } | null;
 }
 
-const GRADIENT_ATTRS = ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy'];
+const GRADIENT_ATTRS = ["x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy"];
 
 /** One element of a multi-element gesture, measured when the gesture starts. */
 interface MultiItem {
@@ -271,10 +271,10 @@ interface MultiItem {
 }
 
 type Gesture =
-  | { kind: 'pan'; pointerId: number; start: Point; pan: Point; moved: boolean; hit: string | null }
+  | { kind: "pan"; pointerId: number; start: Point; pan: Point; moved: boolean; hit: string | null }
   /** Box selection, in client coordinates. */
   | {
-      kind: 'marquee';
+      kind: "marquee";
       pointerId: number;
       start: Point;
       current: Point;
@@ -286,8 +286,8 @@ type Gesture =
    * coordinates; each element previews it in its parent's space.
    */
   | {
-      kind: 'multi';
-      mode: 'move' | 'resize' | 'rotate';
+      kind: "multi";
+      mode: "move" | "resize" | "rotate";
       pointerId: number;
       items: MultiItem[];
       start: Point;
@@ -306,7 +306,7 @@ type Gesture =
       clickPick: string | null;
     }
   | {
-      kind: 'node';
+      kind: "node";
       pointerId: number;
       id: string;
       el: SVGGraphicsElement;
@@ -319,7 +319,7 @@ type Gesture =
       originalAttributes: Record<string, string | null>;
     }
   | {
-      kind: 'move';
+      kind: "move";
       pointerId: number;
       id: string;
       el: SVGGraphicsElement;
@@ -334,7 +334,7 @@ type Gesture =
       delta: Point;
     }
   | {
-      kind: 'resize';
+      kind: "resize";
       pointerId: number;
       id: string;
       el: SVGGraphicsElement;
@@ -346,7 +346,7 @@ type Gesture =
       keepAspect: boolean;
     }
   | {
-      kind: 'rotate';
+      kind: "rotate";
       pointerId: number;
       id: string;
       el: SVGGraphicsElement;
@@ -360,14 +360,14 @@ type Gesture =
 function viewBoxSize(svg: SVGSVGElement): { width: number; height: number } {
   const vb = svg.viewBox.baseVal;
   if (vb && vb.width > 0 && vb.height > 0) return { width: vb.width, height: vb.height };
-  const w = parseFloat(svg.getAttribute('width') ?? '');
-  const h = parseFloat(svg.getAttribute('height') ?? '');
+  const w = parseFloat(svg.getAttribute("width") ?? "");
+  const h = parseFloat(svg.getAttribute("height") ?? "");
   if (w > 0 && h > 0) {
     // Without a viewBox the drawing would not scale with the element; add the implied one.
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     return { width: w, height: h };
   }
-  svg.setAttribute('viewBox', '0 0 300 150');
+  svg.setAttribute("viewBox", "0 0 300 150");
   return { width: 300, height: 150 };
 }
 
@@ -397,13 +397,13 @@ function setPreviewTransform(
   extra: string,
   prepend: boolean,
 ) {
-  const base = original ?? '';
-  el.setAttribute('transform', (prepend ? `${extra} ${base}` : `${base} ${extra}`).trim());
+  const base = original ?? "";
+  el.setAttribute("transform", (prepend ? `${extra} ${base}` : `${base} ${extra}`).trim());
 }
 
 function restoreTransform(el: Element, original: string | null) {
-  if (original === null) el.removeAttribute('transform');
-  else el.setAttribute('transform', original);
+  if (original === null) el.removeAttribute("transform");
+  else el.setAttribute("transform", original);
 }
 
 function matrixString(m: DOMMatrixReadOnly): string {
@@ -413,14 +413,14 @@ function matrixString(m: DOMMatrixReadOnly): string {
 /** The change `matrix` (client coordinates) as a gesture of one element. */
 function multiGesture(
   item: MultiItem,
-  mode: 'move' | 'resize' | 'rotate',
+  mode: "move" | "resize" | "rotate",
   matrix: DOMMatrix,
   delta: Point,
   center: Point,
 ): ElementGesture {
-  if (mode === 'move') {
+  if (mode === "move") {
     return {
-      kind: 'move',
+      kind: "move",
       local: inverseVector(item.ctm, delta),
       parent: inverseVector(item.parentCtm, delta),
     };
@@ -429,7 +429,7 @@ function multiGesture(
   const l = item.ctm.inverse().multiply(matrix).multiply(item.ctm);
   const eps = 1e-6;
   if (
-    mode === 'resize' &&
+    mode === "resize" &&
     item.box &&
     Math.abs(l.b) < eps &&
     Math.abs(l.c) < eps &&
@@ -438,19 +438,19 @@ function multiGesture(
   ) {
     const b = item.box;
     return {
-      kind: 'resize',
+      kind: "resize",
       from: b,
       to: { x: l.a * b.x + l.e, y: l.d * b.y + l.f, width: l.a * b.width, height: l.d * b.height },
     };
   }
   if (
-    mode === 'rotate' &&
+    mode === "rotate" &&
     Math.abs(l.a - l.d) < eps &&
     Math.abs(l.b + l.c) < eps &&
     Math.abs(l.a * l.a + l.b * l.b - 1) < eps
   ) {
     return {
-      kind: 'rotate',
+      kind: "rotate",
       angle: (Math.atan2(l.b, l.a) * 180) / Math.PI,
       center: toLocal(item.ctm, center.x, center.y),
     };
@@ -458,7 +458,7 @@ function multiGesture(
   // Not a plain resize or rotation of this element (it is rotated or skewed against the
   // screen): the exact change, in the parent's space.
   const p = item.parentCtm.inverse().multiply(matrix).multiply(item.parentCtm);
-  return { kind: 'matrix', parent: [p.a, p.b, p.c, p.d, p.e, p.f] };
+  return { kind: "matrix", parent: [p.a, p.b, p.c, p.d, p.e, p.f] };
 }
 
 /**
@@ -504,7 +504,7 @@ export function LiveSvgStage({
   const [drawingSize, setDrawingSize] = useState<{ width: number; height: number } | null>(null);
   const [renderTick, setRenderTick] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [cursor, setCursor] = useState('default');
+  const [cursor, setCursor] = useState("default");
   const [overlay, setOverlay] = useState<Overlay>({
     hover: null,
     selected: null,
@@ -520,7 +520,7 @@ export function LiveSvgStage({
   const [nodeEdit, setNodeEdit] = useState<{ id: string; key: string | null } | null>(null);
   /** Shape being dragged out with the rect/ellipse/line tool. */
   const drawRef = useRef<{
-    tool: 'rect' | 'ellipse' | 'line';
+    tool: "rect" | "ellipse" | "line";
     pointerId: number;
     parentId: string;
     parentEl: Element;
@@ -560,7 +560,7 @@ export function LiveSvgStage({
   const transformableEl = (id: string | null): SVGGraphicsElement | null => {
     if (isLocked(id)) return null;
     const el = findEl(id);
-    return el instanceof SVGGraphicsElement && isTransformableTag(el.localName, id === '0')
+    return el instanceof SVGGraphicsElement && isTransformableTag(el.localName, id === "0")
       ? el
       : null;
   };
@@ -592,7 +592,7 @@ export function LiveSvgStage({
     const values = modelAttributes(model);
     for (const [name, value] of Object.entries(values)) el.setAttribute(name, value);
     holdPreview(() => restoreAttributes(el, original));
-    onGesture([{ id, gesture: { kind: 'attributes', values } }]);
+    onGesture([{ id, gesture: { kind: "attributes", values } }]);
   };
 
   /**
@@ -606,10 +606,10 @@ export function LiveSvgStage({
       if (el instanceof SVGGraphicsElement && CONTAINERS.has(el.localName) && !isLocked(id)) {
         return { id, el };
       }
-      const dot = id.lastIndexOf('.');
+      const dot = id.lastIndexOf(".");
       id = dot === -1 ? null : id.slice(0, dot);
     }
-    return rootSvgRef.current ? { id: '0', el: rootSvgRef.current } : null;
+    return rootSvgRef.current ? { id: "0", el: rootSvgRef.current } : null;
   };
 
   /** About two screen pixels in the parent's units, rounded to a tidy number. */
@@ -650,17 +650,17 @@ export function LiveSvgStage({
     if (anchors.length >= 2) {
       onInsert(
         pen.parentId,
-        elementMarkup('path', {
+        elementMarkup("path", {
           d: penPathData(anchors, closed),
-          fill: closed ? DRAW_FILL : 'none',
+          fill: closed ? DRAW_FILL : "none",
           stroke: DRAW_STROKE,
-          'stroke-width': String(strokeWidthFor(pen.ctm)),
-          'stroke-linejoin': 'round',
-          'stroke-linecap': 'round',
+          "stroke-width": String(strokeWidthFor(pen.ctm)),
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
         }),
       );
     }
-    onToolChange('select');
+    onToolChange("select");
   };
 
   /** Scale of the element's user units on screen (CSS px per unit). */
@@ -689,13 +689,13 @@ export function LiveSvgStage({
     const fontPx = fontSize * screenScale(ctm);
     const rect = stage.getBoundingClientRect();
     openTextEdit({
-      target: { kind: 'new', parentId: parent.id, at: toLocal(ctm, clientX, clientY), fontSize },
+      target: { kind: "new", parentId: parent.id, at: toLocal(ctm, clientX, clientY), fontSize },
       left: clientX - rect.left,
       // The field's line box is about 1.2em; its baseline sits near 0.95em from the top.
       top: clientY - rect.top - fontPx * 0.95,
       fontPx,
-      font: { family: TEXT_FONT_FAMILY, weight: 'normal', style: 'normal', color: DRAW_STROKE },
-      value: '',
+      font: { family: TEXT_FONT_FAMILY, weight: "normal", style: "normal", color: DRAW_STROKE },
+      value: "",
     });
   };
 
@@ -709,13 +709,13 @@ export function LiveSvgStage({
     const fontPx = (parseFloat(style.fontSize) || 16) * screenScale(ctm);
     const box = el.getBoundingClientRect();
     const rect = stage.getBoundingClientRect();
-    const original = el.textContent ?? '';
-    const fill = style.fill.startsWith('rgb') || style.fill.startsWith('#') ? style.fill : '';
-    el.style.visibility = 'hidden';
+    const original = el.textContent ?? "";
+    const fill = style.fill.startsWith("rgb") || style.fill.startsWith("#") ? style.fill : "";
+    el.style.visibility = "hidden";
     textHiddenRef.current = el;
     setNodeEdit(null);
     openTextEdit({
-      target: { kind: 'edit', id, original },
+      target: { kind: "edit", id, original },
       left: box.left - rect.left,
       top: box.top - rect.top - (fontPx * 1.2 - box.height) / 2,
       fontPx,
@@ -738,41 +738,41 @@ export function LiveSvgStage({
     setTextEdit(null);
     const hidden = textHiddenRef.current;
     textHiddenRef.current = null;
-    if (hidden) hidden.style.visibility = '';
+    if (hidden) hidden.style.visibility = "";
     stageRef.current?.focus({ preventScroll: true });
     if (cancel) return;
     const { target, value } = edit;
-    if (target.kind === 'new') {
-      if (value.trim() === '') return;
+    if (target.kind === "new") {
+      if (value.trim() === "") return;
       onInsert(
         target.parentId,
         textMarkup(
           {
             x: formatNumber(target.at.x),
             y: formatNumber(target.at.y),
-            'font-family': TEXT_FONT_FAMILY,
-            'font-size': formatNumber(target.fontSize),
+            "font-family": TEXT_FONT_FAMILY,
+            "font-size": formatNumber(target.fontSize),
             fill: DRAW_STROKE,
           },
           value,
         ),
       );
-      onToolChange('select');
+      onToolChange("select");
       return;
     }
     if (value === target.original) return;
     // Clearing the text removes the element, as in other editors.
-    if (value.trim() === '') onDelete([target.id]);
+    if (value.trim() === "") onDelete([target.id]);
     else onSetText(target.id, value);
   };
 
   // Switching tools abandons an unfinished pen path or shape.
   useEffect(() => {
-    if (tool !== 'pen') cancelPen();
+    if (tool !== "pen") cancelPen();
     drawRef.current?.temp?.remove();
     drawRef.current = null;
     setHoverId(null);
-    if (tool !== 'select') setNodeEdit(null);
+    if (tool !== "select") setNodeEdit(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
 
@@ -792,7 +792,7 @@ export function LiveSvgStage({
     const host = hostRef.current;
     if (!host) return;
     window.clearTimeout(previewTimerRef.current);
-    const shadow = shadowRef.current ?? host.attachShadow({ mode: 'open' });
+    const shadow = shadowRef.current ?? host.attachShadow({ mode: "open" });
     shadowRef.current = shadow;
     const copy = sanitizeSvgForCanvas(svg);
     if (!copy) {
@@ -802,12 +802,12 @@ export function LiveSvgStage({
       return;
     }
     const size = viewBoxSize(copy);
-    copy.removeAttribute('width');
-    copy.removeAttribute('height');
-    copy.style.display = 'block';
-    copy.style.width = '100%';
-    copy.style.height = '100%';
-    const style = document.createElement('style');
+    copy.removeAttribute("width");
+    copy.removeAttribute("height");
+    copy.style.display = "block";
+    copy.style.width = "100%";
+    copy.style.height = "100%";
+    const style = document.createElement("style");
     style.textContent = `:host { display: block; } [${EDITOR_HIDDEN_ATTR}] { display: none !important; }`;
     shadow.replaceChildren(style, copy);
     rootSvgRef.current = copy;
@@ -884,7 +884,7 @@ export function LiveSvgStage({
         selected: null,
         multi: multiOverlay,
         guides,
-        gradientNote: tool === 'gradient' ? 'Click one shape to edit its gradient.' : null,
+        gradientNote: tool === "gradient" ? "Click one shape to edit its gradient." : null,
       });
       const rootCtm = rootSvgRef.current?.getScreenCTM();
       onSelectionBox?.(
@@ -903,10 +903,10 @@ export function LiveSvgStage({
     let selected: SelectionOverlay | null = null;
     const editingNodes = nodeEditRef.current?.id === selectedId ? nodeEditRef.current : null;
     if (sel) {
-      let nodes: SelectionOverlay['nodes'] = [];
+      let nodes: SelectionOverlay["nodes"] = [];
       if (editingNodes) {
         const g = gestureRef.current;
-        const model = g?.kind === 'node' ? g.current : loadModel(selectedId)?.model;
+        const model = g?.kind === "node" ? g.current : loadModel(selectedId)?.model;
         if (model) {
           const toStage = (p: Point): Point => {
             const q = new DOMPoint(p.x, p.y).matrixTransform(sel.ctm);
@@ -920,11 +920,11 @@ export function LiveSvgStage({
           }));
         }
       }
-      const editable = !editingNodes && tool === 'select' && transformableEl(selectedId) !== null;
+      const editable = !editingNodes && tool === "select" && transformableEl(selectedId) !== null;
       const handles = editable
         ? RESIZE_HANDLES.map((h) => ({ key: h.key, ...boxPoint(sel.box, sel.ctm, rect, h.u, h.v) }))
         : [];
-      let rotate: SelectionOverlay['rotate'] = null;
+      let rotate: SelectionOverlay["rotate"] = null;
       if (editable) {
         const top = boxPoint(sel.box, sel.ctm, rect, 0.5, 0);
         const center = boxPoint(sel.box, sel.ctm, rect, 0.5, 0.5);
@@ -943,8 +943,8 @@ export function LiveSvgStage({
     // Gradient tool: the selected shape's gradient, as live (previews included).
     let gradient: GradientOverlay | null = null;
     let gradientNote: string | null = null;
-    let gradientDraft: Overlay['gradientDraft'] = null;
-    if (tool === 'gradient') {
+    let gradientDraft: Overlay["gradientDraft"] = null;
+    if (tool === "gradient") {
       const drag = gradientDragRef.current;
       if (drag?.draft) {
         const at = (p: Point) => ({ x: p.x - rect.left, y: p.y - rect.top });
@@ -952,11 +952,11 @@ export function LiveSvgStage({
       }
       if (
         !(selectedEl instanceof SVGGraphicsElement) ||
-        selectedId === '0' ||
+        selectedId === "0" ||
         CONTAINERS.has(selectedEl.localName) ||
         isLocked(selectedId)
       ) {
-        gradientNote = 'Click a shape to edit its gradient.';
+        gradientNote = "Click a shape to edit its gradient.";
       } else {
         const target = gradientTarget(selectedEl, shadowRef.current);
         const m = gradientMatrix(target);
@@ -964,10 +964,10 @@ export function LiveSvgStage({
         if (!target.gradient) {
           gradientNote = gradientDraft
             ? null
-            : 'No gradient yet: drag across the shape to add one, or pick one in Properties.';
+            : "No gradient yet: drag across the shape to add one, or pick one in Properties.";
         } else if (!geo || !m) {
           gradientNote =
-            'This gradient is set in percentages of the viewport; edit it in the code.';
+            "This gradient is set in percentages of the viewport; edit it in the code.";
         } else {
           const attrs = target.gradient.attrs;
           gradient = gradientOverlay(
@@ -1033,7 +1033,7 @@ export function LiveSvgStage({
       const owner = el.closest(`[${SOURCE_ID_ATTR}]`);
       const id = owner?.getAttribute(SOURCE_ID_ATTR) ?? null;
       // The root <svg> is the canvas itself: clicking its empty area deselects.
-      if (!id || id === '0' || isLocked(id)) continue;
+      if (!id || id === "0" || isLocked(id)) continue;
       return id;
     }
     return null;
@@ -1041,12 +1041,12 @@ export function LiveSvgStage({
 
   const nodeUnder = (e: { nativeEvent: Event }): string | null => {
     const first = e.nativeEvent.composedPath()[0];
-    return first instanceof Element ? first.getAttribute('data-node') : null;
+    return first instanceof Element ? first.getAttribute("data-node") : null;
   };
 
   const handleUnder = (e: { nativeEvent: Event }): string | null => {
     const first = e.nativeEvent.composedPath()[0];
-    return first instanceof Element ? first.getAttribute('data-handle') : null;
+    return first instanceof Element ? first.getAttribute("data-handle") : null;
   };
 
   const userPoint = (clientX: number, clientY: number) => {
@@ -1062,7 +1062,7 @@ export function LiveSvgStage({
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (gestureRef.current && gestureRef.current.kind !== 'pan') return;
+      if (gestureRef.current && gestureRef.current.kind !== "pan") return;
       const { zoom, pan } = viewportRef.current;
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
@@ -1076,8 +1076,8 @@ export function LiveSvgStage({
         pan: { x: cx - (cx - pan.x) * k, y: cy - (cy - pan.y) * k },
       });
     };
-    stage.addEventListener('wheel', onWheel, { passive: false });
-    return () => stage.removeEventListener('wheel', onWheel);
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
   }, [onViewportChange]);
 
   /** Keeps a preview until the document re-renders; rolls it back if no update arrives. */
@@ -1107,7 +1107,7 @@ export function LiveSvgStage({
   /** Starts moving, resizing or rotating every selected element, or null if one cannot. */
   const startMulti = (
     e: ReactPointerEvent,
-    mode: 'move' | 'resize' | 'rotate',
+    mode: "move" | "resize" | "rotate",
     handle: ResizeHandleKey | null,
     clickPick: string | null,
   ): Gesture | null => {
@@ -1127,7 +1127,7 @@ export function LiveSvgStage({
         // getScreenCTM returns an SVGMatrix, which cannot be multiplied with a DOMMatrix.
         ctm: DOMMatrix.fromMatrix(ctm),
         parentCtm: DOMMatrix.fromMatrix(parentCtm),
-        originalTransform: el.getAttribute('transform'),
+        originalTransform: el.getAttribute("transform"),
         box: localBox(el),
       });
     }
@@ -1147,7 +1147,7 @@ export function LiveSvgStage({
     };
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     return {
-      kind: 'multi',
+      kind: "multi",
       mode,
       pointerId: e.pointerId,
       items,
@@ -1162,7 +1162,7 @@ export function LiveSvgStage({
         bottom: client.bottom - rect.top,
       },
       targets:
-        mode === 'move'
+        mode === "move"
           ? snapTargets(
               items.map((i) => i.el),
               rect,
@@ -1177,14 +1177,14 @@ export function LiveSvgStage({
     };
   };
 
-  const previewMulti = (g: Extract<Gesture, { kind: 'multi' }>) => {
+  const previewMulti = (g: Extract<Gesture, { kind: "multi" }>) => {
     for (const item of g.items) {
       const p = item.parentCtm.inverse().multiply(g.matrix).multiply(item.parentCtm);
       setPreviewTransform(item.el, item.originalTransform, matrixString(p), true);
     }
   };
 
-  const restoreMulti = (g: Extract<Gesture, { kind: 'multi' }>) => {
+  const restoreMulti = (g: Extract<Gesture, { kind: "multi" }>) => {
     for (const item of g.items) restoreTransform(item.el, item.originalTransform);
   };
 
@@ -1210,14 +1210,14 @@ export function LiveSvgStage({
         const inside = r.left >= left && r.right <= right && r.top >= top && r.bottom <= bottom;
         return inside ? [id] : [];
       });
-    const level = selectedId && selectedId !== '0' ? (parentId(selectedId) ?? '0') : '0';
+    const level = selectedId && selectedId !== "0" ? (parentId(selectedId) ?? "0") : "0";
     const picked = pickAt(level);
-    return picked.length > 0 || level === '0' ? picked : pickAt('0');
+    return picked.length > 0 || level === "0" ? picked : pickAt("0");
   };
 
   /** Everything selectable at the current level (Ctrl/Cmd+A). */
   const selectAll = () => {
-    const level = selectedId && selectedId !== '0' ? (parentId(selectedId) ?? '0') : '0';
+    const level = selectedId && selectedId !== "0" ? (parentId(selectedId) ?? "0") : "0";
     const shadow = shadowRef.current;
     if (!shadow) return;
     const ids = Array.from(shadow.querySelectorAll(`[${SOURCE_ID_ATTR}]`))
@@ -1239,13 +1239,13 @@ export function LiveSvgStage({
     const rect = stage.getBoundingClientRect();
     const targets = snapTargets([el], rect);
     return {
-      kind: 'move',
+      kind: "move",
       pointerId: e.pointerId,
       id,
       el,
       start: { x: e.clientX, y: e.clientY },
       moved: false,
-      originalTransform: el.getAttribute('transform'),
+      originalTransform: el.getAttribute("transform"),
       parentCtm,
       ctm,
       startRect: stageRect(el, rect),
@@ -1269,7 +1269,7 @@ export function LiveSvgStage({
     e.currentTarget.focus();
     const start = { x: e.clientX, y: e.clientY };
     const panGesture = (hit: string | null): Gesture => ({
-      kind: 'pan',
+      kind: "pan",
       pointerId: e.pointerId,
       start,
       pan: viewport.pan,
@@ -1282,12 +1282,12 @@ export function LiveSvgStage({
       return;
     }
 
-    if (tool === 'gradient') {
+    if (tool === "gradient") {
       startGradientDrag(e);
       return;
     }
 
-    if (tool === 'text') {
+    if (tool === "text") {
       // A click on existing text edits it; anywhere else starts a new one. (A field that
       // is open was just committed by its blur.)
       e.preventDefault();
@@ -1301,17 +1301,17 @@ export function LiveSvgStage({
       return;
     }
 
-    if (tool !== 'select') {
+    if (tool !== "select") {
       const parent = penRef.current ? null : insertionParent();
-      if (tool === 'pen') {
+      if (tool === "pen") {
         let pen = penRef.current;
         if (!pen) {
           const ctm = parent?.el.getScreenCTM();
           if (!parent || !ctm) return;
-          const temp = document.createElementNS(SVG_NS, 'path');
-          temp.setAttribute('fill', 'none');
-          temp.setAttribute('stroke', DRAW_STROKE);
-          temp.setAttribute('stroke-width', String(strokeWidthFor(ctm)));
+          const temp = document.createElementNS(SVG_NS, "path");
+          temp.setAttribute("fill", "none");
+          temp.setAttribute("stroke", DRAW_STROKE);
+          temp.setAttribute("stroke-width", String(strokeWidthFor(ctm)));
           parent.el.appendChild(temp);
           pen = { parentId: parent.id, ctm, anchors: [], temp, dragging: null };
           penRef.current = pen;
@@ -1326,7 +1326,7 @@ export function LiveSvgStage({
         }
         pen.anchors.push({ p: toLocal(pen.ctm, e.clientX, e.clientY), out: null });
         pen.dragging = e.pointerId;
-        pen.temp.setAttribute('d', penPathData(pen.anchors, false));
+        pen.temp.setAttribute("d", penPathData(pen.anchors, false));
         updatePenMarks();
         return;
       }
@@ -1352,7 +1352,7 @@ export function LiveSvgStage({
       if (!loaded || !ctm) return;
       setNodeEdit({ id: editing.id, key: nodeKey });
       gestureRef.current = {
-        kind: 'node',
+        kind: "node",
         pointerId: e.pointerId,
         id: editing.id,
         el: loaded.el,
@@ -1370,9 +1370,9 @@ export function LiveSvgStage({
     const handle = handleUnder(e);
     if (handle && multi) {
       const g =
-        handle === 'rotate'
-          ? startMulti(e, 'rotate', null, null)
-          : startMulti(e, 'resize', handle as ResizeHandleKey, null);
+        handle === "rotate"
+          ? startMulti(e, "rotate", null, null)
+          : startMulti(e, "resize", handle as ResizeHandleKey, null);
       if (g) gestureRef.current = g;
       return;
     }
@@ -1381,15 +1381,15 @@ export function LiveSvgStage({
       const ctm = el.getScreenCTM();
       const box = localBox(el);
       if (!ctm || !box) return;
-      if (handle === 'rotate') {
+      if (handle === "rotate") {
         const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         const p = toLocal(ctm, e.clientX, e.clientY);
         gestureRef.current = {
-          kind: 'rotate',
+          kind: "rotate",
           pointerId: e.pointerId,
           id: selectedId,
           el,
-          originalTransform: el.getAttribute('transform'),
+          originalTransform: el.getAttribute("transform"),
           ctm,
           center,
           startAngle: Math.atan2(p.y - center.y, p.x - center.x),
@@ -1397,16 +1397,16 @@ export function LiveSvgStage({
         };
       } else {
         gestureRef.current = {
-          kind: 'resize',
+          kind: "resize",
           pointerId: e.pointerId,
           id: selectedId,
           el,
           handle: handle as ResizeHandleKey,
-          originalTransform: el.getAttribute('transform'),
+          originalTransform: el.getAttribute("transform"),
           ctm,
           from: box,
           to: box,
-          keepAspect: e.shiftKey || el.localName === 'circle',
+          keepAspect: e.shiftKey || el.localName === "circle",
         };
       }
       return;
@@ -1426,7 +1426,7 @@ export function LiveSvgStage({
       gestureRef.current =
         onDrawing || e.shiftKey
           ? {
-              kind: 'marquee',
+              kind: "marquee",
               pointerId: e.pointerId,
               start,
               current: start,
@@ -1446,7 +1446,7 @@ export function LiveSvgStage({
       return;
     }
     if (multi && grabbed) {
-      gestureRef.current = startMulti(e, 'move', null, grabbed) ?? panGesture(grabbed);
+      gestureRef.current = startMulti(e, "move", null, grabbed) ?? panGesture(grabbed);
       return;
     }
     const pick = chooseSelection(hit, selectedId, e.ctrlKey || e.metaKey);
@@ -1457,8 +1457,8 @@ export function LiveSvgStage({
   /** Gradient tool press: a handle, a stop, the selected shape (draw a direction), or select. */
   const startGradientDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     const first = e.nativeEvent.composedPath()[0];
-    const handleKey = first instanceof Element ? first.getAttribute('data-ghandle') : null;
-    const stopKey = first instanceof Element ? first.getAttribute('data-gstop') : null;
+    const handleKey = first instanceof Element ? first.getAttribute("data-ghandle") : null;
+    const stopKey = first instanceof Element ? first.getAttribute("data-gstop") : null;
     const onHandle = !multi && selectedId !== null && (handleKey !== null || stopKey !== null);
     // Otherwise the press picks the shape under it (the shape itself, not its group, since
     // gradients belong to shapes) and a drag across it sets its gradient direction.
@@ -1466,7 +1466,7 @@ export function LiveSvgStage({
     if (!onHandle && (id !== selectedId || multi)) onSelect(id ? [id] : []);
     if (!id) return;
     const el = findEl(id);
-    if (!(el instanceof SVGGraphicsElement) || isLocked(id) || id === '0') return;
+    if (!(el instanceof SVGGraphicsElement) || isLocked(id) || id === "0") return;
     if (CONTAINERS.has(el.localName)) return;
     const target = gradientTarget(el, shadowRef.current!);
     const matrix = gradientMatrix(target);
@@ -1480,7 +1480,7 @@ export function LiveSvgStage({
     gradientDragRef.current = {
       elementId: id,
       pointerId: e.pointerId,
-      handle: stopKey !== null ? 'stop' : ((handleKey as GradientHandleKey | null) ?? 'draw'),
+      handle: stopKey !== null ? "stop" : ((handleKey as GradientHandleKey | null) ?? "draw"),
       stopIndex,
       target,
       matrix,
@@ -1491,7 +1491,7 @@ export function LiveSvgStage({
       original: Object.fromEntries(
         GRADIENT_ATTRS.map((n) => [n, target.gradientEl?.getAttribute(n) ?? null]),
       ),
-      stopOriginal: stopEl?.getAttribute('offset') ?? null,
+      stopOriginal: stopEl?.getAttribute("offset") ?? null,
       values: null,
       offset: null,
       draft: null,
@@ -1509,8 +1509,8 @@ export function LiveSvgStage({
     const stop = drag.target.gradient?.stops[drag.stopIndex];
     const stopEl = stop ? findEl(stop.node.id) : null;
     if (stopEl) {
-      if (drag.stopOriginal === null) stopEl.removeAttribute('offset');
-      else stopEl.setAttribute('offset', drag.stopOriginal);
+      if (drag.stopOriginal === null) stopEl.removeAttribute("offset");
+      else stopEl.setAttribute("offset", drag.stopOriginal);
     }
   };
 
@@ -1529,15 +1529,15 @@ export function LiveSvgStage({
       return { x: q.x, y: q.y };
     };
     let client: Point = { x: e.clientX, y: e.clientY };
-    if (e.shiftKey && geo && handle !== 'stop') {
+    if (e.shiftKey && geo && handle !== "stop") {
       // Shift: 45° steps around the fixed end (or the press point when drawing).
       const axis = stopAxis(geo);
       const fixed =
-        handle === 'start'
+        handle === "start"
           ? toClient(axis.b)
-          : handle === 'end' || handle === 'radius'
+          : handle === "end" || handle === "radius"
             ? toClient(axis.a)
-            : handle === 'draw'
+            : handle === "draw"
               ? drag.startClient
               : null;
       if (fixed) client = constrainAngle(fixed, client);
@@ -1547,7 +1547,7 @@ export function LiveSvgStage({
     const local = new DOMPoint(client.x, client.y).matrixTransform(inverse);
     const p = { x: local.x, y: local.y };
 
-    if (handle === 'stop' && target.gradient && geo) {
+    if (handle === "stop" && target.gradient && geo) {
       const stops = target.gradient.stops;
       const axis = stopAxis(geo);
       let t = projectOnAxis(toClient(axis.a), toClient(axis.b), client);
@@ -1557,8 +1557,8 @@ export function LiveSvgStage({
         Math.max(stops[drag.stopIndex - 1]?.offset ?? 0, t),
       );
       drag.offset = t;
-      findEl(stops[drag.stopIndex]?.node.id ?? null)?.setAttribute('offset', formatNumber(t));
-    } else if (target.gradient && geo && handle !== 'stop') {
+      findEl(stops[drag.stopIndex]?.node.id ?? null)?.setAttribute("offset", formatNumber(t));
+    } else if (target.gradient && geo && handle !== "stop") {
       const next = draggedGeometry(geo, handle, p, drag.startLocal);
       const values = geometryAttributes(
         target.gradient,
@@ -1582,7 +1582,7 @@ export function LiveSvgStage({
       return;
     }
     const { target } = drag;
-    if (drag.handle === 'stop' && drag.offset !== null && target.gradient) {
+    if (drag.handle === "stop" && drag.offset !== null && target.gradient) {
       const stop = target.gradient.stops[drag.stopIndex];
       if (stop) onStopOffset(stop.node.id, drag.offset);
       holdPreview(() => restoreGradientPreview(drag));
@@ -1594,7 +1594,7 @@ export function LiveSvgStage({
     } else if (!target.gradient && drag.draft) {
       const a = new DOMPoint(drag.draft.a.x, drag.draft.a.y).matrixTransform(drag.inverse);
       const b = new DOMPoint(drag.draft.b.x, drag.draft.b.y).matrixTransform(drag.inverse);
-      onCreateGradient(drag.elementId, target.prop, 'linear', {
+      onCreateGradient(drag.elementId, target.prop, "linear", {
         x1: a.x,
         y1: a.y,
         x2: b.x,
@@ -1639,41 +1639,41 @@ export function LiveSvgStage({
         const twoPx = inverseVector(pen.ctm, { x: 2, y: 0 });
         last.out =
           Math.hypot(p.x - last.p.x, p.y - last.p.y) > Math.hypot(twoPx.x, twoPx.y) ? p : null;
-        pen.temp.setAttribute('d', penPathData(pen.anchors, false));
+        pen.temp.setAttribute("d", penPathData(pen.anchors, false));
       } else {
-        pen.temp.setAttribute('d', penPathData(pen.anchors, false, p));
+        pen.temp.setAttribute("d", penPathData(pen.anchors, false, p));
       }
       return;
     }
-    if (tool !== 'select') return;
+    if (tool !== "select") return;
 
     const g = gestureRef.current;
     if (!g || g.pointerId !== e.pointerId) {
       const handle = handleUnder(e);
       if (handle) {
-        setCursor(handle === 'rotate' ? 'grab' : HANDLE_CURSORS[handle as ResizeHandleKey]);
+        setCursor(handle === "rotate" ? "grab" : HANDLE_CURSORS[handle as ResizeHandleKey]);
         return;
       }
       const hit = hitTest(e);
       const pick = hit ? chooseSelection(hit, selectedId, e.ctrlKey || e.metaKey) : null;
       setHoverId(pick);
-      setCursor(pick ? (transformableEl(pick) ? 'move' : 'pointer') : 'default');
+      setCursor(pick ? (transformableEl(pick) ? "move" : "pointer") : "default");
       return;
     }
 
-    if (g.kind === 'pan') {
+    if (g.kind === "pan") {
       const dx = e.clientX - g.start.x;
       const dy = e.clientY - g.start.y;
       if (!g.moved && Math.hypot(dx, dy) > CLICK_SLOP) {
         g.moved = true;
-        setCursor('grabbing');
+        setCursor("grabbing");
       }
       if (g.moved)
         onViewportChange({ zoom: viewport.zoom, pan: { x: g.pan.x + dx, y: g.pan.y + dy } });
       return;
     }
 
-    if (g.kind === 'marquee') {
+    if (g.kind === "marquee") {
       g.current = { x: e.clientX, y: e.clientY };
       if (!g.moved && Math.hypot(g.current.x - g.start.x, g.current.y - g.start.y) <= CLICK_SLOP) {
         return;
@@ -1692,8 +1692,8 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'multi') {
-      if (g.mode === 'move') {
+    if (g.kind === "multi") {
+      if (g.mode === "move") {
         let dx = e.clientX - g.start.x;
         let dy = e.clientY - g.start.y;
         if (!g.moved && Math.hypot(dx, dy) <= CLICK_SLOP) return;
@@ -1727,7 +1727,7 @@ export function LiveSvgStage({
         return;
       }
       g.moved = true;
-      if (g.mode === 'resize' && g.handle) {
+      if (g.mode === "resize" && g.handle) {
         const to = resizeBox(g.box, g.handle, { x: e.clientX, y: e.clientY }, e.shiftKey, 2);
         const sx = g.box.width > 0 ? to.width / g.box.width : 1;
         const sy = g.box.height > 0 ? to.height / g.box.height : 1;
@@ -1740,7 +1740,7 @@ export function LiveSvgStage({
           Math.PI;
         if (e.shiftKey) angle = Math.round(angle / 15) * 15;
         g.angle = angle;
-        setCursor('grabbing');
+        setCursor("grabbing");
         g.matrix = new DOMMatrix()
           .translateSelf(g.center.x, g.center.y)
           .rotateSelf(angle)
@@ -1751,7 +1751,7 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'node') {
+    if (g.kind === "node") {
       if (!g.moved && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) <= CLICK_SLOP)
         return;
       g.moved = true;
@@ -1763,7 +1763,7 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'move') {
+    if (g.kind === "move") {
       let dx = e.clientX - g.start.x;
       let dy = e.clientY - g.start.y;
       if (!g.moved && Math.hypot(dx, dy) <= CLICK_SLOP) return;
@@ -1795,7 +1795,7 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'resize') {
+    if (g.kind === "resize") {
       const p = toLocal(g.ctm, e.clientX, e.clientY);
       // Keep at least ~2 screen pixels so the box never collapses or flips.
       const twoPx = inverseVector(g.ctm, { x: 2, y: 0 });
@@ -1815,12 +1815,12 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'rotate') {
+    if (g.kind === "rotate") {
       const p = toLocal(g.ctm, e.clientX, e.clientY);
       let angle = ((Math.atan2(p.y - g.center.y, p.x - g.center.x) - g.startAngle) * 180) / Math.PI;
       if (e.shiftKey) angle = Math.round(angle / 15) * 15;
       g.angle = angle;
-      setCursor('grabbing');
+      setCursor("grabbing");
       setPreviewTransform(
         g.el,
         g.originalTransform,
@@ -1834,15 +1834,15 @@ export function LiveSvgStage({
   const finishGesture = (cancel: boolean) => {
     const g = gestureRef.current;
     gestureRef.current = null;
-    setCursor('default');
+    setCursor("default");
     if (!g) return;
 
-    if (g.kind === 'pan') {
+    if (g.kind === "pan") {
       if (!g.moved && !cancel) onSelect(g.hit ? [g.hit] : []);
       return;
     }
 
-    if (g.kind === 'marquee') {
+    if (g.kind === "marquee") {
       setMarquee(null);
       if (cancel) return;
       if (!g.moved) {
@@ -1855,12 +1855,12 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'multi') {
+    if (g.kind === "multi") {
       const unchanged =
         !g.moved ||
-        (g.mode === 'move' && Math.hypot(g.delta.x, g.delta.y) < 0.01) ||
-        (g.mode === 'rotate' && g.angle === 0) ||
-        (g.mode === 'resize' && g.matrix.isIdentity);
+        (g.mode === "move" && Math.hypot(g.delta.x, g.delta.y) < 0.01) ||
+        (g.mode === "rotate" && g.angle === 0) ||
+        (g.mode === "resize" && g.matrix.isIdentity);
       if (cancel || unchanged) {
         restoreMulti(g);
         measureRef.current();
@@ -1878,7 +1878,7 @@ export function LiveSvgStage({
       return;
     }
 
-    if (g.kind === 'node') {
+    if (g.kind === "node") {
       if (!g.moved) return;
       if (cancel) {
         restoreAttributes(g.el, g.originalAttributes);
@@ -1888,7 +1888,7 @@ export function LiveSvgStage({
       holdPreview(() => restoreAttributes(g.el, g.originalAttributes));
       measureRef.current();
       onGesture([
-        { id: g.id, gesture: { kind: 'attributes', values: modelAttributes(g.current) } },
+        { id: g.id, gesture: { kind: "attributes", values: modelAttributes(g.current) } },
       ]);
       return;
     }
@@ -1904,23 +1904,23 @@ export function LiveSvgStage({
       onGesture([{ id: g.id, gesture }]);
     };
 
-    if (g.kind === 'move') {
+    if (g.kind === "move") {
       // A drag that snapped back to where it started (up to float error) is no edit.
       if (!g.moved || Math.hypot(g.delta.x, g.delta.y) < 0.01) return commit(null);
       commit({
-        kind: 'move',
+        kind: "move",
         local: inverseVector(g.ctm, g.delta),
         parent: inverseVector(g.parentCtm, g.delta),
       });
-    } else if (g.kind === 'resize') {
+    } else if (g.kind === "resize") {
       const same =
         g.to.x === g.from.x &&
         g.to.y === g.from.y &&
         g.to.width === g.from.width &&
         g.to.height === g.from.height;
-      commit(same ? null : { kind: 'resize', from: g.from, to: g.to });
+      commit(same ? null : { kind: "resize", from: g.from, to: g.to });
     } else {
-      commit(g.angle === 0 ? null : { kind: 'rotate', angle: g.angle, center: g.center });
+      commit(g.angle === 0 ? null : { kind: "rotate", angle: g.angle, center: g.center });
     }
   };
 
@@ -1943,7 +1943,7 @@ export function LiveSvgStage({
       });
       if (shape) {
         onInsert(draw.parentId, elementMarkup(shape.tag, shape.attrs));
-        onToolChange('select');
+        onToolChange("select");
       }
       return;
     }
@@ -1955,11 +1955,11 @@ export function LiveSvgStage({
   };
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (tool === 'pen') {
+    if (tool === "pen") {
       finishPen(false);
       return;
     }
-    if (tool !== 'select') return;
+    if (tool !== "select") return;
     const editing = nodeEditRef.current;
     if (editing && editing.id === selectedId) {
       const loaded = loadModel(editing.id);
@@ -2010,8 +2010,8 @@ export function LiveSvgStage({
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !gestureRef.current) {
       const key = e.key.toLowerCase();
-      const redoKey = (key === 'z' && e.shiftKey) || key === 'y';
-      if (key === 'z' && !e.shiftKey && onUndo) {
+      const redoKey = (key === "z" && e.shiftKey) || key === "y";
+      if (key === "z" && !e.shiftKey && onUndo) {
         e.preventDefault();
         onUndo();
         return;
@@ -2023,10 +2023,10 @@ export function LiveSvgStage({
       }
       // Group / ungroup / select all. Stopped here so that VS Code does not also run its
       // own shortcuts for these keys (Go to Line, Source Control, Select All).
-      if (key === 'g' || key === 'a') {
+      if (key === "g" || key === "a") {
         e.preventDefault();
         e.stopPropagation();
-        if (key === 'a') selectAll();
+        if (key === "a") selectAll();
         else if (e.shiftKey) onUngroup([...selectedIds]);
         else if (selectedIds.length > 0) onGroup([...selectedIds]);
         return;
@@ -2043,17 +2043,17 @@ export function LiveSvgStage({
         return;
       }
     }
-    if (penRef.current && (e.key === 'Enter' || e.key === 'Escape')) {
+    if (penRef.current && (e.key === "Enter" || e.key === "Escape")) {
       e.preventDefault();
-      if (e.key === 'Enter') finishPen(false);
+      if (e.key === "Enter") finishPen(false);
       else {
         cancelPen();
-        onToolChange('select');
+        onToolChange("select");
       }
       return;
     }
-    if (tool !== 'select' && e.key === 'Escape') {
-      onToolChange('select');
+    if (tool !== "select" && e.key === "Escape") {
+      onToolChange("select");
       return;
     }
     const toolKey = TOOL_KEYS[e.key.toLowerCase()];
@@ -2063,22 +2063,22 @@ export function LiveSvgStage({
     }
     // Ctrl/Cmd+[ sends back, Ctrl/Cmd+] brings forward (one step in file order). Match the
     // physical key or the character, so it works on any layout and with synthetic events.
-    const back = e.code === 'BracketLeft' || e.key === '[';
-    const forward = e.code === 'BracketRight' || e.key === ']';
+    const back = e.code === "BracketLeft" || e.key === "[";
+    const forward = e.code === "BracketRight" || e.key === "]";
     if ((e.ctrlKey || e.metaKey) && (back || forward)) {
-      const ids = selectedIds.filter((id) => id !== '0');
+      const ids = selectedIds.filter((id) => id !== "0");
       if (ids.length > 0) {
         e.preventDefault();
         onReorder(ids, back ? -1 : 1);
       }
       return;
     }
-    if (e.key === ' ') {
+    if (e.key === " ") {
       spaceDownRef.current = true;
       e.preventDefault();
       return;
     }
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       if (gradientDragRef.current) {
         finishGradientDrag(gradientDragRef.current, true);
         return;
@@ -2091,9 +2091,9 @@ export function LiveSvgStage({
     if (!selectedId || gestureRef.current) return;
     const editing = nodeEditRef.current?.id === selectedId ? nodeEditRef.current : null;
     if (multi) {
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        onDelete(selectedIds.filter((id) => id !== '0' && !isLocked(id)));
+        onDelete(selectedIds.filter((id) => id !== "0" && !isLocked(id)));
         return;
       }
       const arrow = (
@@ -2117,7 +2117,7 @@ export function LiveSvgStage({
           {
             id,
             gesture: {
-              kind: 'move' as const,
+              kind: "move" as const,
               local: inverseVector(ctm, screen),
               parent: inverseVector(parentCtm, screen),
             },
@@ -2127,17 +2127,17 @@ export function LiveSvgStage({
       if (items.length > 0) onGesture(items);
       return;
     }
-    if (e.key === 'Enter' && !editing && !multi && editableText(selectedId)) {
+    if (e.key === "Enter" && !editing && !multi && editableText(selectedId)) {
       e.preventDefault();
       startTextEdit(selectedId);
       return;
     }
-    if (e.key === 'Enter' && !editing && loadModel(selectedId)) {
+    if (e.key === "Enter" && !editing && loadModel(selectedId)) {
       e.preventDefault();
       setNodeEdit({ id: selectedId, key: null });
       return;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && editing) {
+    if ((e.key === "Delete" || e.key === "Backspace") && editing) {
       // In node-edit mode Delete removes the selected node, never the whole element.
       e.preventDefault();
       const loaded = editing.key ? loadModel(selectedId) : null;
@@ -2149,8 +2149,8 @@ export function LiveSvgStage({
       return;
     }
     if (
-      (e.key === 'Delete' || e.key === 'Backspace') &&
-      selectedId !== '0' &&
+      (e.key === "Delete" || e.key === "Backspace") &&
+      selectedId !== "0" &&
       !isLocked(selectedId)
     ) {
       e.preventDefault();
@@ -2199,7 +2199,7 @@ export function LiveSvgStage({
       {
         id: selectedId,
         gesture: {
-          kind: 'move',
+          kind: "move",
           local: inverseVector(ctm, screen),
           parent: inverseVector(parentCtm, screen),
         },
@@ -2208,7 +2208,7 @@ export function LiveSvgStage({
   };
 
   const onKeyUp = (e: ReactKeyboardEvent) => {
-    if (e.key === ' ') spaceDownRef.current = false;
+    if (e.key === " ") spaceDownRef.current = false;
   };
 
   return (
@@ -2234,13 +2234,13 @@ export function LiveSvgStage({
       onKeyUp={onKeyUp}
       style={{
         cursor:
-          tool === 'select'
+          tool === "select"
             ? cursor
-            : tool === 'text'
-              ? 'text'
-              : tool === 'gradient'
-                ? 'default'
-                : 'crosshair',
+            : tool === "text"
+              ? "text"
+              : tool === "gradient"
+                ? "default"
+                : "crosshair",
       }}
       className={`relative flex-1 min-h-0 overflow-hidden flex items-center justify-center select-none touch-none focus:outline-none ${className}`}
     >
@@ -2250,7 +2250,7 @@ export function LiveSvgStage({
           height: baseHeight || undefined,
           transform: `translate(${viewport.pan.x}px, ${viewport.pan.y}px) scale(${viewport.zoom})`,
         }}
-        className={`shrink-0 ${showBounds ? 'outline-1 outline-dashed outline-vf-accent-text/60' : ''}`}
+        className={`shrink-0 ${showBounds ? "outline-1 outline-dashed outline-vf-accent-text/60" : ""}`}
       >
         <div ref={hostRef} className="w-full h-full" />
       </div>
@@ -2260,7 +2260,7 @@ export function LiveSvgStage({
           // Focus on mount (autoFocus is not reliable inside a webview).
           ref={(el) => el?.focus({ preventScroll: true })}
           type="text"
-          aria-label={textEdit.target.kind === 'new' ? 'New text' : 'Edit text'}
+          aria-label={textEdit.target.kind === "new" ? "New text" : "Edit text"}
           spellCheck={false}
           value={textEdit.value}
           onChange={(e) => {
@@ -2272,10 +2272,10 @@ export function LiveSvgStage({
           // Keys and clicks belong to the field, not to the canvas shortcuts and gestures.
           onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key === 'Enter') {
+            if (e.key === "Enter") {
               e.preventDefault();
               endTextEdit(false);
-            } else if (e.key === 'Escape') {
+            } else if (e.key === "Escape") {
               e.preventDefault();
               endTextEdit(true);
             }
@@ -2300,7 +2300,7 @@ export function LiveSvgStage({
         />
       )}
 
-      {tool === 'gradient' && overlay.gradientNote && (
+      {tool === "gradient" && overlay.gradientNote && (
         <div className="absolute bottom-12 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
           {overlay.gradientNote}
         </div>
@@ -2325,7 +2325,7 @@ export function LiveSvgStage({
             y={m.y - 3.5}
             width={7}
             height={7}
-            fill={i === 0 && penMarks.length > 1 ? 'var(--vf-accent-text)' : 'var(--vf-surface)'}
+            fill={i === 0 && penMarks.length > 1 ? "var(--vf-accent-text)" : "var(--vf-surface)"}
             stroke="var(--vf-accent-text)"
             strokeWidth={1.5}
           />
@@ -2402,7 +2402,7 @@ export function LiveSvgStage({
                   fill="var(--vf-surface)"
                   stroke="var(--vf-accent-text)"
                   strokeWidth={1.5}
-                  style={{ pointerEvents: 'all', cursor: 'grab' }}
+                  style={{ pointerEvents: "all", cursor: "grab" }}
                 >
                   <title>Rotate the selection (Shift: 15° steps)</title>
                 </circle>
@@ -2420,7 +2420,7 @@ export function LiveSvgStage({
                 fill="var(--vf-surface)"
                 stroke="var(--vf-accent-text)"
                 strokeWidth={1.5}
-                style={{ pointerEvents: 'all', cursor: HANDLE_CURSORS[h.key] }}
+                style={{ pointerEvents: "all", cursor: HANDLE_CURSORS[h.key] }}
               />
             ))}
           </>
@@ -2441,13 +2441,13 @@ export function LiveSvgStage({
               points={overlay.selected.points}
               fill={
                 overlay.selected.nodes.length > 0
-                  ? 'none'
-                  : 'color-mix(in srgb, var(--vf-accent) 6%, transparent)'
+                  ? "none"
+                  : "color-mix(in srgb, var(--vf-accent) 6%, transparent)"
               }
               stroke="var(--vf-accent-text)"
               strokeOpacity={overlay.selected.nodes.length > 0 ? 0.35 : 1}
               strokeWidth={overlay.selected.nodes.length > 0 ? 1 : 1.5}
-              strokeDasharray={overlay.selected.nodes.length > 0 ? '2 3' : undefined}
+              strokeDasharray={overlay.selected.nodes.length > 0 ? "2 3" : undefined}
             />
             {overlay.selected.nodes.map(
               (n) =>
@@ -2467,13 +2467,13 @@ export function LiveSvgStage({
             {overlay.selected.nodes.map((n) => {
               const active = nodeEdit?.key === n.key;
               const common = {
-                'data-node': n.key,
-                fill: active ? 'var(--vf-accent-text)' : 'var(--vf-surface)',
-                stroke: 'var(--vf-accent-text)',
+                "data-node": n.key,
+                fill: active ? "var(--vf-accent-text)" : "var(--vf-surface)",
+                stroke: "var(--vf-accent-text)",
                 strokeWidth: 1.5,
-                style: { pointerEvents: 'all' as const, cursor: 'move' },
+                style: { pointerEvents: "all" as const, cursor: "move" },
               };
-              return n.role === 'anchor' ? (
+              return n.role === "anchor" ? (
                 <rect key={n.key} x={n.x - 4} y={n.y - 4} width={8} height={8} {...common} />
               ) : (
                 <circle key={n.key} cx={n.x} cy={n.y} r={3.5} {...common} />
@@ -2497,7 +2497,7 @@ export function LiveSvgStage({
                   fill="var(--vf-surface)"
                   stroke="var(--vf-accent-text)"
                   strokeWidth={1.5}
-                  style={{ pointerEvents: 'all', cursor: 'grab' }}
+                  style={{ pointerEvents: "all", cursor: "grab" }}
                 >
                   <title>Rotate (Shift: 15° steps)</title>
                 </circle>
@@ -2515,7 +2515,7 @@ export function LiveSvgStage({
                 fill="var(--vf-surface)"
                 stroke="var(--vf-accent-text)"
                 strokeWidth={1.5}
-                style={{ pointerEvents: 'all', cursor: HANDLE_CURSORS[h.key] }}
+                style={{ pointerEvents: "all", cursor: HANDLE_CURSORS[h.key] }}
               />
             ))}
           </>
@@ -2534,11 +2534,11 @@ function GradientHandles({ overlay }: { overlay: GradientOverlay }) {
   const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const n = { x: (-(b.y - a.y) / len) * STOP_OFFSET_PX, y: ((b.x - a.x) / len) * STOP_OFFSET_PX };
   const titles: Record<GradientHandleKey, string> = {
-    start: 'Start of the gradient (Shift: 45° steps)',
-    end: 'End of the gradient (Shift: 45° steps)',
-    center: 'Center of the gradient',
-    radius: 'Radius of the gradient',
-    focal: 'Focal point of the gradient',
+    start: "Start of the gradient (Shift: 45° steps)",
+    end: "End of the gradient (Shift: 45° steps)",
+    center: "Center of the gradient",
+    radius: "Radius of the gradient",
+    focal: "Focal point of the gradient",
   };
   return (
     <g>
@@ -2572,7 +2572,7 @@ function GradientHandles({ overlay }: { overlay: GradientOverlay }) {
             fillOpacity={Math.max(s.opacity, 0.15)}
             stroke="var(--vf-surface)"
             strokeWidth={2}
-            style={{ pointerEvents: 'all', cursor: 'grab' }}
+            style={{ pointerEvents: "all", cursor: "grab" }}
           >
             <title>Stop {s.index + 1}: drag along the line</title>
           </circle>
@@ -2582,17 +2582,17 @@ function GradientHandles({ overlay }: { overlay: GradientOverlay }) {
         <rect
           key={h.key}
           data-ghandle={h.key}
-          x={h.x - (h.key === 'focal' ? 3.5 : 4.5)}
-          y={h.y - (h.key === 'focal' ? 3.5 : 4.5)}
-          width={h.key === 'focal' ? 7 : 9}
-          height={h.key === 'focal' ? 7 : 9}
-          transform={h.key === 'focal' ? `rotate(45 ${h.x} ${h.y})` : undefined}
+          x={h.x - (h.key === "focal" ? 3.5 : 4.5)}
+          y={h.y - (h.key === "focal" ? 3.5 : 4.5)}
+          width={h.key === "focal" ? 7 : 9}
+          height={h.key === "focal" ? 7 : 9}
+          transform={h.key === "focal" ? `rotate(45 ${h.x} ${h.y})` : undefined}
           fill={
-            h.key === 'start' || h.key === 'center' ? 'var(--vf-accent-text)' : 'var(--vf-surface)'
+            h.key === "start" || h.key === "center" ? "var(--vf-accent-text)" : "var(--vf-surface)"
           }
           stroke="var(--vf-accent-text)"
           strokeWidth={1.5}
-          style={{ pointerEvents: 'all', cursor: 'move' }}
+          style={{ pointerEvents: "all", cursor: "move" }}
         >
           <title>{titles[h.key]}</title>
         </rect>

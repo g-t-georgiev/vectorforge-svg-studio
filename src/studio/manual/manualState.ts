@@ -51,8 +51,8 @@ export function readManualMemory(documentKey: string, storage?: Storage): Manual
     const parsed = JSON.parse(raw) as Partial<ManualMemory>;
     return {
       open: parsed.open === true,
-      scrollTop: typeof parsed.scrollTop === 'number' ? parsed.scrollTop : 0,
-      anchorId: typeof parsed.anchorId === 'string' ? parsed.anchorId : null,
+      scrollTop: typeof parsed.scrollTop === "number" ? parsed.scrollTop : 0,
+      anchorId: typeof parsed.anchorId === "string" ? parsed.anchorId : null,
     };
   } catch {
     return EMPTY;
@@ -73,6 +73,6 @@ export function writeManualMemory(
 
 export function modifierLabel(): string {
   const platform =
-    typeof navigator === 'undefined' ? '' : `${navigator.platform} ${navigator.userAgent}`;
-  return /Mac|iPhone|iPad/.test(platform) ? '⌘' : 'Ctrl';
+    typeof navigator === "undefined" ? "" : `${navigator.platform} ${navigator.userAgent}`;
+  return /Mac|iPhone|iPad/.test(platform) ? "⌘" : "Ctrl";
 }

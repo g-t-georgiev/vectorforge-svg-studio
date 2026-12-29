@@ -4,8 +4,8 @@
  * change to one attribute becomes a TextChange touching only that attribute and the rest
  * of the file (formatting, comments, attribute order) is left as written.
  */
-import type { TextChange } from './textChanges.ts';
-import type { SvgAttributeSource, SvgElementNode } from './types.ts';
+import type { TextChange } from "./textChanges.ts";
+import type { SvgAttributeSource, SvgElementNode } from "./types.ts";
 
 /** The innermost element whose source range contains `offset`. */
 export function findElementAtOffset(
@@ -36,8 +36,8 @@ function findAttribute(node: SvgElementNode, name: string): SvgAttributeSource |
 
 /** Escapes a value for an attribute delimited by `quote`. */
 function escapeAttributeValue(value: string, quote: '"' | "'"): string {
-  const escaped = value.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  return quote === '"' ? escaped.replace(/"/g, '&quot;') : escaped.replace(/'/g, '&apos;');
+  const escaped = value.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return quote === '"' ? escaped.replace(/"/g, "&quot;") : escaped.replace(/'/g, "&apos;");
 }
 
 /** Offset just past an attribute's closing quote (or bare value). */
@@ -85,5 +85,5 @@ export function removeAttributeChange(
   if (!existing) return null;
   let from = existing.nameStart;
   while (from > node.source.start && /\s/.test(text[from - 1])) from--;
-  return { from, to: attributeEnd(existing), insert: '' };
+  return { from, to: attributeEnd(existing), insert: "" };
 }
