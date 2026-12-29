@@ -54,7 +54,7 @@ export default defineConfig(() => {
       "*.{ts,tsx,js,mjs,json,css,md}": "vp check --fix",
     },
     test: {
-      include: ["tests/integration/**/*.test.ts"],
+      include: ["tests/integration/**/*.test.ts", "scripts/**/*.test.ts"],
       environment: "node",
     },
   };

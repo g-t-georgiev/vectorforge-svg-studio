@@ -8,6 +8,13 @@ Before editing files inside `extension/` or changing extension manifest/webview/
 
 - `.agents/skills/vscode-extension-architect/SKILL.md` (mirrored at `.claude/skills/vscode-extension-architect/SKILL.md`)
 
+Also read, when the work calls for it:
+
+- `.agents/skills/conventional-branch/`, `conventional-commits/` and `conventional-comments/` — before naming a branch, writing a commit or pull request title, or commenting on a review.
+- `.agents/skills/deslop-ui/` — before creating, editing or reviewing any UI: the studio, the web app, the landing page, their copy and the in-app manual.
+
+`.agents/skills/` is the copy to edit; `bun run skills:sync` mirrors it to `.claude/skills/`, and a unit test fails when the two differ.
+
 ## Standard Commands
 
 - `bun run dev` — Run the Express + Vite companion studio on `127.0.0.1:3000`.
