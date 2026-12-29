@@ -210,13 +210,13 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 
 ---
 
-## Agent Workflow Skill
+## Project template
 
-Project-local VS Code extension rules for AI coding agents:
+The repository's layout, build, CI and release setup come from [vscode-extension-template](https://github.com/g-t-georgiev/vscode-extension-template).
 
-- `.agents/skills/vscode-extension-architect/SKILL.md`
-- `.claude/skills/vscode-extension-architect/SKILL.md` (mirror)
-- `AGENTS.md`
+- `bun run template:sync` merges newer versions of the template on a branch of its own; `--check` only reports differences.
+- `bun run setup:repo --check` compares the repository's GitHub settings with the template's.
+- `AGENTS.md` holds the rules for coding agents, and `.agents/skills/` their skills.
 
 ---
 
