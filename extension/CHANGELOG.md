@@ -2,6 +2,19 @@
 
 All notable changes to VectorForge SVG Studio. New entries are added automatically on each release, from the Conventional Commit messages merged since the previous one.
 
+## [1.6.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.5.0...v1.6.0) (2026-12-29)
+
+
+### Features
+
+* **web:** keep the open view in the URL ([#61](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/61)) ([9cd5958](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/9cd5958b3fd948c19018c6bf318bc51954f6f50f))
+
+
+### Bug Fixes
+
+* **studio:** make layers, properties and canvas labels easier to use ([#63](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/63)) ([09e4aec](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/09e4aec8e51318d050227ea1c156db7a0f4b30f5))
+* **studio:** show what the optimizer changes, with one way to apply it ([#62](https://github.com/g-t-georgiev/vectorforge-svg-studio/issues/62)) ([89b63ea](https://github.com/g-t-georgiev/vectorforge-svg-studio/commit/89b63ea12e176b1fc2cb6075574a5270e7ca2c9b))
+
 ## [1.5.0](https://github.com/g-t-georgiev/vectorforge-svg-studio/compare/v1.4.1...v1.5.0) (2026-12-12)
 
 
