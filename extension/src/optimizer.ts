@@ -13,7 +13,7 @@ export interface OptimizeResult {
 /**
  * Adapter over the shared AST optimizer used by the web companion app, so both targets
  * produce identical output. It has no vscode or DOM dependencies and is bundled into
- * dist/extension.js.
+ * dist/extension.cjs.
  */
 export function optimizeSvgSource(svg: string, settings: OptimizationSettings): OptimizeResult {
   const result = optimizeSvg(svg, {

@@ -17,7 +17,10 @@ export class CdpSession {
   private pending = new Map<number, Pending>();
   private listeners = new Map<string, Array<(params: any) => void>>();
 
-  private constructor(private readonly socket: WebSocket) {
+  private readonly socket: WebSocket;
+
+  private constructor(socket: WebSocket) {
+    this.socket = socket;
     socket.addEventListener("message", (event) => {
       const msg = JSON.parse(String(event.data));
       if (msg.id !== undefined) {

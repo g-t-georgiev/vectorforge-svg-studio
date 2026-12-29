@@ -45,12 +45,17 @@ export interface Studio {
 }
 
 export class VsCode {
-  private constructor(
-    private readonly child: ChildProcess,
-    readonly page: CdpSession,
-    readonly pageCtx: number,
-    readonly port: number,
-  ) {}
+  private readonly child: ChildProcess;
+  readonly page: CdpSession;
+  readonly pageCtx: number;
+  readonly port: number;
+
+  private constructor(child: ChildProcess, page: CdpSession, pageCtx: number, port: number) {
+    this.child = child;
+    this.page = page;
+    this.pageCtx = pageCtx;
+    this.port = port;
+  }
 
   static async launch(port: number, profile: string, workspace: string, file: string) {
     const executablePath = await downloadAndUnzipVSCode("stable");

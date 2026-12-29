@@ -4,7 +4,7 @@
 
 The repository ships two targets built from a shared TypeScript toolchain powered by **Bun** and **Vite+** (`vp`):
 
-1. **Web Companion App (`src/` + `server.ts`)**: Express + React + Tailwind studio for opening, editing, inspecting, optimizing, and exporting `.svg` files in the browser.
+1. **Web Companion App (`src/web/`, served by `src/server/`)**: Express + React + Tailwind studio for opening, editing, inspecting, optimizing, and exporting `.svg` files in the browser.
 2. **VS Code Extension (`extension/`)**: `CustomTextEditorProvider` for `*.svg` with `editor/title` quick-switching to the built-in text editor, a nonce-based CSP webview, and `WorkspaceEdit` synchronization.
 
 ## Features
@@ -83,7 +83,7 @@ The web app is a Progressive Web App: in Chrome or Edge, use the **Install app**
 - **works offline**: `scripts/vite/serviceWorker.ts` generates `sw.js` at build time, precaching the app shell (HTML, hashed JS/CSS, manifest, icons). Page loads go to the network first, so you always get the latest deploy when online, and fall back to the cached app when offline. Google Fonts are cached as they load.
 - **opens `.svg` files**: the manifest registers a file handler, so "Open with → VectorForge SVG Studio" in your file manager opens the file in a new tab (Chromium-based browsers).
 
-Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes and the extension's `extension/store/icon.png`.
+Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. The icon is `src/web/public/icon.svg`; after changing it or `icons/icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes and the extension's `extension/store/icon.png`.
 
 ## Branch previews on GitHub Pages
 
@@ -97,7 +97,7 @@ One-time setup: **Settings → Pages → Build and deployment → Source: GitHub
 
 Preview locally: `PAGES_LOCAL=1 bun run pages:build` builds your local branches into `_site/` (the checked-out branch from the working tree, uncommitted changes included). Serve `_site/` from any static server; the builds use relative asset URLs, so they work under any path.
 
-## Building the Web App (`dist/`)
+## Building the Web App (`dist/web/`)
 
 ```bash
 bun run build:web

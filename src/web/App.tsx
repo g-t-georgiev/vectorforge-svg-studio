@@ -4,11 +4,11 @@ import { ArchitectureGuideView } from "./components/ArchitectureGuideView";
 import { ExtensionBlueprintView } from "./components/ExtensionBlueprintView";
 import { TopBar } from "./components/TopBar";
 import { useInstallPrompt, useLaunchedFiles } from "./pwa/pwa";
-import { SAMPLE_SVGS } from "./shared/sampleSvgs";
-import { applyTextChanges, type TextChange } from "./shared/textChanges";
-import type { AppSection } from "./shared/types";
-import { StudioHostContext, webStudioHost } from "./studio/host";
-import { StudioShell } from "./studio/StudioShell";
+import { SAMPLE_SVGS } from "../shared/sampleSvgs";
+import { applyTextChanges, type TextChange } from "../shared/textChanges";
+import type { AppSection } from "../shared/types";
+import { StudioHostContext, webStudioHost } from "../studio/host";
+import { StudioShell } from "../studio/StudioShell";
 
 interface WorkspaceTab {
   id: string;

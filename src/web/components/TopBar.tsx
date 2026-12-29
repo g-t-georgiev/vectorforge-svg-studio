@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
-import type { AppSection } from "../shared/types";
-import { APP_VERSION } from "../studio/version";
+import type { AppSection } from "../../shared/types";
+import { APP_VERSION } from "../../studio/version";
 
 interface TopBarProps {
   activeSection: AppSection;

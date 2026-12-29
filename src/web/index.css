@@ -1,6 +1,10 @@
 @import "tailwindcss";
-@import "./studio/theme.css";
-@import "./studio/themes/web.css";
+@import "../studio/theme.css";
+@import "../studio/themes/web.css";
+
+/* Tailwind scans src/web by itself; the studio's components live outside it. */
+@source "../studio";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {

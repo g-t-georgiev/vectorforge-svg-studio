@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, "../..");
 describe("Installable web app", () => {
   it("has a manifest that browsers accept for installation", () => {
     const manifest = JSON.parse(
-      fs.readFileSync(path.join(ROOT, "public", "manifest.webmanifest"), "utf8"),
+      fs.readFileSync(path.join(ROOT, "src/web/public", "manifest.webmanifest"), "utf8"),
     );
     expect(manifest.name).toBeTruthy();
     expect(manifest.short_name).toBeTruthy();
@@ -22,13 +22,13 @@ describe("Installable web app", () => {
     expect(sizes).toContain("512x512");
     expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
     for (const icon of manifest.icons) {
-      expect(fs.existsSync(path.join(ROOT, "public", icon.src)), icon.src).toBe(true);
+      expect(fs.existsSync(path.join(ROOT, "src/web/public", icon.src)), icon.src).toBe(true);
     }
     expect(manifest.file_handlers[0].accept["image/svg+xml"]).toContain(".svg");
   });
 
   it("links the manifest and icons from index.html", () => {
-    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    const html = fs.readFileSync(path.join(ROOT, "src/web/index.html"), "utf8");
     expect(html).toContain('rel="manifest"');
     expect(html).toContain('rel="apple-touch-icon"');
     expect(html).toContain('name="theme-color"');

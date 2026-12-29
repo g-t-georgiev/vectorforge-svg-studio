@@ -1,26 +1,26 @@
 // Source files shown in the "Extension Source" browser, bundled at build time.
-import vscodeTestRaw from "../../extension/.vscode-test.mjs?raw";
-import packageJsonRaw from "../../extension/package.json?raw";
-import readmeRaw from "../../extension/README.md?raw";
-import extensionTsRaw from "../../extension/src/extension.ts?raw";
-import documentSyncTsRaw from "../../extension/src/documentSync.ts?raw";
-import optimizerTsRaw from "../../extension/src/optimizer.ts?raw";
-import protocolTsRaw from "../shared/protocol.ts?raw";
-import providerTsRaw from "../../extension/src/svgEditorProvider.ts?raw";
-import extensionTestTsRaw from "../../extension/test/host/extension.host.ts?raw";
-import webviewAppRaw from "../../extension/webview/App.tsx?raw";
-import webviewCssRaw from "../../extension/webview/index.css?raw";
-import webviewMainRaw from "../../extension/webview/main.tsx?raw";
-import tsconfigRaw from "../../extension/src/tsconfig.json?raw";
-import studioHostRaw from "../studio/host.ts?raw";
-import studioShellRaw from "../studio/StudioShell.tsx?raw";
-import studioThemeRaw from "../studio/theme.css?raw";
-import studioVscodeThemeRaw from "../studio/themes/vscode.css?raw";
-import svgOptimizerRaw from "../shared/svgOptimizer.ts?raw";
-import textChangesRaw from "../shared/textChanges.ts?raw";
-import svgPreviewRaw from "../shared/svgPreview.ts?raw";
-import typesRaw from "../shared/types.ts?raw";
-import type { ExtensionFileEntry } from "../shared/types.ts";
+import vscodeTestRaw from "../../../extension/.vscode-test.mjs?raw";
+import packageJsonRaw from "../../../extension/package.json?raw";
+import readmeRaw from "../../../extension/README.md?raw";
+import extensionTsRaw from "../../../extension/src/extension.ts?raw";
+import documentSyncTsRaw from "../../../extension/src/documentSync.ts?raw";
+import optimizerTsRaw from "../../../extension/src/optimizer.ts?raw";
+import protocolTsRaw from "../../shared/protocol.ts?raw";
+import providerTsRaw from "../../../extension/src/svgEditorProvider.ts?raw";
+import extensionTestTsRaw from "../../../extension/test/host/extension.host.ts?raw";
+import webviewAppRaw from "../../../extension/webview/App.tsx?raw";
+import webviewCssRaw from "../../../extension/webview/index.css?raw";
+import webviewMainRaw from "../../../extension/webview/main.tsx?raw";
+import tsconfigRaw from "../../../extension/src/tsconfig.json?raw";
+import studioHostRaw from "../../studio/host.ts?raw";
+import studioShellRaw from "../../studio/StudioShell.tsx?raw";
+import studioThemeRaw from "../../studio/theme.css?raw";
+import studioVscodeThemeRaw from "../../studio/themes/vscode.css?raw";
+import svgOptimizerRaw from "../../shared/svgOptimizer.ts?raw";
+import textChangesRaw from "../../shared/textChanges.ts?raw";
+import svgPreviewRaw from "../../shared/svgPreview.ts?raw";
+import typesRaw from "../../shared/types.ts?raw";
+import type { ExtensionFileEntry } from "../../shared/types.ts";
 
 export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
   {
