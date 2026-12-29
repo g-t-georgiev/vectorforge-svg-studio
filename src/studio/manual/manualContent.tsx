@@ -99,6 +99,12 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 <strong>Inspector</strong> opens the side panel with Layers, Properties and
                 Optimize. In a narrow window it slides over the canvas; <Kbd>Esc</Kbd> closes it.
               </P>
+              {web && (
+                <P>
+                  The address bar keeps the page, layout and inspector tab, so you can bookmark a
+                  view or send it to someone. Your own files are not part of the link.
+                </P>
+              )}
             </>
           ),
         },
@@ -499,7 +505,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           body: (
             <>
               <Ul>
-                <li>The arrows on a row move it one step back or forward.</li>
+                <li>The arrows on the selected row move it one step back or forward.</li>
                 <li>
                   <Kbd>{mod}+[</Kbd> and <Kbd>{mod}+]</Kbd> do the same on the canvas.
                 </li>
@@ -553,8 +559,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               </P>
               <P>
                 A row marked with the amber icon is hidden <em>in the file</em> (
-                <code>display="none"</code>); click the icon to show it again. Properties has a
-                “Hidden in the file” checkbox for the opposite.
+                <code>display="none"</code>); click the icon to show it again. To hide it that way,
+                check “Hidden in the file” in Properties, under Appearance.
               </P>
               <Tip>
                 Lock and hide follow their elements while you edit. In VS Code they are also
@@ -662,9 +668,10 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           title: "Presets and passes",
           body: (
             <P>
-              The Optimize tab shows the projected size. Pick <strong>Safe</strong>,{" "}
+              The Optimize tab shows the size after optimizing. Pick <strong>Safe</strong>,{" "}
               <strong>Balanced</strong> or <strong>Aggressive</strong>, or switch individual passes
-              and the number precision. Each pass shows what it saves.
+              and set how many decimals numbers keep. Each pass shows what it saves; hover it to
+              read what it does.
             </P>
           ),
         },
@@ -674,8 +681,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           body: (
             <P>
               The <strong>Diff</strong> layout shows the original and optimized drawing and a
-              line-by-line diff. <strong>Apply to Editor</strong> writes the result as one change;
-              the revert button undoes it.
+              line-by-line diff, with both sides formatted the same way.{" "}
+              <strong>Apply optimization</strong> writes the result as one change; the revert button
+              undoes it.
             </P>
           ),
         },

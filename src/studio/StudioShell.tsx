@@ -69,6 +69,7 @@ import {
 import { DiffViewerPane } from "./components/DiffViewerPane";
 import type { GradientActions } from "./components/GradientEditor";
 import { Inspector, type InspectorTab } from "./components/Inspector";
+import { Segmented } from "./components/Segmented";
 import { SvgPreviewCanvas } from "./components/SvgPreviewCanvas";
 import { XmlCodeEditor, type EditorCommands, type RevealRequest } from "./components/XmlCodeEditor";
 import { useStudioHost } from "./host";
@@ -678,35 +679,20 @@ export function StudioShell({
       <div
         className={`${compact ? "h-9" : "h-11"} shrink-0 border-b border-vf-border bg-vf-chrome px-2 @2xl:px-3 flex items-center justify-between gap-3 overflow-x-auto`}
       >
-        <div className="flex items-center gap-1 min-w-0">{toolbarStart}</div>
+        {/* Many open documents scroll here instead of running under the controls. */}
+        <div className="self-stretch flex items-center gap-1 min-w-24 overflow-x-auto">
+          {toolbarStart}
+        </div>
 
         <div className="flex items-center gap-1.5 @2xl:gap-2 shrink-0">
-          <div
-            className="flex items-center p-0.5 rounded-md border border-vf-control-border bg-vf-input"
-            role="tablist"
-            aria-label="Editor layout mode"
-          >
-            {LAYOUT_MODES.map((mode) => {
-              const Icon = mode.icon;
-              const active = layoutMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  title={mode.label}
-                  onClick={() => setLayoutMode(mode.id)}
-                  className={`inline-flex items-center gap-1.5 px-2 @3xl:px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? "bg-vf-accent text-vf-accent-fg" : "text-vf-muted hover:text-vf-fg"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span className="hidden @3xl:inline">{mode.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <Segmented
+            tabs
+            label="Editor layout"
+            items={LAYOUT_MODES}
+            value={layoutMode}
+            onChange={setLayoutMode}
+            labelClassName="hidden @3xl:inline"
+          />
 
           {toolbarEnd}
 
@@ -812,7 +798,10 @@ export function StudioShell({
                 optimizedSvg={analysis.optimizedSvg}
                 originalMetrics={analysis.originalMetrics}
                 optimizedMetrics={analysis.optimizedMetrics}
-                onApplyOptimized={handleApplyOptimization}
+                // The Optimize tab has its own button for this.
+                onApply={
+                  inspectorOpen && inspectorTab === "optimize" ? undefined : handleApplyOptimization
+                }
               />
             </div>
           )}
@@ -829,7 +818,6 @@ export function StudioShell({
             <Inspector
               tab={inspectorTab}
               onTabChange={setInspectorTab}
-              elementCount={analysis.originalMetrics.elementCount}
               tree={analysis.tree}
               selected={selectedElement}
               selectedNodes={selectedElements}

@@ -102,6 +102,7 @@ export function DraftInput({
   return (
     <input
       aria-label={label}
+      title={label}
       value={draft}
       placeholder={placeholder}
       list={list}
@@ -140,7 +141,7 @@ export function PaintField({
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
+      <span className="w-20 shrink-0 text-[11px] text-vf-muted whitespace-nowrap">{label}</span>
       <label
         className={`relative w-6 h-6 shrink-0 rounded border border-vf-control-border overflow-hidden cursor-pointer ${hex ? "" : "vf-checkerboard"}`}
         style={
@@ -221,7 +222,7 @@ export function PaintField({
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-3 py-2.5 border-b border-vf-border space-y-1.5">
-      <h3 className="text-[10px] font-semibold uppercase tracking-wide text-vf-subtle">{title}</h3>
+      <h3 className="text-[11px] font-semibold text-vf-fg">{title}</h3>
       {children}
     </section>
   );
@@ -255,6 +256,26 @@ export function PropertiesPanel({
   const opacityNumber = opacity === null ? 1 : Math.min(1, Math.max(0, Number(opacity) || 0));
   const isRoot = !node.id.includes(".");
 
+  const hiddenInFile = readProperty(node, "display")?.trim() === "none";
+
+  // Attributes with a field of their own above are not listed a second time.
+  const covered = new Set(geometry);
+  if (PAINTED.has(node.tag)) {
+    for (const name of ["fill", "stroke", "stroke-width", "opacity"]) covered.add(name);
+    if (hiddenInFile && !isRoot) covered.add("display");
+  }
+  if (TEXTUAL.has(node.tag)) {
+    for (const name of ["font-family", "font-size", "font-weight", "text-anchor"])
+      covered.add(name);
+    if (readProperty(node, "font-style")?.trim() === "italic") covered.add("font-style");
+  }
+  const listed = Object.entries(node.attributes).filter(
+    ([name, value]) =>
+      name !== "id" &&
+      // The field shows what counts; an attribute that `style` overrides stays in the list.
+      (!covered.has(name) || (!geometry.includes(name) && readProperty(node, name) !== value)),
+  );
+
   const addAttribute = () => {
     const name = newName.trim();
     if (!/^[A-Za-z_][\w:.-]*$/.test(name)) return;
@@ -268,7 +289,9 @@ export function PropertiesPanel({
       <div className="px-3 py-2 border-b border-vf-border flex items-center justify-between gap-2">
         <span className="font-mono text-xs font-semibold text-vf-fg truncate">
           &lt;{node.tag}&gt;
-          <span className="ml-2 font-normal text-[11px] text-vf-subtle">line {node.line}</span>
+          <span className="ml-2 font-normal font-sans text-[11px] text-vf-subtle">
+            line {node.line}
+          </span>
         </span>
         {!isRoot && onUngroup && (
           <button
@@ -294,19 +317,6 @@ export function PropertiesPanel({
           </button>
         )}
       </div>
-
-      <Section title="Identity">
-        <div className="flex items-center gap-1.5">
-          <span className="w-16 shrink-0 text-[11px] text-vf-muted">id</span>
-          <DraftInput
-            label="id"
-            value={node.attributes.id ?? ""}
-            placeholder="none"
-            onCommit={(next) => onSetAttribute("id", next.trim() === "" ? null : next.trim())}
-            className="flex-1"
-          />
-        </div>
-      </Section>
 
       {TEXTUAL.has(node.tag) && (
         <TextSection
@@ -349,7 +359,9 @@ export function PropertiesPanel({
             })}
 
           <div className="flex items-center gap-1.5">
-            <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
+            <span className="w-20 shrink-0 text-[11px] text-vf-muted whitespace-nowrap">
+              Stroke width
+            </span>
             <DraftInput
               label="Stroke width"
               value={readProperty(node, "stroke-width") ?? ""}
@@ -359,7 +371,9 @@ export function PropertiesPanel({
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-16 shrink-0 text-[11px] text-vf-muted">Opacity</span>
+            <span className="w-20 shrink-0 text-[11px] text-vf-muted whitespace-nowrap">
+              Opacity
+            </span>
             <input
               type="range"
               aria-label="Opacity"
@@ -379,28 +393,24 @@ export function PropertiesPanel({
               }}
               className="flex-1 accent-(--vf-accent) cursor-pointer"
             />
-            <span className="w-8 text-right text-[11px] font-mono tabular-nums text-vf-muted">
+            <span className="w-8 text-right text-[11px] tabular-nums text-vf-muted">
               {Math.round(opacityNumber * 100)}%
             </span>
           </div>
-        </Section>
-      )}
-
-      {PAINTED.has(node.tag) && !isRoot && (
-        <Section title="Visibility">
-          <label className="flex items-center gap-2 text-[11px] text-vf-fg cursor-pointer">
-            <input
-              type="checkbox"
-              checked={readProperty(node, "display")?.trim() === "none"}
-              onChange={(e) => onSetProperty("display", e.target.checked ? "none" : null)}
-              className="accent-(--vf-accent) cursor-pointer"
-            />
-            Hidden in the file (<code className="font-mono">display="none"</code>)
-          </label>
-          <p className="text-[10px] leading-snug text-vf-subtle">
-            Affects every place the SVG is used. To hide it only while editing, use the eye in
-            Layers.
-          </p>
+          {!isRoot && (
+            <label
+              title='Sets display="none", which hides it everywhere the SVG is used. To hide it only while editing, use the eye in Layers.'
+              className="flex items-center gap-2 text-[11px] text-vf-fg cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                checked={hiddenInFile}
+                onChange={(e) => onSetProperty("display", e.target.checked ? "none" : null)}
+                className="accent-(--vf-accent) cursor-pointer"
+              />
+              Hidden in the file
+            </label>
+          )}
         </Section>
       )}
 
@@ -424,7 +434,17 @@ export function PropertiesPanel({
       )}
 
       <Section title="Attributes">
-        {Object.entries(node.attributes).map(([name, value]) => (
+        <div className="flex items-center gap-1.5">
+          <span className="w-24 shrink-0 text-[11px] font-mono text-vf-syn-attr">id</span>
+          <DraftInput
+            label="id"
+            value={node.attributes.id ?? ""}
+            placeholder="none"
+            onCommit={(next) => onSetAttribute("id", next.trim() === "" ? null : next.trim())}
+            className="flex-1"
+          />
+        </div>
+        {listed.map(([name, value]) => (
           <div key={name} className="flex items-center gap-1.5">
             <span
               className="w-24 shrink-0 truncate text-[11px] font-mono text-vf-syn-attr"
@@ -504,7 +524,7 @@ function TextSection({
   const optional = (v: string) => (v.trim() === "" ? null : v.trim());
   const row = (label: string, field: ReactNode) => (
     <div className="flex items-center gap-1.5">
-      <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
+      <span className="w-20 shrink-0 text-[11px] text-vf-muted whitespace-nowrap">{label}</span>
       {field}
     </div>
   );

@@ -5,14 +5,20 @@
  */
 :root {
   --vf-app: var(--vscode-editor-background, #0d1117);
-  --vf-chrome: var(--vscode-editorGroupHeader-tabsBackground, #11161d);
+  /* The high contrast themes leave out some colors: fall back to ones they do define. */
+  --vf-chrome: var(
+    --vscode-editorGroupHeader-tabsBackground,
+    var(--vscode-editor-background, #11161d)
+  );
   --vf-surface: var(--vscode-editor-background, #0d1117);
   --vf-toolbar: var(--vscode-sideBar-background, #161b22);
   --vf-stage: var(--vscode-editor-background, #0b0f14);
-  --vf-hover: var(--vscode-toolbar-hoverBackground, #1c222b);
+  --vf-hover: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground, #1c222b));
   --vf-input: var(--vscode-input-background, #0d1117);
   --vf-segment: var(--vscode-input-background, #0d1117);
-  --vf-segment-active: var(--vscode-button-secondaryBackground, #1f2630);
+  /* The colors VS Code gives its own switched-on options (such as Match Case in Find). */
+  --vf-segment-active: var(--vscode-inputOption-activeBackground, #1f2630);
+  --vf-segment-outline: var(--vscode-inputOption-activeBorder, transparent);
   --vf-border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #262c36));
   --vf-control-border: var(--vscode-input-border, var(--vf-border));
 

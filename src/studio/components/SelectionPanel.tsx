@@ -145,13 +145,12 @@ export function SelectionPanel({
             );
           })}
         </div>
-        <p className="text-[10px] leading-snug text-vf-subtle">
-          {combineBlocked ??
-            "The result is a path that takes the place and look of the bottom-most shape."}
-        </p>
+        {combineBlocked && (
+          <p className="text-[11px] leading-snug text-vf-muted">{combineBlocked}</p>
+        )}
       </Section>
 
-      <Section title="Appearance (all selected)">
+      <Section title="Appearance">
         <PaintField
           label="Fill"
           value={fill.value}
@@ -165,7 +164,9 @@ export function SelectionPanel({
           onCommit={(v) => onSetPropertyAll("stroke", v)}
         />
         <div className="flex items-center gap-1.5">
-          <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
+          <span className="w-20 shrink-0 text-[11px] text-vf-muted whitespace-nowrap">
+            Stroke width
+          </span>
           <DraftInput
             label="Stroke width"
             value={strokeWidth.value ?? ""}
@@ -174,11 +175,6 @@ export function SelectionPanel({
             className="flex-1"
           />
         </div>
-        {(fill.mixed || stroke.mixed) && (
-          <p className="text-[10px] leading-snug text-vf-subtle">
-            Empty fields differ between the selected elements; a new value applies to all of them.
-          </p>
-        )}
       </Section>
     </div>
   );

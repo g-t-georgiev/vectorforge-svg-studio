@@ -14,6 +14,7 @@
     {
       "path": "../src/studio"
     },
+    { "path": "../src/web" },
     {
       "path": "../src/server"
     },
