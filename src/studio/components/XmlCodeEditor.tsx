@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { isolateHistory, redo, undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
-import { AlertTriangle, Check, Copy, Link, Sparkles } from "lucide-react";
+import { AlertTriangle, Check, Copy, IndentIncrease, Link } from "lucide-react";
 import { svgToDataUri } from "../../shared/svgPreview";
 import { diffText, type TextChange } from "../../shared/textChanges";
 import type { SvgValidationError } from "../../shared/types";
@@ -174,11 +174,7 @@ export function XmlCodeEditor({
       {/* Editor Sub-Toolbar */}
       <div className="h-10 shrink-0 px-3 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 text-xs text-vf-muted">
-          <span className="hidden @sm:inline font-medium text-vf-fg">XML Source</span>
-          <span aria-hidden="true" className="hidden @sm:inline">
-            ·
-          </span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums whitespace-nowrap">
             Ln {cursorPos.line}, Col {cursorPos.col}
           </span>
         </div>
@@ -190,7 +186,7 @@ export function XmlCodeEditor({
             title="Format XML"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-vf-accent-text" />
+            <IndentIncrease className="w-3.5 h-3.5" />
             <span className="hidden @md:inline">Format XML</span>
           </button>
           <button
@@ -241,8 +237,8 @@ export function XmlCodeEditor({
           className="shrink-0 px-3 py-2 border-b border-vf-danger/30 bg-vf-danger/10 text-vf-danger flex items-center gap-2 text-xs"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span className="font-mono tabular-nums shrink-0 font-semibold">
-            Line {validationError.line}:{validationError.column}
+          <span className="tabular-nums shrink-0 font-semibold">
+            Line {validationError.line}, column {validationError.column}
           </span>
           <span className="truncate">{validationError.message}</span>
         </div>

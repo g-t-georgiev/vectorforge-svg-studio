@@ -818,7 +818,6 @@ export function StudioShell({
             <Inspector
               tab={inspectorTab}
               onTabChange={setInspectorTab}
-              elementCount={analysis.originalMetrics.elementCount}
               tree={analysis.tree}
               selected={selectedElement}
               selectedNodes={selectedElements}

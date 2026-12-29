@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -64,6 +71,8 @@ interface RowContext {
   props: LayersPanelProps;
   drag: DragState;
   setDrag: (next: DragState) => void;
+  /** The arrow pressed from the keyboard, which keeps the focus on the element it moved. */
+  refocus: RefObject<-1 | 1 | null>;
 }
 
 function dropPositionFor(
@@ -93,7 +102,7 @@ function LayerRow({
   siblings: number;
   ctx: RowContext;
 }) {
-  const { props, drag, setDrag } = ctx;
+  const { props, drag, setDrag, refocus } = ctx;
   const [expanded, setExpanded] = useState(depth < 2);
   const hasChildren = node.children.length > 0;
   const isSelected = props.selectedIds.includes(node.id);
@@ -116,6 +125,21 @@ function LayerRow({
   useEffect(() => {
     if (isSelected) rowRef.current?.scrollIntoView({ block: "nearest" });
   }, [isSelected]);
+  // Rows are keyed by position, so after a move the focus would stay on another element.
+  useEffect(() => {
+    if (!isSelected || refocus.current === null) return;
+    const [back, forward] =
+      rowRef.current?.querySelectorAll<HTMLButtonElement>("button[data-move]") ?? [];
+    const pressed = refocus.current < 0 ? back : forward;
+    refocus.current = null;
+    (pressed?.disabled ? (pressed === back ? forward : back) : pressed)?.focus();
+  });
+  const move = (e: MouseEvent, direction: -1 | 1) => {
+    e.stopPropagation();
+    // `detail` is 0 when a button is pressed from the keyboard.
+    refocus.current = e.detail === 0 ? direction : null;
+    props.onMove(node, direction);
+  };
 
   const draggingThis = drag.draggingId === node.id;
   const hint = drag.hint?.id === node.id ? drag.hint.position : null;
@@ -125,7 +149,11 @@ function LayerRow({
 
   const iconButton =
     "p-0.5 rounded text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer disabled:opacity-30 disabled:cursor-default";
-  const onHover = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100";
+  // Always laid out, so nothing shifts. Shown on the selected row (also the way to them by
+  // touch), and on the row that is pointed at or holds the keyboard focus.
+  const quiet = isSelected
+    ? ""
+    : "opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100";
 
   return (
     <div>
@@ -206,16 +234,14 @@ function LayerRow({
         {!isRoot && (
           <span className="flex items-center gap-0.5 shrink-0">
             {drawable && (
-              <span className="hidden group-hover:flex items-center gap-0.5">
+              <span className={`flex items-center gap-0.5 ${quiet}`}>
                 <button
                   type="button"
                   title="Move back (earlier in the file)"
                   aria-label="Move back"
                   disabled={index === 0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    props.onMove(node, -1);
-                  }}
+                  data-move="back"
+                  onClick={(e) => move(e, -1)}
                   className={iconButton}
                 >
                   <ArrowUp className="w-3 h-3" />
@@ -225,10 +251,8 @@ function LayerRow({
                   title="Move forward (later in the file)"
                   aria-label="Move forward"
                   disabled={index === siblings - 1}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    props.onMove(node, 1);
-                  }}
+                  data-move="forward"
+                  onClick={(e) => move(e, 1)}
                   className={iconButton}
                 >
                   <ArrowDown className="w-3 h-3" />
@@ -267,7 +291,7 @@ function LayerRow({
                     e.stopPropagation();
                     props.onToggleFlag(node, "locked");
                   }}
-                  className={`${iconButton} ${lockedHere || lockedAbove ? "" : onHover}`}
+                  className={`${iconButton} ${lockedHere || lockedAbove ? "" : quiet}`}
                 >
                   {lockedHere || lockedAbove ? (
                     <Lock className="w-3 h-3" />
@@ -291,7 +315,7 @@ function LayerRow({
                     e.stopPropagation();
                     props.onToggleFlag(node, "hidden");
                   }}
-                  className={`${iconButton} ${hiddenHere || hiddenAbove ? "" : onHover}`}
+                  className={`${iconButton} ${hiddenHere || hiddenAbove ? "" : quiet}`}
                 >
                   {hiddenHere || hiddenAbove ? (
                     <EyeOff className="w-3 h-3" />
@@ -331,12 +355,11 @@ function LayerRow({
  */
 export function LayersPanel(props: LayersPanelProps) {
   const [drag, setDrag] = useState<DragState>({ draggingId: null, hint: null });
+  const refocus = useRef<-1 | 1 | null>(null);
 
   if (!props.tree) {
     return (
-      <div className="p-4 text-xs text-vf-muted">
-        Fix XML syntax errors to inspect the SVG element tree.
-      </div>
+      <div className="p-4 text-xs text-vf-muted">Fix the error in the code to see the layers.</div>
     );
   }
   return (
@@ -346,7 +369,13 @@ export function LayersPanel(props: LayersPanelProps) {
       aria-multiselectable="true"
       className="flex-1 min-h-0 overflow-y-auto py-1"
     >
-      <LayerRow node={props.tree} depth={0} index={0} siblings={1} ctx={{ props, drag, setDrag }} />
+      <LayerRow
+        node={props.tree}
+        depth={0}
+        index={0}
+        siblings={1}
+        ctx={{ props, drag, setDrag, refocus }}
+      />
     </div>
   );
 }

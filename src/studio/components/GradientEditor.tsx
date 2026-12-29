@@ -100,13 +100,13 @@ export function GradientEditor({
   };
 
   return (
-    <div className="space-y-1.5 rounded border border-vf-border p-2">
+    <div className="space-y-1.5 py-1.5">
       <div className="flex items-baseline gap-1.5 text-[11px]">
         <span className="font-medium text-vf-fg">{label}</span>
         <span className="font-mono text-vf-accent-text truncate">#{gradient.domId}</span>
         <span className="ml-auto shrink-0 text-vf-subtle">
           {gradient.kind}
-          {users > 1 ? ` · used by ${users}` : ""}
+          {users > 1 ? `, used by ${users}` : ""}
         </span>
       </div>
       <div
@@ -180,15 +180,13 @@ export function GradientEditor({
       <div className="flex items-center gap-2">
         <button
           type="button"
+          title="Stops can also be dragged on the canvas with the Gradient tool (G)"
           onClick={() => actions.onAddStop(gradient, largestGap())}
           className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 h-6 px-1.5 text-[11px] rounded border border-vf-control-border text-vf-fg hover:bg-vf-hover cursor-pointer"
         >
           <Plus className="w-3 h-3" />
           Add stop
         </button>
-        <span className="text-[10px] leading-snug text-vf-subtle">
-          Position and opacity in %. Drag the handles on the canvas with the Gradient tool (G).
-        </span>
       </div>
     </div>
   );

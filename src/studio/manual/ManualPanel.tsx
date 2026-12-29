@@ -145,7 +145,7 @@ export function ManualPanel({
         <div className="h-10 shrink-0 px-3 flex items-center gap-2 border-b border-vf-border text-xs font-semibold text-vf-fg">
           <BookOpen className="w-3.5 h-3.5 text-vf-accent-text" />
           Manual
-          <span className="ml-auto font-normal font-mono text-[11px] text-vf-subtle truncate">
+          <span className="ml-auto font-normal text-[11px] text-vf-subtle truncate">
             v{APP_VERSION}
           </span>
         </div>
@@ -283,7 +283,7 @@ export function ManualPanel({
               </section>
             ))}
             <p className="pt-6 border-t border-vf-border text-xs text-vf-subtle">
-              VectorForge SVG Studio <span className="font-mono">v{APP_VERSION}</span>
+              VectorForge SVG Studio v{APP_VERSION}
             </p>
             {/* Room for the last section to scroll to the top. */}
             <div aria-hidden="true" className="h-[40vh]" />
