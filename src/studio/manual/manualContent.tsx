@@ -668,9 +668,10 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           title: "Presets and passes",
           body: (
             <P>
-              The Optimize tab shows the projected size. Pick <strong>Safe</strong>,{" "}
+              The Optimize tab shows the size after optimizing. Pick <strong>Safe</strong>,{" "}
               <strong>Balanced</strong> or <strong>Aggressive</strong>, or switch individual passes
-              and the number precision. Each pass shows what it saves.
+              and set how many decimals numbers keep. Each pass shows what it saves; hover it to
+              read what it does.
             </P>
           ),
         },
@@ -680,8 +681,9 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           body: (
             <P>
               The <strong>Diff</strong> layout shows the original and optimized drawing and a
-              line-by-line diff. <strong>Apply to Editor</strong> writes the result as one change;
-              the revert button undoes it.
+              line-by-line diff, with both sides formatted the same way.{" "}
+              <strong>Apply optimization</strong> writes the result as one change; the revert button
+              undoes it.
             </P>
           ),
         },

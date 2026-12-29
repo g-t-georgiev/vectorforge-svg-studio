@@ -13,6 +13,8 @@
   --vf-input: var(--vscode-input-background, #0d1117);
   --vf-segment: var(--vscode-input-background, #0d1117);
   --vf-segment-active: var(--vscode-button-secondaryBackground, #1f2630);
+  /* High contrast themes mark what is active with a border, not a background. */
+  --vf-segment-outline: var(--vscode-contrastActiveBorder, transparent);
   --vf-border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #262c36));
   --vf-control-border: var(--vscode-input-border, var(--vf-border));
 

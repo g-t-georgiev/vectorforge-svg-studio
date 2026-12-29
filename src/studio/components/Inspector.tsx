@@ -3,6 +3,7 @@ import type { SvgElementNode } from "../../shared/types";
 import { LayersPanel, type LayersPanelProps } from "./LayersPanel";
 import { OptimizePanel, type OptimizePanelProps } from "./OptimizePanel";
 import { PropertiesPanel, type PropertiesPanelProps } from "./PropertiesPanel";
+import { Segmented } from "./Segmented";
 import { SelectionPanel, type SelectionActions } from "./SelectionPanel";
 
 export type InspectorTab = "layers" | "properties" | "optimize";
@@ -44,30 +45,14 @@ export function Inspector({
   return (
     <aside className="@container h-full w-full bg-vf-surface flex flex-col min-h-0">
       <div className="h-10 shrink-0 px-2 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Inspector"
-          className="flex items-center gap-0.5 bg-vf-segment p-0.5 rounded"
-        >
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              title={label}
-              onClick={() => onTabChange(id)}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap ${
-                tab === id
-                  ? "bg-vf-segment-active text-vf-fg shadow-xs"
-                  : "text-vf-muted hover:text-vf-fg"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span className="hidden @[17rem]:inline">{label}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          tabs
+          label="Inspector"
+          items={TABS}
+          value={tab}
+          onChange={onTabChange}
+          labelClassName="hidden @[17rem]:inline"
+        />
         <span className="hidden @[22rem]:inline text-[11px] font-mono tabular-nums text-vf-muted whitespace-nowrap">
           {elementCount} nodes
         </span>

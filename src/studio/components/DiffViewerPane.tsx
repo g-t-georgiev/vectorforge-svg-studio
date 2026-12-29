@@ -1,122 +1,99 @@
 import { useMemo } from "react";
-import { ArrowRight, Check } from "lucide-react";
-import { computeLineDiff } from "../../shared/svgOptimizer";
+import { computeLineDiff, formatSvgXml } from "../../shared/svgOptimizer";
 import { svgToDataUri } from "../../shared/svgPreview";
 import type { SvgMetrics } from "../../shared/types";
+import { savedText } from "./OptimizePanel";
 
 interface DiffViewerPaneProps {
   originalSvg: string;
   optimizedSvg: string;
   originalMetrics: SvgMetrics;
   optimizedMetrics: SvgMetrics;
-  onApplyOptimized: () => void;
+  /** Left out while the inspector's Optimize tab shows the same button. */
+  onApply?: () => void;
 }
 
+/** The optimizer's result next to the original: both drawings, and what changed in the code. */
 export function DiffViewerPane({
   originalSvg,
   optimizedSvg,
   originalMetrics,
   optimizedMetrics,
-  onApplyOptimized,
+  onApply,
 }: DiffViewerPaneProps) {
+  // The optimizer writes few, very long lines. Both sides are formatted the same way, so the
+  // diff shows what changed inside the elements instead of every line of the file.
   const diffLines = useMemo(
-    () => computeLineDiff(originalSvg, optimizedSvg),
+    () => computeLineDiff(formatSvgXml(originalSvg, 2), formatSvgXml(optimizedSvg, 2)),
     [originalSvg, optimizedSvg],
   );
-
-  const bytesSaved = Math.max(0, originalMetrics.bytes - optimizedMetrics.bytes);
-  const percentSaved =
-    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : "0.0";
-
   const hasChanges = originalSvg !== optimizedSvg;
+  const onlyWhitespace = diffLines.every((line) => line.type === "equal");
+
+  const drawing = (label: string, svg: string) => (
+    <figure className="relative p-3 flex items-center justify-center vf-checkerboard overflow-hidden">
+      <figcaption className="absolute top-2 left-2.5 px-1.5 py-0.5 rounded text-[11px] font-medium text-vf-fg bg-vf-surface/85">
+        {label}
+      </figcaption>
+      <img
+        src={svgToDataUri(svg)}
+        alt={`${label} drawing`}
+        className="block max-h-24 @2xl:max-h-36 max-w-full w-auto"
+      />
+    </figure>
+  );
 
   return (
     <div className="@container flex flex-col h-full min-h-0 bg-vf-surface">
-      {/* Diff Header */}
-      <div className="h-10 shrink-0 px-4 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 text-xs text-vf-muted font-mono tabular-nums">
-          <span>
-            <span className="hidden @lg:inline">Original: </span>
-            {originalMetrics.bytes.toLocaleString()} B
-          </span>
-          <ArrowRight className="w-3.5 h-3.5 text-vf-subtle" />
-          <span className="font-semibold text-vf-success">
-            <span className="hidden @lg:inline">Optimized: </span>
+      <div className="h-10 shrink-0 px-4 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-4 text-xs">
+        <span className="truncate tabular-nums text-vf-muted">
+          <span className="mr-1 font-semibold text-vf-fg">
             {optimizedMetrics.bytes.toLocaleString()} B
           </span>
-          <span aria-hidden="true">·</span>
-          <span>-{percentSaved}%</span>
-        </div>
-
-        <button
-          type="button"
-          onClick={onApplyOptimized}
-          disabled={!hasChanges}
-          className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded bg-vf-accent hover:bg-vf-accent-hover disabled:opacity-45 text-vf-accent-fg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Check className="w-3.5 h-3.5" />
-          <span className="hidden @md:inline">Apply Optimization</span>
-          <span className="@md:hidden">Apply</span>
-        </button>
+          {savedText(originalMetrics, optimizedMetrics)}
+        </span>
+        {onApply && (
+          <button
+            type="button"
+            onClick={onApply}
+            disabled={!hasChanges}
+            className="px-3 py-1 font-semibold rounded bg-vf-accent hover:bg-vf-accent-hover disabled:opacity-45 text-vf-accent-fg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Apply optimization
+          </button>
+        )}
       </div>
 
-      {/* Visual Before/After Strip */}
-      <div className="grid grid-cols-2 border-b border-vf-border shrink-0 h-32 @2xl:h-48">
-        <div className="p-3 border-r border-vf-border flex flex-col items-center justify-center vf-checkerboard relative overflow-hidden">
-          <span className="absolute top-2 left-2.5 text-[11px] font-medium text-vf-muted bg-vf-surface/85 px-2 py-0.5 rounded border border-vf-border">
-            Original Render
-          </span>
-          <img
-            src={svgToDataUri(originalSvg)}
-            alt="Original render"
-            className="block max-h-24 @2xl:max-h-36 max-w-full w-auto"
-          />
-        </div>
-
-        <div className="p-3 flex flex-col items-center justify-center vf-checkerboard relative overflow-hidden">
-          <span className="absolute top-2 left-2.5 text-[11px] font-medium text-vf-success bg-vf-surface/85 px-2 py-0.5 rounded border border-vf-success/30">
-            Optimized Render
-          </span>
-          <img
-            src={svgToDataUri(optimizedSvg)}
-            alt="Optimized render"
-            className="block max-h-24 @2xl:max-h-36 max-w-full w-auto"
-          />
-        </div>
+      <div className="grid grid-cols-2 divide-x divide-vf-border border-b border-vf-border shrink-0 h-32 @2xl:h-48">
+        {drawing("Original", originalSvg)}
+        {drawing("Optimized", optimizedSvg)}
       </div>
 
-      {/* Line-by-Line XML Diff */}
       <div className="flex-1 min-h-0 overflow-auto font-mono text-[12px] leading-[1.6]">
-        {!hasChanges ? (
-          <div className="p-8 text-center text-sm text-vf-muted">
-            Active XML already matches current optimization settings.
-          </div>
+        {onlyWhitespace ? (
+          <p className="p-8 text-center text-sm font-sans text-vf-muted">
+            {hasChanges ? "Only whitespace changes." : "Nothing to optimize."}
+          </p>
         ) : (
           <table className="w-full border-collapse">
             <tbody>
-              {diffLines.map((line, index) => {
-                const rowBg =
-                  line.type === "add"
-                    ? "bg-vf-success/10 text-vf-fg"
-                    : line.type === "remove"
-                      ? "bg-vf-danger/10 text-vf-fg"
-                      : "text-vf-muted";
-
-                const marker = line.type === "add" ? "+" : line.type === "remove" ? "-" : " ";
-
-                return (
-                  <tr key={index} className={rowBg}>
-                    <td className="w-10 px-2 text-right select-none text-vf-subtle tabular-nums border-r border-vf-border/60">
-                      {line.lineNumberOld ?? ""}
-                    </td>
-                    <td className="w-10 px-2 text-right select-none text-vf-subtle tabular-nums border-r border-vf-border/60">
-                      {line.lineNumberNew ?? ""}
-                    </td>
-                    <td className="w-6 text-center select-none font-semibold">{marker}</td>
-                    <td className="px-3 whitespace-pre-wrap break-all">{line.text}</td>
-                  </tr>
-                );
-              })}
+              {diffLines.map((line, index) => (
+                <tr
+                  key={index}
+                  className={
+                    line.type === "add"
+                      ? "bg-vf-success/10 text-vf-fg"
+                      : line.type === "remove"
+                        ? "bg-vf-danger/10 text-vf-fg"
+                        : "text-vf-muted"
+                  }
+                >
+                  <td className="w-8 text-center align-top select-none font-semibold">
+                    {line.type === "add" ? "+" : line.type === "remove" ? "-" : ""}
+                  </td>
+                  <td className="pr-3 whitespace-pre-wrap break-all">{line.text}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
