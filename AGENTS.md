@@ -82,7 +82,6 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 
 - `src/studio/` is browser code used by both targets, `src/server/` the development and production server. `tests/integration/` holds the tests that cross environments.
 - The extension imports `src/shared/` and `src/studio/`, so it can only be built from the repository root.
-- `extension/media/` holds copies of the store images for the published 1.5.0 store page, which links there. Delete the folder once a later version is out.
 - The studio shows `APP_VERSION` (`src/studio/version.ts`), stamped at build time by `scripts/versions.ts` (in the webview, through `<html data-app-version>`) with a `+<commit>` suffix outside releases.
 
 ### Rules
