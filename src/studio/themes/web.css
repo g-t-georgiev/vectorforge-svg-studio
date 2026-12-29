@@ -9,6 +9,7 @@
   --vf-input: #ffffff;
   --vf-segment: rgb(226 232 240 / 0.7);
   --vf-segment-active: #ffffff;
+  --vf-segment-outline: transparent;
   --vf-border: #e2e8f0;
   --vf-control-border: #e2e8f0;
 

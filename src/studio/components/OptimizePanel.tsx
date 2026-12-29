@@ -5,6 +5,7 @@ import {
   type OptimizationPassResult,
   type SvgMetrics,
 } from "../../shared/types";
+import { Segmented } from "./Segmented";
 
 export interface OptimizePanelProps {
   options: OptimizationOptions;
@@ -16,6 +17,72 @@ export interface OptimizePanelProps {
   canRevert: boolean;
   onApply: () => void;
   onRevert: () => void;
+}
+
+/** How the optimized size compares, such as "48.0% smaller than 1,979 B". */
+export function savedText(original: SvgMetrics, optimized: SvgMetrics): string {
+  const saved = original.bytes - optimized.bytes;
+  if (saved <= 0) return "nothing to save";
+  const percent = ((saved / original.bytes) * 100).toFixed(1);
+  return `${percent}% smaller than ${original.bytes.toLocaleString()} B`;
+}
+
+type Preset = "safe" | "balanced" | "aggressive";
+
+const PRESETS: Record<Preset, OptimizationOptions> = {
+  safe: {
+    removeCommentsAndDoctype: true,
+    stripEditorMetadata: true,
+    removeHiddenAndEmpty: true,
+    collapseRedundantGroups: false,
+    roundNumericPrecision: false,
+    floatPrecision: 3,
+    minifyPathData: false,
+    minifyWhitespaceAndStyles: false,
+    preferViewBox: false,
+  },
+  balanced: {
+    removeCommentsAndDoctype: true,
+    stripEditorMetadata: true,
+    removeHiddenAndEmpty: true,
+    collapseRedundantGroups: true,
+    roundNumericPrecision: true,
+    floatPrecision: 2,
+    minifyPathData: true,
+    minifyWhitespaceAndStyles: true,
+    preferViewBox: false,
+  },
+  aggressive: {
+    removeCommentsAndDoctype: true,
+    stripEditorMetadata: true,
+    removeHiddenAndEmpty: true,
+    collapseRedundantGroups: true,
+    roundNumericPrecision: true,
+    floatPrecision: 1,
+    minifyPathData: true,
+    minifyWhitespaceAndStyles: true,
+    preferViewBox: true,
+  },
+};
+
+const PRESET_ITEMS = [
+  { id: "safe", label: "Safe" },
+  { id: "balanced", label: "Balanced" },
+  { id: "aggressive", label: "Aggressive" },
+] as const;
+
+/** The preset these options are, or null when they were changed by hand. */
+function presetOf(options: OptimizationOptions): Preset | null {
+  const keys = Object.keys(PRESETS.safe) as (keyof OptimizationOptions)[];
+  const match = PRESET_ITEMS.find(({ id }) =>
+    keys.every(
+      (key) =>
+        PRESETS[id][key] === options[key] ||
+        // The number of decimals does nothing while rounding is off.
+        (key === "floatPrecision" && !options.roundNumericPrecision),
+    ),
+  );
+  return match?.id ?? null;
 }
 
 /** Optimizer presets, passes with per-pass savings, and Apply/Revert. */
@@ -30,146 +97,66 @@ export function OptimizePanel({
   onApply,
   onRevert,
 }: OptimizePanelProps) {
-  const bytesSaved = Math.max(0, originalMetrics.bytes - optimizedMetrics.bytes);
-  const percentSaved =
-    originalMetrics.bytes > 0 ? ((bytesSaved / originalMetrics.bytes) * 100).toFixed(1) : "0.0";
-
-  const applyPreset = (preset: "safe" | "balanced" | "aggressive") => {
-    if (preset === "safe") {
-      onChangeOptions({
-        removeCommentsAndDoctype: true,
-        stripEditorMetadata: true,
-        removeHiddenAndEmpty: true,
-        collapseRedundantGroups: false,
-        roundNumericPrecision: false,
-        floatPrecision: 3,
-        minifyPathData: false,
-        minifyWhitespaceAndStyles: false,
-        preferViewBox: false,
-      });
-    } else if (preset === "balanced") {
-      onChangeOptions({
-        removeCommentsAndDoctype: true,
-        stripEditorMetadata: true,
-        removeHiddenAndEmpty: true,
-        collapseRedundantGroups: true,
-        roundNumericPrecision: true,
-        floatPrecision: 2,
-        minifyPathData: true,
-        minifyWhitespaceAndStyles: true,
-        preferViewBox: false,
-      });
-    } else {
-      onChangeOptions({
-        removeCommentsAndDoctype: true,
-        stripEditorMetadata: true,
-        removeHiddenAndEmpty: true,
-        collapseRedundantGroups: true,
-        roundNumericPrecision: true,
-        floatPrecision: 1,
-        minifyPathData: true,
-        minifyWhitespaceAndStyles: true,
-        preferViewBox: true,
-      });
-    }
-  };
-
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      {/* Metrics Summary */}
-      <div className="p-4 border-b border-vf-border">
-        <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <div className="text-xs text-vf-muted">Projected Output</div>
-            <div className="mt-1 flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-xl font-semibold text-vf-fg">
-                {optimizedMetrics.bytes.toLocaleString()} B
-              </span>
-              <span className="text-xs text-vf-subtle">
-                from {originalMetrics.bytes.toLocaleString()} B
-              </span>
-            </div>
-          </div>
-          <div className="text-right font-mono tabular-nums">
-            <div className="text-xs text-vf-muted">Saved</div>
-            <div className="mt-1 text-base font-semibold text-vf-success">-{percentSaved}%</div>
-          </div>
+      <div className="p-4 space-y-3 border-b border-vf-border">
+        <div className="flex items-baseline gap-2 tabular-nums">
+          <span className="text-xl font-semibold text-vf-fg">
+            {optimizedMetrics.bytes.toLocaleString()} B
+          </span>
+          <span className="text-xs text-vf-muted">
+            {savedText(originalMetrics, optimizedMetrics)}
+          </span>
         </div>
-
-        {/* Presets */}
-        <div className="mt-4 grid grid-cols-3 gap-1.5">
-          {(["safe", "balanced", "aggressive"] as const).map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className="py-1.5 px-2 text-xs font-medium capitalize rounded border border-vf-control-border text-vf-fg hover:bg-vf-hover transition-colors cursor-pointer"
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          stretch
+          label="Preset"
+          items={PRESET_ITEMS}
+          value={presetOf(options)}
+          onChange={(id) => onChangeOptions(PRESETS[id])}
+        />
       </div>
 
-      {/* Precision & Pass Toggles */}
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-vf-border/70">
-        <div className="px-4 py-3">
-          <div className="flex items-center justify-between text-xs mb-2">
-            <span className="font-medium text-vf-fg">Float Precision</span>
-            <span className="font-mono tabular-nums text-vf-accent-text">
-              {options.floatPrecision} decimals
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={MAX_FLOAT_PRECISION}
-            step={1}
-            value={options.floatPrecision}
-            disabled={!options.roundNumericPrecision}
-            onChange={(e) =>
-              onChangeOptions({
-                ...options,
-                floatPrecision: Number(e.target.value),
-              })
-            }
-            aria-label="Float decimal precision"
-            className="w-full accent-(--vf-accent) cursor-pointer disabled:opacity-40"
-          />
-        </div>
-
+      <div className="flex-1 min-h-0 overflow-y-auto py-1.5">
         {passes.map((pass) => (
-          <label
-            key={pass.id}
-            className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-vf-hover cursor-pointer transition-colors"
-          >
-            <div className="flex items-start gap-2.5 min-w-0">
+          <div key={pass.id}>
+            <label
+              title={pass.description}
+              className="flex items-center gap-2.5 px-4 py-1.5 text-xs text-vf-fg hover:bg-vf-hover cursor-pointer transition-colors"
+            >
               <input
                 type="checkbox"
+                aria-description={pass.description}
                 checked={pass.enabled}
-                onChange={(e) =>
-                  onChangeOptions({
-                    ...options,
-                    [pass.id]: e.target.checked,
-                  })
-                }
-                className="mt-0.5 rounded border-vf-control-border accent-(--vf-accent) cursor-pointer"
+                onChange={(e) => onChangeOptions({ ...options, [pass.id]: e.target.checked })}
+                className="shrink-0 rounded border-vf-control-border accent-(--vf-accent) cursor-pointer"
               />
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-vf-fg">{pass.label}</div>
-                <div className="text-[11px] text-vf-muted leading-snug mt-0.5">
-                  {pass.description}
-                </div>
-              </div>
-            </div>
-            <span className="font-mono text-[11px] tabular-nums text-vf-muted shrink-0">
-              {pass.bytesSaved > 0 ? `-${pass.bytesSaved} B` : "0 B"}
-            </span>
-          </label>
+              <span className="flex-1 min-w-0">{pass.label}</span>
+              {pass.bytesSaved > 0 && (
+                <span className="shrink-0 tabular-nums text-vf-muted">-{pass.bytesSaved} B</span>
+              )}
+            </label>
+            {pass.id === "roundNumericPrecision" && pass.enabled && (
+              <label className="flex items-center gap-2 pl-10 pr-4 pb-1.5 text-xs text-vf-muted">
+                Decimals
+                <input
+                  type="range"
+                  min={0}
+                  max={MAX_FLOAT_PRECISION}
+                  step={1}
+                  value={options.floatPrecision}
+                  onChange={(e) =>
+                    onChangeOptions({ ...options, floatPrecision: Number(e.target.value) })
+                  }
+                  className="flex-1 min-w-0 accent-(--vf-accent) cursor-pointer"
+                />
+                <span className="w-3 text-right tabular-nums">{options.floatPrecision}</span>
+              </label>
+            )}
+          </div>
         ))}
       </div>
 
-      {/* Primary Apply Footer */}
       <div className="p-3 border-t border-vf-border bg-vf-toolbar flex items-center gap-2">
         <button
           type="button"
@@ -177,13 +164,14 @@ export function OptimizePanel({
           disabled={!canApply}
           className="flex-1 py-2 px-3 text-xs font-semibold rounded-md bg-vf-accent hover:bg-vf-accent-hover disabled:opacity-45 text-vf-accent-fg transition-colors cursor-pointer"
         >
-          Apply to Editor
+          Apply optimization
         </button>
         {canRevert && (
           <button
             type="button"
             onClick={onRevert}
-            title="Revert last optimization"
+            title="Revert the last optimization"
+            aria-label="Revert the last optimization"
             className="p-2 rounded-md border border-vf-control-border text-vf-fg hover:bg-vf-hover transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />

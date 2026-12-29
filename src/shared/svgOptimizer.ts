@@ -905,7 +905,7 @@ const PASS_DESCRIPTIONS: Array<{
 }> = [
   {
     id: "removeCommentsAndDoctype",
-    label: "Strip comments & XML declarations",
+    label: "Remove comments and XML declarations",
     description: "Removes <!-- comments -->, <?xml?> headers, and DOCTYPE lines.",
   },
   {
@@ -915,33 +915,34 @@ const PASS_DESCRIPTIONS: Array<{
   },
   {
     id: "removeHiddenAndEmpty",
-    label: "Prune hidden & empty nodes",
+    label: "Remove hidden and empty elements",
     description: 'Drops display="none", opacity="0", and empty <g>/<defs>/<style> containers.',
   },
   {
     id: "collapseRedundantGroups",
-    label: "Collapse unattributed <g> wrappers",
-    description: "Unwraps redundant <g> elements that have no attributes.",
+    label: "Unwrap groups without attributes",
+    description: "Replaces a <g> that has no attributes with its contents.",
   },
   {
     id: "roundNumericPrecision",
-    label: "Round coordinate precision",
-    description: "Rounds coordinates and path data (arc flags preserved; transforms untouched).",
+    label: "Round numbers",
+    description: "Rounds coordinates and path data. Transforms stay as they are.",
   },
   {
     id: "minifyPathData",
-    label: "Compact path data strings",
+    label: "Compact path data",
     description: 'Removes redundant spaces and separators inside d="..." attributes.',
   },
   {
     id: "minifyWhitespaceAndStyles",
-    label: "Minify whitespace & default attributes",
-    description: "Strips default opacity/fill-rule attributes and compacts CSS rules.",
+    label: "Remove whitespace and default attributes",
+    description:
+      "Removes line breaks, indentation, and default opacity and fill-rule attributes, and compacts CSS rules.",
   },
   {
     id: "preferViewBox",
-    label: "Responsive viewBox mode",
-    description: "Removes fixed width/height on root <svg> when viewBox is present.",
+    label: "Remove fixed width and height",
+    description: "Lets the drawing scale with the space it is shown in. Needs a viewBox.",
   },
 ];
 
