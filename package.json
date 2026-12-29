@@ -25,6 +25,7 @@
     "test:extension:insiders": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs --code-version insiders",
     "test:smoke": "bun run build:extension && tsx tests/e2e/vscode-smoke.ts",
     "screenshots:listing": "bun run build:extension && tsx tests/e2e/listing-screenshots.ts",
+    "skills:sync": "bun scripts/skills.ts",
     "hooks:install": "vp hooks enable",
     "hooks:status": "vp hooks status"
   },
