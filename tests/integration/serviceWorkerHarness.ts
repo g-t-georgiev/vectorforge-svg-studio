@@ -31,7 +31,11 @@ function later(): Promise<void> {
 
 export class FakeCache {
   readonly entries = new Map<string, Response>();
-  constructor(private readonly origin: FakeOrigin) {}
+  private readonly origin: FakeOrigin;
+
+  constructor(origin: FakeOrigin) {
+    this.origin = origin;
+  }
 
   async match(input: RequestInput): Promise<Response | undefined> {
     return this.entries.get(keyOf(input))?.clone();
@@ -66,7 +70,11 @@ export class FakeCache {
 
 export class FakeCacheStorage {
   readonly store = new Map<string, FakeCache>();
-  constructor(private readonly origin: FakeOrigin) {}
+  private readonly origin: FakeOrigin;
+
+  constructor(origin: FakeOrigin) {
+    this.origin = origin;
+  }
 
   async open(name: string): Promise<FakeCache> {
     let cache = this.store.get(name);
@@ -124,7 +132,11 @@ export class FakeOrigin {
   readonly failing = new Set<string>();
   readonly requests: string[] = [];
 
-  constructor(readonly href: string) {}
+  readonly href: string;
+
+  constructor(href: string) {
+    this.href = href;
+  }
 
   url(path: string): string {
     return new URL(path, this.href).href;
@@ -156,7 +168,11 @@ class ExtendableEvent {
   readonly pending: Promise<unknown>[] = [];
   /** Set once everything the event waited for has settled; the worker may be stopped. */
   finished = false;
-  constructor(readonly type: string) {}
+  readonly type: string;
+
+  constructor(type: string) {
+    this.type = type;
+  }
   waitUntil(promise: Promise<unknown>): void {
     // Browsers throw an InvalidStateError here: the work would be cut off.
     if (this.finished) throw new Error("waitUntil called after the event finished");
@@ -166,8 +182,11 @@ class ExtendableEvent {
 
 class FetchEvent extends ExtendableEvent {
   response: Promise<Response> | undefined;
-  constructor(readonly request: FakeRequest) {
+  readonly request: FakeRequest;
+
+  constructor(request: FakeRequest) {
     super("fetch");
+    this.request = request;
   }
   respondWith(response: Promise<Response> | Response): void {
     if (this.response) throw new Error("respondWith called twice");
@@ -180,11 +199,12 @@ export class FakeWorker {
   skippedWaiting = false;
   claimedClients = false;
 
-  constructor(
-    readonly origin: FakeOrigin,
-    source: string,
-    readonly scope: string,
-  ) {
+  readonly origin: FakeOrigin;
+  readonly scope: string;
+
+  constructor(origin: FakeOrigin, source: string, scope: string) {
+    this.origin = origin;
+    this.scope = scope;
     const self = {
       registration: { scope },
       location: new URL("sw.js", scope),

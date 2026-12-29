@@ -1,0 +1,27 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "outDir": "../node_modules/.cache/tsc/tests"
+  },
+  "include": ["**/*.ts"],
+  "references": [
+    {
+      "path": "../src/shared"
+    },
+    {
+      "path": "../src/studio"
+    },
+    {
+      "path": "../src/server"
+    },
+    {
+      "path": "../extension/src"
+    },
+    {
+      "path": "../scripts"
+    }
+  ]
+}

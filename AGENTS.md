@@ -1,6 +1,6 @@
 # Agent Workspace Instructions
 
-This repository houses both the **VectorForge Web Companion App** (`src/` + `server.ts`) and the **VS Code Extension** (`extension/`), orchestrated with **Bun** and **Vite+** (`vp`).
+This repository houses both the **VectorForge Web Companion App** (`src/web/`, served by `src/server/`) and the **VS Code Extension** (`extension/`), orchestrated with **Bun** and **Vite+** (`vp`).
 
 ## Required Workflow Skill
 
@@ -18,17 +18,17 @@ Also read, when the work calls for it:
 ## Standard Commands
 
 - `bun run dev` — Run the Express + Vite companion studio on `127.0.0.1:3000`.
-- `bun run check` — Run Vite+ unified formatting, linting, and type-aware checks (`vp check`), then `tsc`.
-- `bun run typecheck` — Run strict TypeScript checking (`tsc -b` for the extension, `src/shared` and `src/studio`; `tsc --noEmit` for the rest).
+- `bun run check` — Run Vite+ unified formatting, linting, and type-aware checks (`vp check`), then `tsc -b`.
+- `bun run typecheck` — Run strict TypeScript checking (`tsc -b`; each environment has its own `tsconfig.json`).
 - `bun run lint` — Run Vite+ Oxlint (`vp lint`).
 - `bun run fmt` / `bun run fmt:check` — Format or check formatting with Vite+ Oxfmt (`vp fmt`).
 - `bun run test:integration` — Run Vitest integration tests via Vite+ (`vp test`).
 - `bun run test:host` — Build the extension, then run the Mocha host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code. `VSCODE_TEST_VERSION=insiders` picks Insiders; CI runs that advisory-only in `.github/workflows/insiders.yml`.
 - `bun run test:smoke` — Build the extension, then drive it in a real VS Code window over the DevTools protocol (`tests/e2e/vscode-smoke.ts`): default-editor prompt, rendering under the webview CSP, canvas drag, undo/redo, save, exports, and dark/light/high-contrast themes. Needs a desktop session; screenshots go to `test-results/vscode-smoke/`.
 - `bun run screenshots:listing` — Build the extension, then retake the Marketplace/Open VSX screenshots in `extension/store/` in a real VS Code window (`tests/e2e/listing-screenshots.ts`, fixture `tests/e2e/fixtures/showcase.svg`). `extension/README.md` is the store page and links them from the `dev` branch on GitHub; rerun after visible UI changes.
-- `bun run build:web` — Build the web companion app (`dist/`) (`vp build`).
+- `bun run build:web` — Build the web companion app into `dist/web/` (`web.config.ts`).
 - `bun run pages:build` — Build the GitHub Pages site into `_site/`: a landing page plus one web build per branch under `b/<branch>/` (`PAGES_LOCAL=1` for local branches and the working tree).
-- `bun run icons` — Re-render the PWA's PNG icons from `public/icons/icon.svg` and `icon-maskable.svg` (`@resvg/resvg-js`).
+- `bun run icons` — Re-render the PWA's PNG icons from `src/web/public/icon.svg` and `icons/icon-maskable.svg` (`@resvg/resvg-js`).
 - `bun run build:extension` — Bundle the extension and package `dist-extension/*.vsix` (`scripts/build-extension.ts`; `--version`, `--pre-release`, `--tests`). The manifest stays at version `0.0.0`; the root `package.json` holds the version.
 - `bun run hooks:install` — Install Git `pre-commit` and `pre-push` hooks via `vp hooks enable`.
 
