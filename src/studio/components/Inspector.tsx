@@ -11,7 +11,6 @@ export type InspectorTab = "layers" | "properties" | "optimize";
 interface InspectorProps {
   tab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
-  elementCount: number;
   layers: Omit<LayersPanelProps, "tree">;
   properties: Omit<PropertiesPanelProps, "node" | "onUngroup" | "ungroupBlocked">;
   selection: SelectionActions;
@@ -33,7 +32,6 @@ const TABS = [
 export function Inspector({
   tab,
   onTabChange,
-  elementCount,
   layers,
   properties,
   optimize,
@@ -44,7 +42,7 @@ export function Inspector({
 }: InspectorProps) {
   return (
     <aside className="@container h-full w-full bg-vf-surface flex flex-col min-h-0">
-      <div className="h-10 shrink-0 px-2 border-b border-vf-border bg-vf-toolbar flex items-center justify-between gap-2">
+      <div className="h-10 shrink-0 px-2 border-b border-vf-border bg-vf-toolbar flex items-center">
         <Segmented
           tabs
           label="Inspector"
@@ -53,9 +51,6 @@ export function Inspector({
           onChange={onTabChange}
           labelClassName="hidden @[17rem]:inline"
         />
-        <span className="hidden @[22rem]:inline text-[11px] font-mono tabular-nums text-vf-muted whitespace-nowrap">
-          {elementCount} nodes
-        </span>
       </div>
 
       {tab === "layers" && <LayersPanel tree={tree} {...layers} />}

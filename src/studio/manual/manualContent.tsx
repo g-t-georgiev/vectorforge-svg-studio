@@ -505,7 +505,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           body: (
             <>
               <Ul>
-                <li>The arrows on a row move it one step back or forward.</li>
+                <li>The arrows on the selected row move it one step back or forward.</li>
                 <li>
                   <Kbd>{mod}+[</Kbd> and <Kbd>{mod}+]</Kbd> do the same on the canvas.
                 </li>
@@ -559,8 +559,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               </P>
               <P>
                 A row marked with the amber icon is hidden <em>in the file</em> (
-                <code>display="none"</code>); click the icon to show it again. Properties has a
-                “Hidden in the file” checkbox for the opposite.
+                <code>display="none"</code>); click the icon to show it again. To hide it that way,
+                check “Hidden in the file” in Properties, under Appearance.
               </P>
               <Tip>
                 Lock and hide follow their elements while you edit. In VS Code they are also

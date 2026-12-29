@@ -2308,8 +2308,8 @@ export function LiveSvgStage({
 
       {nodeEdit && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 max-w-[calc(100%-1rem)] px-2.5 py-1 rounded bg-vf-surface/90 border border-vf-border text-[11px] text-vf-muted pointer-events-none truncate">
-          Editing points · drag to move · double-click the outline to add · double-click a point to
-          toggle curve · Delete removes · Esc exits
+          Drag points to move them. Double-click the outline to add one, or a point to make it a
+          curve or a corner. Esc exits.
         </div>
       )}
 

@@ -33,6 +33,7 @@ import type { PreviewBackground, SvgMetrics } from "../../shared/types";
 import type { DrawTool } from "../canvas/drawTools";
 import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from "../canvas/LiveSvgStage";
 import { useStudioHost } from "../host";
+import { Segmented } from "./Segmented";
 
 interface SvgPreviewCanvasProps {
   svg: string;
@@ -82,13 +83,12 @@ const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Squa
 ];
 
 const TOOL_HINTS: Partial<Record<DrawTool, string>> = {
-  rect: "Drag to draw · Shift: square · Alt: from center",
-  ellipse: "Drag to draw · Shift: circle · Alt: from center",
-  line: "Drag to draw · Shift: 45° steps",
-  gradient:
-    "Click a shape · drag across it to set the gradient direction (or add one) · drag the ends, or the stops beside the line · Shift: 45° steps",
-  text: "Click to place text, or click text to edit it · Enter finishes · Esc cancels",
-  pen: "Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels",
+  rect: "Drag to draw. Hold Shift for a square, Alt to start from the center.",
+  ellipse: "Drag to draw. Hold Shift for a circle, Alt to start from the center.",
+  line: "Drag to draw. Hold Shift for 45° steps.",
+  gradient: "Drag across a shape to set or add its gradient. Drag the ends and stops to adjust it.",
+  text: "Click to place text, or click text to edit it. Enter finishes, Esc cancels.",
+  pen: "Click for corners, drag for curves. Click the first point to close, or press Enter to finish.",
 };
 
 const DEFAULT_VIEWPORT: Viewport = { zoom: 1, pan: { x: 0, y: 0 } };
@@ -254,21 +254,8 @@ export function SvgPreviewCanvas({
               ))}
             </select>
           </label>
-          <div className="hidden @xl:flex items-center rounded border border-vf-control-border bg-vf-surface p-0.5">
-            {BG_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setBg(opt.id)}
-                className={`px-2 py-0.5 text-[11px] font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  bg === opt.id
-                    ? "bg-vf-accent text-vf-accent-fg"
-                    : "text-vf-muted hover:text-vf-fg"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="hidden @xl:block">
+            <Segmented label="Canvas background" items={BG_OPTIONS} value={bg} onChange={setBg} />
           </div>
 
           <button
@@ -300,7 +287,7 @@ export function SvgPreviewCanvas({
             type="button"
             onClick={resetViewport}
             title="Scale of one document unit. Click to fit."
-            className="px-2 py-0.5 text-xs font-mono tabular-nums text-vf-fg hover:bg-vf-hover rounded cursor-pointer"
+            className="px-2 py-0.5 text-xs tabular-nums text-vf-fg hover:bg-vf-hover rounded cursor-pointer"
           >
             {Math.round(scale * 100)}%
           </button>
@@ -339,7 +326,7 @@ export function SvgPreviewCanvas({
                 value={pngScale}
                 onChange={(e) => choosePngScale(Number(e.target.value))}
                 title="PNG export scale"
-                className="h-6 pl-1 pr-0.5 text-[11px] font-mono tabular-nums rounded border border-vf-control-border bg-vf-input text-vf-fg cursor-pointer"
+                className="h-6 pl-1 pr-0.5 text-[11px] tabular-nums rounded border border-vf-control-border bg-vf-input text-vf-fg cursor-pointer"
               >
                 {PNG_EXPORT_SCALES.map((value) => (
                   <option key={value} value={value}>
@@ -365,7 +352,7 @@ export function SvgPreviewCanvas({
       {!metrics.valid && (
         <div className="shrink-0 px-3 py-1.5 bg-vf-warning/10 border-b border-vf-warning/30 text-vf-warning text-xs flex items-center gap-2">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>Showing last valid SVG frame while XML syntax error is resolved.</span>
+          <span>The code has an error, so this is the last version that worked.</span>
         </div>
       )}
 
@@ -436,7 +423,7 @@ export function SvgPreviewCanvas({
               onClick={() => setTool(id)}
               className={`p-1.5 rounded cursor-pointer transition-colors ${
                 tool === id
-                  ? "bg-vf-accent text-vf-accent-fg"
+                  ? "bg-vf-accent/15 text-vf-accent-text outline outline-(--vf-segment-outline) -outline-offset-1"
                   : "text-vf-muted hover:text-vf-fg hover:bg-vf-hover"
               }`}
             >
@@ -453,12 +440,14 @@ export function SvgPreviewCanvas({
         )}
 
         {/* Quiet corner readout */}
-        <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] font-mono tabular-nums text-vf-muted pointer-events-none flex items-center gap-2 overflow-hidden whitespace-nowrap">
+        <div className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] px-2.5 py-1 rounded bg-vf-surface/85 border border-vf-border text-[11px] tabular-nums text-vf-muted pointer-events-none flex items-center gap-4 overflow-hidden whitespace-nowrap">
           {selectedIds.length > 1 || selectedElementTag ? (
             <span className="text-vf-accent-text">
-              {selectedIds.length > 1
-                ? `${selectedIds.length} elements`
-                : `<${selectedElementTag}>`}
+              {selectedIds.length > 1 ? (
+                `${selectedIds.length} elements`
+              ) : (
+                <span className="font-mono">&lt;{selectedElementTag}&gt;</span>
+              )}
               {selectionBox &&
                 ` ${formatUnits(selectionBox.width)} × ${formatUnits(selectionBox.height)}`}
             </span>
@@ -466,17 +455,15 @@ export function SvgPreviewCanvas({
             <span>{metrics.viewBox ? `viewBox ${metrics.viewBox}` : "No viewBox"}</span>
           )}
           {pointer && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>
-                x {formatUnits(pointer.x)}, y {formatUnits(pointer.y)}
-              </span>
-            </>
+            <span>
+              x {formatUnits(pointer.x)}, y {formatUnits(pointer.y)}
+            </span>
           )}
-          <span aria-hidden="true" className="hidden @sm:inline">
-            ·
-          </span>
-          <span className="hidden @sm:inline">{metrics.elementCount} nodes</span>
+          {selectedIds.length === 0 && (
+            <span className="hidden @sm:inline">
+              {metrics.elementCount} {metrics.elementCount === 1 ? "element" : "elements"}
+            </span>
+          )}
         </div>
       </div>
     </div>
