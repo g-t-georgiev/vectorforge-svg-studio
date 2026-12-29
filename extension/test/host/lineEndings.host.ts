@@ -9,7 +9,7 @@ import { analyzeSvgMetrics } from "../../../src/shared/svgOptimizer.ts";
 import { findElementById } from "../../../src/shared/svgSource.ts";
 import { gestureChanges } from "../../../src/shared/svgTransform.ts";
 import { applyTextChanges, type TextChange } from "../../../src/shared/textChanges.ts";
-import { DocumentSync } from "../documentSync";
+import { DocumentSync } from "../../src/documentSync.ts";
 
 const EXTENSION_ID = "g-t-georgiev.vectorforge-svg-studio";
 const VIEW_TYPE = "vectorforge.svgStudio";

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "vscode"],
+    "outDir": "../../node_modules/.cache/tsc/extension-src"
+  },
+  "include": ["**/*.ts"],
+  "references": [{ "path": "../../src/shared" }]
+}

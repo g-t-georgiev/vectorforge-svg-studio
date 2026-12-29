@@ -1,7 +1,7 @@
 /**
  * Smoke test of the extension in a real VS Code window.
  *
- * Launches the downloaded VS Code (the one `test:extension` uses) with the built extension
+ * Launches the downloaded VS Code (the one `test:host` uses) with the built extension
  * and remote debugging, then drives it over the DevTools protocol (see cdp.ts): the
  * "make default editor" prompt, rendering under the real webview CSP, a canvas drag,
  * undo/redo through VS Code, typing, Copy as data URI (pasted back), save, PNG/SVG export through VS Code's save dialog,

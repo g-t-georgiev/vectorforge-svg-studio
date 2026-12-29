@@ -3,7 +3,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import type { SavedEditorFlags } from "../../src/shared/editorFlagRefs.ts";
 import { DocumentSync } from "./documentSync";
-import type { ExtensionMessage, LayoutMode, WebviewMessage } from "./shared/protocol";
+import type { ExtensionMessage, LayoutMode, WebviewMessage } from "../../src/shared/protocol.ts";
 
 /**
  * Saves an SVG copy or PNG render from the webview. Webviews cannot trigger downloads,
@@ -32,6 +32,9 @@ async function exportDerivedFile(
   await vscode.workspace.fs.writeFile(target, Buffer.from(base64, "base64"));
   void vscode.window.showInformationMessage(`Saved ${path.basename(target.fsPath)}.`);
 }
+
+/** Stamped by scripts/build-extension.ts, e.g. "1.2.0" or "1.2.0+f97b93f". */
+declare const __APP_VERSION__: string;
 
 const DEFAULT_PROMPT_KEY = "vectorforge.defaultEditorPrompt";
 
@@ -94,14 +97,18 @@ function writeEditorFlags(
 export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = "vectorforge.svgStudio";
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  private readonly context: vscode.ExtensionContext;
+
+  constructor(context: vscode.ExtensionContext) {
+    this.context = context;
+  }
 
   public async resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken,
   ): Promise<void> {
-    const webviewRoot = vscode.Uri.joinPath(this.context.extensionUri, "dist", "webview");
+    const webviewRoot = vscode.Uri.joinPath(this.context.extensionUri, "webview");
     void offerDefaultEditor(this.context);
 
     webviewPanel.webview.options = {
@@ -205,7 +212,7 @@ export class SvgStudioEditorProvider implements vscode.CustomTextEditorProvider 
     const nonce = crypto.randomBytes(16).toString("base64");
 
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app-version="${__APP_VERSION__}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

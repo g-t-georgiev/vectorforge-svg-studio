@@ -1,0 +1,12 @@
+{
+  "templateVersion": "1.1.2",
+  "publisher": "g-t-georgiev",
+  "name": "vectorforge-svg-studio",
+  "displayName": "VectorForge SVG Studio",
+  "openVsxNamespace": "g-t-georgiev",
+  "repository": "g-t-georgiev/vectorforge-svg-studio",
+  "modules": ["webview", "web", "pages"],
+  "pages": {
+    "prefix": "b"
+  }
+}

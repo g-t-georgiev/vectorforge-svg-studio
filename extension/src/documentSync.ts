@@ -29,7 +29,10 @@ export class DocumentSync {
   public version = 0;
   public lastWrittenContent: string | null = null;
 
-  constructor(private readonly document: vscode.TextDocument) {
+  private readonly document: vscode.TextDocument;
+
+  constructor(document: vscode.TextDocument) {
+    this.document = document;
     this.webviewText = document.getText();
   }
 

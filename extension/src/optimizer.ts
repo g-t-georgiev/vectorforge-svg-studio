@@ -1,5 +1,5 @@
 import { optimizeSvg } from "../../src/shared/svgOptimizer.ts";
-import type { OptimizationSettings } from "./shared/protocol";
+import type { OptimizationSettings } from "../../src/shared/protocol.ts";
 
 export interface OptimizeResult {
   optimizedSvg: string;

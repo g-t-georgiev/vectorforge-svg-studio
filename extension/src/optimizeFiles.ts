@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { diffText } from "../../src/shared/textChanges.ts";
 import { optimizeSvgSource } from "./optimizer";
-import type { OptimizationSettings } from "./shared/protocol";
+import type { OptimizationSettings } from "../../src/shared/protocol.ts";
 
 /** The passes both optimize commands run; the precision comes from the user's settings. */
 export function optimizationSettings(): OptimizationSettings {

@@ -1,5 +1,5 @@
-import type { SavedEditorFlags } from "../../../src/shared/editorFlagRefs.ts";
-import type { TextChange } from "../../../src/shared/textChanges.ts";
+import type { SavedEditorFlags } from "./editorFlagRefs.ts";
+import type { TextChange } from "./textChanges.ts";
 
 export type LayoutMode = "split" | "code" | "preview" | "diff";
 
