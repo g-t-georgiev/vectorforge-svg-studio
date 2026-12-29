@@ -1,4 +1,7 @@
 # Oxfmt (vp fmt) expects LF; keep LF in working copies on every OS.
 * text=auto eol=lf
 *.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
 *.vsix binary

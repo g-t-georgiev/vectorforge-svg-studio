@@ -1,27 +1,26 @@
 // Source files shown in the "Extension Source" browser, bundled at build time.
 import vscodeTestRaw from "../../extension/.vscode-test.mjs?raw";
-import vscodeIgnoreRaw from "../../extension/.vscodeignore?raw";
 import packageJsonRaw from "../../extension/package.json?raw";
 import readmeRaw from "../../extension/README.md?raw";
 import extensionTsRaw from "../../extension/src/extension.ts?raw";
 import documentSyncTsRaw from "../../extension/src/documentSync.ts?raw";
 import optimizerTsRaw from "../../extension/src/optimizer.ts?raw";
-import protocolTsRaw from "../../extension/src/shared/protocol.ts?raw";
+import protocolTsRaw from "../shared/protocol.ts?raw";
 import providerTsRaw from "../../extension/src/svgEditorProvider.ts?raw";
-import extensionTestTsRaw from "../../extension/src/test/extension.test.ts?raw";
-import webviewAppRaw from "../../extension/src/webview/App.tsx?raw";
-import webviewCssRaw from "../../extension/src/webview/index.css?raw";
-import webviewMainRaw from "../../extension/src/webview/main.tsx?raw";
-import tsconfigRaw from "../../extension/tsconfig.json?raw";
+import extensionTestTsRaw from "../../extension/test/host/extension.host.ts?raw";
+import webviewAppRaw from "../../extension/webview/App.tsx?raw";
+import webviewCssRaw from "../../extension/webview/index.css?raw";
+import webviewMainRaw from "../../extension/webview/main.tsx?raw";
+import tsconfigRaw from "../../extension/src/tsconfig.json?raw";
 import studioHostRaw from "../studio/host.ts?raw";
 import studioShellRaw from "../studio/StudioShell.tsx?raw";
 import studioThemeRaw from "../studio/theme.css?raw";
 import studioVscodeThemeRaw from "../studio/themes/vscode.css?raw";
-import svgOptimizerRaw from "./svgOptimizer.ts?raw";
-import textChangesRaw from "./textChanges.ts?raw";
-import svgPreviewRaw from "./svgPreview.ts?raw";
-import typesRaw from "./types.ts?raw";
-import type { ExtensionFileEntry } from "./types";
+import svgOptimizerRaw from "../shared/svgOptimizer.ts?raw";
+import textChangesRaw from "../shared/textChanges.ts?raw";
+import svgPreviewRaw from "../shared/svgPreview.ts?raw";
+import typesRaw from "../shared/types.ts?raw";
+import type { ExtensionFileEntry } from "../shared/types.ts";
 
 export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
   {
@@ -71,7 +70,7 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     content: optimizerTsRaw,
   },
   {
-    path: "src/shared/protocol.ts",
+    path: "../src/shared/protocol.ts",
     language: "typescript",
     category: "extension-host",
     summary: "Typed discriminated unions for Extension Host <-> Webview messages.",
@@ -135,7 +134,7 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     content: studioVscodeThemeRaw,
   },
   {
-    path: "src/webview/App.tsx",
+    path: "webview/App.tsx",
     language: "tsx",
     category: "webview",
     summary:
@@ -143,32 +142,25 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     content: webviewAppRaw,
   },
   {
-    path: "src/webview/main.tsx",
+    path: "webview/main.tsx",
     language: "tsx",
     category: "webview",
     summary: "React 19 webview entry point.",
     content: webviewMainRaw,
   },
   {
-    path: "src/webview/index.css",
+    path: "webview/index.css",
     language: "css",
     category: "webview",
     summary: "Tailwind CSS v4 entry: shared studio tokens plus the VS Code theme mapping.",
     content: webviewCssRaw,
   },
   {
-    path: "tsconfig.json",
+    path: "src/tsconfig.json",
     language: "json",
     category: "build",
-    summary: "Strict TypeScript configuration for extension host and webview sources.",
+    summary: "TypeScript configuration of the extension host sources.",
     content: tsconfigRaw,
-  },
-  {
-    path: ".vscodeignore",
-    language: "text",
-    category: "build",
-    summary: "Excludes sources and tests from the packaged .vsix.",
-    content: vscodeIgnoreRaw,
   },
   {
     path: ".vscode-test.mjs",
@@ -178,7 +170,7 @@ export const CLIENT_EXTENSION_FILES: ExtensionFileEntry[] = [
     content: vscodeTestRaw,
   },
   {
-    path: "src/test/extension.test.ts",
+    path: "test/host/extension.host.ts",
     language: "typescript",
     category: "tests",
     summary: "Mocha suite executed inside the Extension Development Host.",

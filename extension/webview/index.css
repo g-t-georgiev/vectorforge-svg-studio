@@ -1,9 +1,9 @@
 @import "tailwindcss";
-@import "../../../src/studio/theme.css";
-@import "../../../src/studio/themes/vscode.css";
+@import "../../src/studio/theme.css";
+@import "../../src/studio/themes/vscode.css";
 
 /* The webview is built from extension/, so point Tailwind at the shared studio sources too. */
-@source '../../../src/studio';
+@source '../../src/studio';
 
 :root {
   color-scheme: light dark;

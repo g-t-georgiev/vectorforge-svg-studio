@@ -1,9 +1,14 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import { appVersion } from "./scripts/appVersion.ts";
+import { appVersion } from "./scripts/versions.ts";
 import { serviceWorker } from "./scripts/vite/serviceWorker.ts";
+
+const pkg = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8")) as {
+  version: string;
+};
 
 export default defineConfig(() => {
   return {
@@ -12,7 +17,7 @@ export default defineConfig(() => {
     base: "./",
     plugins: [react(), tailwindcss(), serviceWorker()],
     define: {
-      __VF_VERSION__: JSON.stringify(appVersion(import.meta.dirname)),
+      __APP_VERSION__: JSON.stringify(appVersion(pkg.version, import.meta.dirname)),
     },
     resolve: {
       alias: {
@@ -42,19 +47,17 @@ export default defineConfig(() => {
         typeAware: true,
         typeCheck: true,
       },
-      ignorePatterns: [
-        "dist/**",
-        "dist-extension/**",
-        "node_modules/**",
-        "extension/dist/**",
-        "extension/src/test/**",
-      ],
+      ignorePatterns: ["dist/**", "dist-extension/**", "node_modules/**"],
     },
     staged: {
       "*.{ts,tsx,js,mjs,json,css,md}": "vp check --fix",
     },
     test: {
-      include: ["tests/integration/**/*.test.ts", "scripts/**/*.test.ts"],
+      include: [
+        "tests/integration/**/*.test.ts",
+        "scripts/**/*.test.ts",
+        "extension/src/**/*.test.ts",
+      ],
       environment: "node",
     },
   };

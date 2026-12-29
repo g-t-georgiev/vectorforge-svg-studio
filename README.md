@@ -83,7 +83,7 @@ The web app is a Progressive Web App: in Chrome or Edge, use the **Install app**
 - **works offline**: `scripts/vite/serviceWorker.ts` generates `sw.js` at build time, precaching the app shell (HTML, hashed JS/CSS, manifest, icons). Page loads go to the network first, so you always get the latest deploy when online, and fall back to the cached app when offline. Google Fonts are cached as they load.
 - **opens `.svg` files**: the manifest registers a file handler, so "Open with → VectorForge SVG Studio" in your file manager opens the file in a new tab (Chromium-based browsers).
 
-Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes and the extension's `extension/icon.png`.
+Every GitHub Pages branch build is its own installable app (the manifest and worker are scoped to the build's folder). The service worker only runs in production builds, not with `bun run dev`. Icons live in `public/icons/`; after changing `icon.svg` or `icon-maskable.svg`, run `bun run icons` to re-render the PNG sizes and the extension's `extension/store/icon.png`.
 
 ## Branch previews on GitHub Pages
 
@@ -101,7 +101,6 @@ Preview locally: `PAGES_LOCAL=1 bun run pages:build` builds your local branches 
 
 ```bash
 bun run build:web
-# or: bun run build
 ```
 
 Run the production build locally (binds `0.0.0.0` unless `HOST` is set):
@@ -128,26 +127,24 @@ bun run build:extension
 
 This:
 
-1. Bundles `extension/src/extension.ts` into `dist-extension/unpacked/dist/extension.js` (CommonJS, `vscode` external) via `vite-plus/pack`.
-2. Bundles the React + Tailwind webview into `dist-extension/unpacked/dist/webview/` via Vite+.
-3. Stages `extension/package.json`, `extension/README.md` (the Marketplace page) and `.vscodeignore`, then packages `dist-extension/vectorforge-svg-studio-1.0.0.vsix` with Microsoft's `@vscode/vsce` (the same code path as `vsce package --no-dependencies`).
-4. Bundles the extension host tests into `dist-extension/test/` (not included in the `.vsix`).
-
-The repository's MIT `LICENSE` is copied into the package as well.
+1. Bundles `extension/src/extension.ts` into `dist-extension/unpacked/dist/extension.cjs` (CommonJS, `vscode` external) via `vite-plus/pack`.
+2. Builds the React + Tailwind webview (`extension/webview.config.ts`) into `dist-extension/unpacked/webview/`.
+3. Writes `extension/package.json` with the version from the root `package.json` (the source manifest stays at `0.0.0`), copies `extension/README.md` (the store page), the changelog and the icon, then packages `dist-extension/vectorforge-svg-studio-<version>.vsix` with Microsoft's `@vscode/vsce` (the same code path as `vsce package --no-dependencies`).
+   The repository's MIT `LICENSE` is copied into the package as well. `scripts/build-extension.ts` describes the options: `--version`, `--pre-release`, `--out` and `--tests` (also bundle the host tests).
 
 ### 2. Install locally
 
 **CLI:**
 
 ```bash
-code --install-extension dist-extension/vectorforge-svg-studio-1.0.0.vsix
+code --install-extension dist-extension/vectorforge-svg-studio-1.5.0.vsix
 ```
 
 **VS Code UI:** Extensions view (`Ctrl+Shift+X` / `Cmd+Shift+X`) → `...` (**Views and More Actions**) → **Install from VSIX...** → select the `.vsix`.
 
 ### 3. Debug
 
-Open the repository root in VS Code and press `F5` (**Run VectorForge Extension**). The launch configuration builds the extension first, then starts an Extension Development Host with `dist-extension/unpacked` loaded and the test fixtures folder open.
+Open the repository root in VS Code and press `F5` (**Run Extension**). The launch configuration builds the extension first, then starts an Extension Development Host with `dist-extension/unpacked` loaded and the test fixtures folder open.
 
 ### 4. Publish
 
@@ -156,12 +153,12 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 Two branches live forever: `dev` (the default branch, for development and testing) and `main` (releases and publishing). Feature branches start from `dev` and go back into it; `dev` goes into `main` when a release is due.
 
 1. Squash-merge feature pull requests into `dev` with [Conventional Commit](https://www.conventionalcommits.org/) titles; the pull request title becomes the commit message. Merge `dev` into `main` with a **merge commit** (title `chore: merge dev into main`), so release-please sees each feature's commit. `feat:` makes a minor release, `fix:` and `perf:` a patch release, and `!` or `BREAKING CHANGE:` a major release. `docs:`, `refactor:`, `test:`, `ci:`, `chore:` and `style:` don't make a release.
-2. release-please keeps a **"chore: release x.y.z"** pull request open. It updates `extension/package.json` and `extension/CHANGELOG.md` with everything merged since the last release. `main` requires the **CI result** check, but release-please opens and updates the pull request with the workflow token, so GitHub holds its CI run until someone with write access approves it. The Release workflow says so in a comment on the pull request (one comment, kept up to date) with a link to the held run: open it, or the pull request's **Checks** tab, and click **Approve workflows to run**, then merge once **CI result** has passed. If there is no run to approve, close and reopen the pull request to start CI by hand.
-3. Merging that pull request tags `vX.Y.Z`, creates the GitHub Release and attaches the `.vsix`.
+2. release-please keeps a **"chore(release): vX.Y.Z"** pull request open. It updates the version in the root `package.json` and `extension/CHANGELOG.md` with everything merged since the last release. `main` requires the **CI result** check, but release-please opens and updates the pull request with the workflow token, so GitHub holds its CI run until someone with write access approves it. The Release workflow says so in a comment on the pull request (one comment, kept up to date) with a link to the held run: open it, or the pull request's **Checks** tab, and click **Approve workflows to run**, then merge once **CI result** has passed. If there is no run to approve, close and reopen the pull request to start CI by hand.
+3. Merging that pull request (with a merge commit; `main` allows no other) tags `vX.Y.Z`, creates the GitHub Release and attaches the `.vsix`.
 4. When the repository variables `PUBLISH_MARKETPLACE` and `PUBLISH_OPENVSX` are `true`, the same run publishes to the [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage) and to [Open VSX](https://open-vsx.org) with trusted publishing (GitHub OIDC). No access token is stored.
-5. After every push to `main`, the workflow merges `main` back into `dev` (usually a fast-forward), so `dev` carries the release commit too.
+5. After every push to `main`, the workflow brings `dev` up to date with it (usually a fast-forward), so `dev` carries the release commit too. `dev` takes only pull requests, so the job pushes with the `sync-dev` deploy key (secret `SYNC_DEV_KEY`), which may bypass the rulesets. When `main` does not merge cleanly the job fails and asks for a pull request from `main` into `dev`.
 
-**Pre-releases:** with the repository variable `PUBLISH_PRERELEASE=true`, every `feat:`, `fix:`, `perf:` or `revert:` merged into `dev` is published to VS Code's pre-release channel in the stores switched on above, as `<major>.<minor>.<1000 + run number>` of the last release (for example `1.4.1013`), but only once CI's **CI result** check has passed on that commit: the job waits for it (up to 40 minutes), fails when CI fails, and skips publishing when CI was cancelled or a newer commit reached `dev` first (that commit gets its own run). That gives the extension page's **Install** button its dropdown (**Install Pre-Release Version**, **Install Specific Version…**). Run the Release workflow on `dev` by hand to publish one for any other change; CI must have run on that commit. Builds with `VF_PRE_RELEASE=1` are packaged as pre-releases. As for releases, one job packages the pre-release and separate jobs publish it: only the publish jobs hold the OIDC token, and they run no project code (no checkout, no install), just the store CLIs on the packaged `.vsix`.
+**Pre-releases:** every `feat:`, `fix:`, `perf:` or `revert:` merged into `dev` is packaged as a pre-release and, with the repository variable `PUBLISH_PRERELEASE=true`, published to VS Code's pre-release channel in the stores switched on above, as `<major>.<minor>.<1000 + run number>` of the last release (for example `1.4.1013`), but only once CI's **CI result** check has passed on that commit: the job waits for it (up to 40 minutes), fails when CI fails, and skips publishing when CI was cancelled or a newer commit reached `dev` first (that commit gets its own run). That gives the extension page's **Install** button its dropdown (**Install Pre-Release Version**, **Install Specific Version…**). Run the Release workflow on `dev` by hand to publish one for any other change; CI must have run on that commit. `bun run build:extension --pre-release` packages one locally. As for releases, one job packages the pre-release and separate jobs publish it: only the publish jobs hold the OIDC token, and they run no project code (no checkout, no install), just the store CLIs on the packaged `.vsix`.
 
 The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-georgiev`, display name **VectorForge**).
 
@@ -178,37 +175,36 @@ The extension's ID is `g-t-georgiev.vectorforge-svg-studio` (publisher `g-t-geor
 
 ## Quality Checks, Tests & Git Hooks
 
-| Command                           | Tooling                                      | Purpose                                                                                            |
-| --------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `bun run typecheck`               | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                                |
-| `bun run lint`                    | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                                           |
-| `bun run fmt`                     | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                                       |
-| `bun run fmt:check`               | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                                          |
-| `bun run check`                   | Vite+ (`vp check`)                           | Combined format + lint + type-aware check                                                          |
-| `bun run test:integration`        | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks                |
-| `bun run test:extension`          | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the Mocha suite inside a downloaded VS Code                          |
-| `bun run test:extension:insiders` | `@vscode/test-cli` + `@vscode/test-electron` | Same suite against VS Code Insiders (`--code-version insiders`)                                    |
-| `bun run test:smoke`              | DevTools protocol (`tests/e2e/`)             | Drives the built extension in a real VS Code window: edits, undo/redo, save, exports, three themes |
-| `bun run hooks:status`            | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                                              |
+| Command                    | Tooling                                      | Purpose                                                                                            |
+| -------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bun run typecheck`        | TypeScript (`tsc --noEmit`, strict)          | Web app, extension host/webview and extension tests                                                |
+| `bun run lint`             | Vite+ Oxlint (`vp lint`)                     | AST + type-aware linting                                                                           |
+| `bun run fmt`              | Vite+ Oxfmt (`vp fmt`)                       | Auto-format repository files                                                                       |
+| `bun run fmt:check`        | Vite+ Oxfmt (`vp fmt --check`)               | Verify formatting without modifying files                                                          |
+| `bun run check`            | Vite+ (`vp check`), `tsc`                    | Format, lint and types together                                                                    |
+| `bun run test:integration` | Vite+ Vitest (`vp test`)                     | Optimizer, preview/highlighter security, HTTP API and extension manifest/CSP checks                |
+| `bun run test:host`        | `@vscode/test-cli` + `@vscode/test-electron` | Builds the extension and runs the host tests (`extension/test/host/`) in a downloaded VS Code      |
+| `bun run test:smoke`       | DevTools protocol (`tests/e2e/`)             | Drives the built extension in a real VS Code window: edits, undo/redo, save, exports, three themes |
+| `bun run hooks:status`     | Vite+ (`vp hooks status`)                    | Inspect active Git hook configuration                                                              |
 
-`bun run test:extension` downloads a VS Code build into `.vscode-test/` on first run (git-ignored) and briefly opens a VS Code window; `test:extension:insiders` does the same with Insiders, which it downloads again whenever a newer Insiders build is out.
+`bun run test:host` downloads VS Code into `.vscode-test/` on first run (git-ignored) and briefly opens a window. `VSCODE_TEST_VERSION=insiders` runs it against Insiders.
 
 ### Continuous Integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main` and `dev`:
 
-- **changes**: decides whether anything besides documentation changed. Docs-only means Markdown files (except `extension/README.md` and `extension/CHANGELOG.md`, which ship in the `.vsix`), `docs/`, `LICENSE`, `.claude/` and `.agents/`; everything else, workflow files included, is code.
-- **docs**: for docs-only changes only, `fmt:check` (Oxfmt formats Markdown too) and the integration test that keeps the `.claude/` and `.agents/` skill copies identical
-- **checks**: `typecheck`, `lint`, `fmt:check`, `test:integration`, `build:web` (skipped for docs-only changes)
-- **extension**: `test:extension` under `xvfb-run` (packages the `.vsix` and runs the VS Code host tests), then uploads the `.vsix` as a build artifact (skipped for docs-only changes)
-- **ci-ok** (shown as **CI result**): always runs and fails only when a job above failed or was cancelled; a skipped job counts as passed. Mark this one check as required in a branch ruleset, not `docs`, `checks` or `extension`, one of which is always skipped.
+- **changes**: decides whether anything besides documentation changed (`.github/scripts/detect-changes.sh`). Docs-only means Markdown outside `extension/` and `src/`, `docs/`, `LICENSE`, `.claude/` and `.agents/`; everything else, workflow files included, is code.
+- **docs**: for docs-only changes only, the format check and the test that keeps `.claude/skills/` a copy of `.agents/skills/`.
+- **verify**: `check`, the unit and integration tests, and `build:web` (skipped for docs-only changes).
+- **extension**: `test:host` under `xvfb-run`, then uploads the `.vsix` as a build artifact (skipped for docs-only changes).
+- **ci-ok** (shown as **CI result**): always runs and fails only when a job above failed or was cancelled; a skipped job counts as passed. This is the one check to require in a ruleset.
 
-`.github/workflows/insiders.yml` runs `test:extension:insiders` under `xvfb-run` every Monday, on demand (`workflow_dispatch`) and on pushes to `dev`, as an early warning for changes coming in VS Code. It never runs on pull requests and its job is `continue-on-error`, so it cannot block a merge; check its runs in the Actions tab.
+`.github/workflows/insiders.yml` runs `test:host` against VS Code Insiders every Monday, on demand and on pushes to `dev`, as an early warning. It never runs on pull requests, and a failing test only leaves a warning on the run, so it cannot block a merge. Dependabot opens one grouped pull request a week for the workflows' actions.
 
 ### Automated Hooks
 
 - **`.vite-hooks/pre-commit`**: Runs `vp staged` (`vp check --fix` on staged files).
-- **`.vite-hooks/pre-push`**: Blocks pushes if `typecheck`, `fmt:check`, `lint`, or `test:integration` fails.
+- **`.vite-hooks/pre-push`**: Blocks pushes when `bun run check` or a test fails.
 
 `.gitattributes` forces LF line endings in every working copy (`* text=auto eol=lf`), which overrides Git's `core.autocrlf` on Windows. Only files checked out before `.gitattributes` existed can still have CRLF; `git ls-files --eol` lists them as `w/crlf`, and checking them out again (or a fresh clone) fixes them.
 

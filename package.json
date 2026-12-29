@@ -6,23 +6,21 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "bun run scripts/build.ts --mode=web",
-    "build:web": "bun run scripts/build.ts --mode=web",
-    "build:extension": "bun run scripts/build.ts --mode=extension",
+    "build:web": "vp build",
+    "build:extension": "bun scripts/build-extension.ts",
     "pages:build": "bun run scripts/pages/build-site.ts",
     "icons": "bun run scripts/render-icons.ts",
     "start": "tsx server.ts",
     "preview": "vp preview",
     "clean": "rm -rf dist dist-extension .vscode-test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p extension/tsconfig.json && tsc --noEmit -p extension/tsconfig.test.json",
+    "typecheck": "tsc -b extension/webview extension/test && tsc --noEmit",
     "lint": "vp lint",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
-    "check": "vp check",
+    "check": "vp check && bun run typecheck",
     "test": "vp test",
     "test:integration": "vp test",
-    "test:extension": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs",
-    "test:extension:insiders": "bun run build:extension && vscode-test --config extension/.vscode-test.mjs --code-version insiders",
+    "test:host": "bun run build:extension --tests && vscode-test --config extension/.vscode-test.mjs",
     "test:smoke": "bun run build:extension && tsx tests/e2e/vscode-smoke.ts",
     "screenshots:listing": "bun run build:extension && tsx tests/e2e/listing-screenshots.ts",
     "skills:sync": "bun scripts/skills.ts",
@@ -44,8 +42,7 @@
     "lucide-react": "^0.546.0",
     "path-bool": "^1.0.4",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "react-dom": "^19.0.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -62,7 +59,11 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
   },
   "packageManager": "bun@1.4.5"
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { downloadBlob } from "../shared/download";
+import { downloadBlob } from "./download.ts";
 
 /** A file derived from the document (an SVG copy or a PNG render) that the user saves. */
 export interface ExportRequest {

@@ -3,7 +3,7 @@
  * real VS Code window with the built extension: canvas editing, Layers, Properties and the
  * optimizer, on tests/e2e/fixtures/showcase.svg.
  *
- * Run: bun run screenshots:listing   (builds the extension first; writes extension/media/)
+ * Run: bun run screenshots:listing   (builds the extension first; writes extension/store/)
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -20,7 +20,7 @@ import {
   type Studio,
 } from "./vscodeHarness";
 
-const OUT = process.env.LISTING_OUT ?? path.join(ROOT, "extension", "media");
+const OUT = process.env.LISTING_OUT ?? path.join(ROOT, "extension", "store");
 const FIXTURE = path.join(ROOT, "tests", "e2e", "fixtures", "showcase.svg");
 
 /** Clicks the first studio button whose text is `label`. */

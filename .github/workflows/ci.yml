@@ -1,15 +1,18 @@
-# Docs-only changes skip the expensive jobs: `changes` decides whether a pull request
-# or push touches anything besides documentation; `checks` and `extension` run only
-# when it does, and the light `docs` job only when it does not. `ci-ok` always runs and fails only when a job it needs failed or was
-# cancelled (a skipped job is fine), so it is the one check to mark as required in
-# branch protection or a ruleset; the other jobs may be skipped and must not be required.
-#
-# workflow_dispatch runs everything on the chosen branch, for running CI by hand. Its checks
-# are not counted for a pull request, even on the same commit: release-please's "chore:
-# release x.y.z" PR gets its "CI result" check from the pull_request run, which GitHub holds
-# until someone approves it (see release.yml).
 name: CI
 
+# A work branch is checked by its pull request; a push runs only on dev and main (what the PRs
+# merge into), so a branch with an open PR is not checked twice.
+#
+# One required check: `changes` decides whether a pull request or push touches anything besides
+# documentation; `verify` and `extension` run only when it does, the light `docs` job only when it
+# does not. `ci-ok` ("CI result") always runs and fails only when a job it needs failed or was
+# cancelled (a skipped job is fine), so it is the one check a ruleset requires; the other jobs
+# may be skipped and must not be required. The name "CI result" is also what
+# .github/scripts/wait-for-ci.sh waits for. VS Code Insiders runs in insiders.yml, never here.
+#
+# workflow_dispatch runs everything on the chosen branch, for running CI by hand. Its checks are
+# not counted for a pull request, even on the same commit: release-please's release PR gets its
+# "CI result" check from the pull_request run, which GitHub holds until someone approves it.
 on:
   pull_request:
   push:
@@ -19,8 +22,8 @@ on:
 permissions:
   contents: read
 
-# A pull request's runs group by refs/pull/<n>/merge, push and dispatched runs by the
-# branch, so a run by hand on a PR's branch never cancels the PR's own run.
+# A pull request's runs group by refs/pull/<n>/merge, push and dispatched runs by the branch, so
+# a run by hand on a PR's branch never cancels the PR's own run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -37,54 +40,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Docs-only: Markdown files (except extension/README.md and extension/CHANGELOG.md,
-      # which ship in the .vsix and are checked by packaging), docs/, LICENSE, .claude/
-      # and .agents/. Anything else, including workflow edits, counts as code. A dispatched
-      # run (no diff range), a push without a usable `before` commit (a new branch, or a
-      # force push that dropped it) and an empty diff count as code too.
+      # The rule (what counts as docs-only) is in the script.
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          range=""
-          if [ "$EVENT" = workflow_dispatch ]; then
-            : # Run everything.
-          elif [ "$EVENT" = pull_request ]; then
-            range="$PR_BASE...$PR_HEAD"
-          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ] \
-            && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
-            range="$PUSH_BEFORE..$GITHUB_SHA"
-          fi
-          files=""
-          if [ -n "$range" ]; then
-            files=$(git diff --name-only --no-renames "$range")
-          fi
-          code=false
-          if [ -z "$files" ]; then
-            code=true
-          fi
-          while IFS= read -r file; do
-            case "$file" in
-              "") ;;
-              extension/README.md | extension/CHANGELOG.md) code=true ;;
-              *.md | docs/* | LICENSE | .claude/* | .agents/*) ;;
-              *) code=true ;;
-            esac
-          done <<< "$files"
-          echo "Range: ${range:-none}"
-          printf 'Changed files:\n%s\n' "${files:-(none)}"
-          echo "code=$code"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/detect-changes.sh
 
-  # Docs-only changes still get the checks that read documentation: Oxfmt formats
-  # Markdown and .claude/ JSON, and an integration test keeps the .claude/ and .agents/
-  # copies of the extension skill identical. Code changes run both in `checks`.
+  # Docs-only changes still get the checks that read documentation: the formatter (Markdown and
+  # JSON) and the test that keeps the .claude/skills mirror equal to .agents/skills (skills are
+  # docs-only changes that can drift). Code changes run both in `verify`.
   docs:
-    name: Docs format + skill mirror
+    name: Docs format and skill mirror
     needs: changes
     if: needs.changes.outputs.code == 'false'
     runs-on: ubuntu-latest
@@ -92,20 +61,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Vite+ needs Node >= 22.18.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
+      # Reads the Bun version from "packageManager" in package.json.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
-      - run: bun run fmt:check
-      - run: bun run test:integration tests/integration/extensionBuild.integration.test.ts
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-  checks:
-    name: Typecheck, lint, format, tests, web build
+      - name: Format
+        run: bunx vp fmt --check
+
+      - name: Skill mirror
+        run: bunx vp test run scripts/skills.test.ts
+
+  verify:
+    name: Check, test and build
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -113,25 +89,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Vite+ tooling needs Node >= 22.18
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      # Reads the Bun version from "packageManager" in package.json
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run fmt:check
-      - run: bun run test:integration
-      - run: bun run build:web
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
+      - name: Format, lint and type-check
+        run: bun run check
+
+      - name: Unit tests
+        run: bunx vp test run
+
+      # Only repos with the web module have a build:web script.
+      - name: Build the web app
+        run: bun run --if-present build:web
+
+  # The .vsix is built once, here, in the job that tests it.
   extension:
-    name: Extension package + VS Code host tests
+    name: Package and host tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -147,23 +128,104 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - run: bun install --frozen-lockfile
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-      # Builds and packages the .vsix, then runs the Mocha suite inside a downloaded
+      # Packages the extension and bundles its host tests, then runs them inside a downloaded
       # VS Code. Linux runners have no display, so VS Code runs under a virtual X server.
-      - run: xvfb-run -a bun run test:extension
+      - name: Package and run the host tests
+        run: xvfb-run -a bun run test:host
 
-      - uses: actions/upload-artifact@v7
+      # With the github-updates module the stores get another build than the one tested above
+      # (scripts/distribution.ts tells them apart): package it too, so a broken hook shows up
+      # here rather than at release time.
+      - name: Package the marketplace build
+        if: hashFiles('scripts/distribution.ts') != ''
+        run: bun run build:extension --marketplace --out dist-extension/marketplace
+
+      - name: Upload the extension
+        uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: dist-extension/*.vsix
+          path: dist-extension/**/*.vsix
           if-no-files-found: error
-          # Artifacts are only kept for debugging failed runs.
+          # Artifacts are only for debugging failed runs; keep them briefly to save Actions storage.
           retention-days: 2
 
+  # Only in the template's own repository: `bun run init` for each module choice, then the same
+  # checks as above on the result, so every copy a new project can start from is known to work.
+  # Running init a second time must change nothing.
+  init:
+    name: Init (${{ matrix.modules }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.repository == 'g-t-georgiev/vscode-extension-template'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: [none, webview, web, "webview,web,pages,tauri,github-updates"]
+    env:
+      MODULES: ${{ matrix.modules }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Initialise
+        run: bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+
+      - name: The lockfile still matches
+        run: bun install --frozen-lockfile
+
+      - name: Format, lint and type-check
+        run: bun run check
+
+      - name: Unit tests
+        run: bunx vp test run
+
+      - name: Package and run the host tests
+        run: xvfb-run -a bun run test:host
+
+      - name: Build the web app
+        run: bun run --if-present build:web
+
+      # The Pages site from the working tree: on a new local branch (the checkout is detached),
+      # which is the only local branch, so the landing page lists just its build.
+      - name: Build the Pages site
+        if: contains(matrix.modules, 'pages')
+        run: |
+          git switch -c ci-site
+          PAGES_LOCAL=1 PAGES_CACHE=0 bun run pages:build
+          test -f _site/index.html
+          test -f _site/branch/ci-site/sw.js
+
+      - name: Initialise again (changes nothing)
+        run: |
+          git add -A
+          before=$(git diff --cached | sha256sum)
+          bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+          git add -A
+          after=$(git diff --cached | sha256sum)
+          if [ "$before" != "$after" ]; then
+            echo "::error::Running init a second time changed files."
+            git diff --cached --stat
+            exit 1
+          fi
+
+  # The one check to require. Skipped jobs (the docs-only or code path) count as passed.
   ci-ok:
     name: CI result
-    needs: [changes, docs, checks, extension]
+    needs: [changes, docs, verify, extension, init]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

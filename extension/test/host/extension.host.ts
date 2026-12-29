@@ -7,7 +7,7 @@ const VIEW_TYPE = "vectorforge.svgStudio";
 
 function fixtureUri(): vscode.Uri {
   const folder = vscode.workspace.workspaceFolders?.[0];
-  assert.ok(folder, "tests must run with src/test/fixtures as the workspace folder");
+  assert.ok(folder, "tests must run with extension/test/fixtures as the workspace folder");
   return vscode.Uri.file(path.join(folder.uri.fsPath, "sample.svg"));
 }
 

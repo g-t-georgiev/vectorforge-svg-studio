@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileCode2 } from "lucide-react";
-import { applyTextChanges, type TextChange } from "../../../src/shared/textChanges.ts";
-import { DEFAULT_OPTIMIZATION_OPTIONS } from "../../../src/shared/types.ts";
-import type { SavedEditorFlags } from "../../../src/shared/editorFlagRefs.ts";
-import { StudioHostContext, type StudioHost } from "../../../src/studio/host.ts";
-import { StudioShell, type StudioUiState } from "../../../src/studio/StudioShell.tsx";
-import type { ExtensionMessage, WebviewMessage } from "../shared/protocol";
+import { applyTextChanges, type TextChange } from "../../src/shared/textChanges.ts";
+import { DEFAULT_OPTIMIZATION_OPTIONS } from "../../src/shared/types.ts";
+import type { SavedEditorFlags } from "../../src/shared/editorFlagRefs.ts";
+import { StudioHostContext, type StudioHost } from "../../src/studio/host.ts";
+import { StudioShell, type StudioUiState } from "../../src/studio/StudioShell.tsx";
+import type { ExtensionMessage, WebviewMessage } from "../../src/shared/protocol.ts";
 
 interface PersistedState {
   ui?: StudioUiState;

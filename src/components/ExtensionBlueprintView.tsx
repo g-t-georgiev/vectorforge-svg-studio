@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, FileCode2 } from "lucide-react";
-import { CLIENT_EXTENSION_FILES } from "../shared/extensionClientFiles";
+import { CLIENT_EXTENSION_FILES } from "./extensionClientFiles.ts";
 import type { ExtensionFileEntry } from "../shared/types";
 
 const CATEGORY_LABELS: Record<ExtensionFileEntry["category"], string> = {

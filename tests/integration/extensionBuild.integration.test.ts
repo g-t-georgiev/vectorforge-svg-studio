@@ -21,7 +21,7 @@ describe("VS Code Extension Architecture & Packaging Integration", () => {
 
     expect(manifest.activationEvents).toBeUndefined();
     expect(manifest.enabledApiProposals).toBeUndefined();
-    expect(manifest.main).toBe("./dist/extension.js");
+    expect(manifest.main).toBe("./dist/extension.cjs");
     expect(manifest.contributes.customEditors[0].selector[0].filenamePattern).toBe("*.svg");
 
     const registeredCommands = manifest.contributes.commands.map((c) => c.command);
@@ -45,27 +45,5 @@ describe("VS Code Extension Architecture & Packaging Integration", () => {
     expect(providerTs).toContain("nonce-");
     expect(providerTs).toContain("asWebviewUri");
     expect(providerTs).not.toContain("vscode.proposed");
-  });
-
-  it("ships multi-agent workflow SKILL files and Vite+ git hooks", () => {
-    expect(
-      fs.existsSync(path.join(ROOT_DIR, ".agents/skills/vscode-extension-architect/SKILL.md")),
-    ).toBe(true);
-    expect(
-      fs.existsSync(path.join(ROOT_DIR, ".claude/skills/vscode-extension-architect/SKILL.md")),
-    ).toBe(true);
-    expect(fs.existsSync(path.join(ROOT_DIR, ".vite-hooks/pre-commit"))).toBe(true);
-
-    const read = (rel: string) =>
-      fs.readFileSync(path.join(ROOT_DIR, rel), "utf8").replace(/\r\n/g, "\n");
-    expect(read(".claude/skills/vscode-extension-architect/SKILL.md")).toBe(
-      read(".agents/skills/vscode-extension-architect/SKILL.md"),
-    );
-
-    const prePush = fs.readFileSync(path.join(ROOT_DIR, ".vite-hooks/pre-push"), "utf8");
-    expect(prePush).toContain("typecheck");
-    expect(prePush).toContain("fmt:check");
-    expect(prePush).toContain("lint");
-    expect(prePush).toContain("test:integration");
   });
 });

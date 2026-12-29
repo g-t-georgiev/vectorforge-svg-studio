@@ -19,5 +19,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "dist-extension", "extension/src/test"]
+  "exclude": ["dist", "dist-extension", "extension"]
 }

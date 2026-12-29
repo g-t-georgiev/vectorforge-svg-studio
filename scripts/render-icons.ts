@@ -8,7 +8,7 @@ import { Resvg } from "@resvg/resvg-js";
 
 const DIR = path.resolve(process.cwd(), "public", "icons");
 
-const EXTENSION_ICON = path.resolve(process.cwd(), "extension", "icon.png");
+const EXTENSION_ICON = path.resolve(process.cwd(), "extension", "store", "icon.png");
 
 const outputs: Array<{ source: string; file: string; size: number }> = [
   // The Marketplace, Open VSX and VS Code's Extensions view show this one (128px minimum).

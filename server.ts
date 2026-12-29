@@ -3,7 +3,7 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createServer as createViteServer } from "vite";
+import { createServer as createViteServer } from "vite-plus";
 import { createApiApp } from "./src/server/apiRouter.ts";
 
 const __filename = fileURLToPath(import.meta.url);

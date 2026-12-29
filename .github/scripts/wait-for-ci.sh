@@ -9,7 +9,7 @@
 #   still running at timeout
 #
 # Read-only; needs a token with checks:read, actions:read and contents:read (GH_TOKEN).
-# Try it locally: SHA=<commit> BRANCH=dev .github/scripts/wait-for-ci.sh
+# Try it locally: SHA=<commit> BRANCH=dev bash .github/scripts/wait-for-ci.sh
 set -euo pipefail
 
 REPO=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
@@ -26,7 +26,8 @@ CI_URL="https://github.com/$REPO/actions/workflows/ci.yml"
 start=$(date +%s)
 minutes_waited() { echo $((($(date +%s) - start) / 60)); }
 
-# A failed API call reads as "nothing yet" and is retried at the next poll.
+# A failed API call reads as "nothing yet" and is retried at the next poll. gh prints an
+# error's response body to stdout, so the output is kept only when the call succeeded.
 api() {
   local out
   if out=$(gh api "$@" 2>/dev/null); then
@@ -61,15 +62,16 @@ fail() {
 
 echo "Waiting for \"$CHECK_NAME\" on $SHA ($CI_URL)"
 while true; do
+  check_status="" check_conclusion="" run_status="" run_conclusion=""
   read -r check_status check_conclusion <<<"$(latest_check)" || true
   read -r run_status run_conclusion <<<"$(latest_run)" || true
 
   # ci-ok runs even when its run is cancelled (and then fails), so a cancelled run wins.
-  if [ "${run_status:-}" = completed ] && [ "$run_conclusion" = cancelled ]; then
+  if [ "$run_status" = completed ] && [ "$run_conclusion" = cancelled ]; then
     skip "CI was cancelled on $SHA (usually because a newer commit superseded it)."
   fi
 
-  if [ "${check_status:-}" = completed ]; then
+  if [ "$check_status" = completed ]; then
     case "$check_conclusion" in
       success)
         echo "CI passed on $SHA."
@@ -80,18 +82,19 @@ while true; do
         skip "\"$CHECK_NAME\" on $SHA ended as $check_conclusion."
         ;;
       *)
-        # A re-run of failed jobs keeps the old check until ci-ok runs again.
-        if [ "${run_status:-}" = completed ]; then
+        # A re-run of failed jobs keeps the old check until ci-ok runs again; the run is
+        # then in progress again, so keep waiting.
+        if [ "$run_status" = completed ]; then
           fail "CI failed on $SHA (\"$CHECK_NAME\": $check_conclusion). Fix it with a new commit, or re-run CI and then this workflow: $CI_URL"
         fi
         ;;
     esac
-  elif [ -z "${check_status:-}" ]; then
-    if [ "${run_status:-}" = completed ]; then
+  elif [ -z "$check_status" ]; then
+    if [ "$run_status" = completed ]; then
       fail "CI finished on $SHA ($run_conclusion) without a \"$CHECK_NAME\" check. See $CI_URL"
     fi
-    if [ -z "${run_status:-}" ] && [ "$(minutes_waited)" -ge "$GRACE_MINUTES" ]; then
-      fail "CI never ran on $SHA, so it cannot be published. CI runs on pushes to dev and main and on pull requests: push a commit to dev (or merge a PR into it) and let that publish, or run this workflow again on a dev commit that CI ran on."
+    if [ -z "$run_status" ] && [ "$(minutes_waited)" -ge "$GRACE_MINUTES" ]; then
+      fail "CI never ran on $SHA, so it cannot be published. CI runs on pushes to dev and main and on pull requests: merge a PR into dev and let that publish, or run this workflow again on a dev commit that CI ran on."
     fi
   fi
 
@@ -104,6 +107,6 @@ while true; do
     fail "CI did not finish on $SHA within $TIMEOUT_MINUTES minutes (check: ${check_status:-none}, run: ${run_status:-none}). Run this workflow again once it has passed: $CI_URL"
   fi
 
-  echo "  $(minutes_waited) min: check ${check_status:-not yet} ${check_conclusion:-}, run ${run_status:-not yet}"
+  echo "  $(minutes_waited) min: check ${check_status:-not yet} ${check_conclusion}, run ${run_status:-not yet}"
   sleep "$INTERVAL_SECONDS"
 done

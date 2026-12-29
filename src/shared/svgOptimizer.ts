@@ -122,11 +122,15 @@ function createLineColResolver(input: string): (index: number) => { line: number
   };
 }
 
+/** Size of `str` in UTF-8. Counted here: this code has neither TextEncoder nor Buffer types. */
 export function utf8Bytes(str: string): number {
-  if (typeof TextEncoder !== "undefined") {
-    return new TextEncoder().encode(str).length;
+  let bytes = 0;
+  // By code point, so a surrogate pair is one 4-byte character; a lone half encodes as U+FFFD.
+  for (const char of str) {
+    const code = char.codePointAt(0)!;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
   }
-  return Buffer.byteLength(str, "utf8");
+  return bytes;
 }
 
 /**
