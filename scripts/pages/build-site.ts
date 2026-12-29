@@ -22,21 +22,21 @@
  *              PAGES_LOCAL=1 to preview locally: lists local branches and builds the
  *              checked-out branch from the working tree, uncommitted changes included.
  */
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROOT = process.cwd();
-const SITE = path.resolve(ROOT, process.env.SITE_DIR ?? '_site');
-const WORK = path.resolve(ROOT, '.pages-work');
+const SITE = path.resolve(ROOT, process.env.SITE_DIR ?? "_site");
+const WORK = path.resolve(ROOT, ".pages-work");
 const MAX_BRANCHES = Number(process.env.MAX_BRANCHES ?? 30);
 const REPOSITORY = process.env.GITHUB_REPOSITORY ?? repositoryFromRemote();
-const LOCAL = process.env.PAGES_LOCAL === '1';
+const LOCAL = process.env.PAGES_LOCAL === "1";
 const CACHE =
-  process.env.PAGES_CACHE === '0'
+  process.env.PAGES_CACHE === "0"
     ? null
-    : path.resolve(ROOT, process.env.PAGES_CACHE_DIR ?? '.pages-cache');
+    : path.resolve(ROOT, process.env.PAGES_CACHE_DIR ?? ".pages-cache");
 
 interface Branch {
   name: string;
@@ -46,10 +46,10 @@ interface Branch {
   author: string;
   subject: string;
   isDefault: boolean;
-  status: 'ok' | 'failed';
+  status: "ok" | "failed";
   error?: string;
   /** How the build got onto the site this run. */
-  source?: 'built' | 'cached';
+  source?: "built" | "cached";
 }
 
 /**
@@ -76,7 +76,7 @@ export function cacheKey(sha: string, tags: readonly string[], bun: string): Cac
 
 /** Whether a stored build (its build.json, or null when missing or unreadable) matches. */
 export function isCacheHit(stored: unknown, wanted: CacheKey): boolean {
-  if (!stored || typeof stored !== 'object') return false;
+  if (!stored || typeof stored !== "object") return false;
   const s = stored as Partial<CacheKey>;
   return (
     s.format === wanted.format &&
@@ -110,12 +110,12 @@ export function staleCacheEntries(
 }
 
 function git(...args: string[]): string {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
 }
 
 function repositoryFromRemote(): string | null {
   try {
-    const url = git('remote', 'get-url', 'origin');
+    const url = git("remote", "get-url", "origin");
     const match = /github\.com[:/](.+?)(?:\.git)?$/.exec(url);
     return match ? match[1] : null;
   } catch {
@@ -125,13 +125,13 @@ function repositoryFromRemote(): string | null {
 
 /** A path segment for the branch: `feat/x` -> `feat-x`. */
 export function branchSlug(name: string): string {
-  return name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'branch';
+  return name.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "branch";
 }
 
 /** The long-lived branches, listed first in this order, with the role shown on their card. */
 export const LONG_LIVED_BRANCHES: Readonly<Record<string, string>> = {
-  main: 'release',
-  dev: 'development',
+  main: "release",
+  dev: "development",
 };
 
 function branchRank(name: string): number {
@@ -140,21 +140,21 @@ function branchRank(name: string): number {
 }
 
 /** The site is deployed from main, the release branch; its build must succeed. */
-const RELEASE_BRANCH = 'main';
+const RELEASE_BRANCH = "main";
 
 function listBranches(): Branch[] {
-  const sep = '\u001f';
+  const sep = "\u001f";
   const out = git(
-    'for-each-ref',
+    "for-each-ref",
     `--format=%(refname:short)${sep}%(objectname)${sep}%(committerdate:iso-strict)${sep}%(authorname)${sep}%(subject)`,
-    LOCAL ? 'refs/heads' : 'refs/remotes/origin',
+    LOCAL ? "refs/heads" : "refs/remotes/origin",
   );
   const branches = out
-    .split('\n')
+    .split("\n")
     .filter(Boolean)
     .map((line) => {
       const [ref, sha, date, author, subject] = line.split(sep);
-      const name = ref.replace(/^origin\//, '');
+      const name = ref.replace(/^origin\//, "");
       return {
         name,
         slug: branchSlug(name),
@@ -163,11 +163,11 @@ function listBranches(): Branch[] {
         author,
         subject,
         isDefault: name === RELEASE_BRANCH,
-        status: 'failed' as const,
+        status: "failed" as const,
       };
     })
     // `origin/HEAD` is an alias of the default branch, not a branch of its own.
-    .filter((b) => b.name !== 'HEAD' && b.name !== 'origin');
+    .filter((b) => b.name !== "HEAD" && b.name !== "origin");
   branches.sort((a, b) =>
     a.isDefault !== b.isDefault
       ? a.isDefault
@@ -179,24 +179,24 @@ function listBranches(): Branch[] {
 }
 
 function run(cmd: string, args: string[], cwd: string) {
-  execFileSync(cmd, args, { cwd, stdio: 'pipe', encoding: 'utf8', env: process.env });
+  execFileSync(cmd, args, { cwd, stdio: "pipe", encoding: "utf8", env: process.env });
 }
 
 function currentBranch(): string | null {
   try {
-    return git('symbolic-ref', '--short', 'HEAD');
+    return git("symbolic-ref", "--short", "HEAD");
   } catch {
     return null;
   }
 }
 
 function tagsAt(sha: string): string[] {
-  return git('tag', '--points-at', sha).split('\n').filter(Boolean);
+  return git("tag", "--points-at", sha).split("\n").filter(Boolean);
 }
 
 function readJson(file: string): unknown {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {
     return null;
   }
@@ -206,9 +206,9 @@ function readJson(file: string): unknown {
 function reuseCached(branch: Branch, key: CacheKey): boolean {
   if (!CACHE) return false;
   const entry = path.join(CACHE, branch.sha);
-  if (!isCacheHit(readJson(path.join(entry, 'build.json')), key)) return false;
-  if (!fs.existsSync(path.join(entry, 'site', 'index.html'))) return false;
-  fs.cpSync(path.join(entry, 'site'), path.join(SITE, 'b', branch.slug), { recursive: true });
+  if (!isCacheHit(readJson(path.join(entry, "build.json")), key)) return false;
+  if (!fs.existsSync(path.join(entry, "site", "index.html"))) return false;
+  fs.cpSync(path.join(entry, "site"), path.join(SITE, "b", branch.slug), { recursive: true });
   return true;
 }
 
@@ -219,8 +219,8 @@ function storeCached(branch: Branch, key: CacheKey, dist: string) {
   const tmp = path.join(CACHE, `.tmp-${branch.sha}-${process.pid}`);
   try {
     fs.rmSync(tmp, { recursive: true, force: true });
-    fs.cpSync(dist, path.join(tmp, 'site'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'build.json'), JSON.stringify(key, null, 2));
+    fs.cpSync(dist, path.join(tmp, "site"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "build.json"), JSON.stringify(key, null, 2));
     fs.rmSync(entry, { recursive: true, force: true });
     fs.renameSync(tmp, entry);
   } catch (error) {
@@ -234,7 +234,7 @@ function pruneCache(branches: Branch[]) {
   if (!CACHE || !fs.existsSync(CACHE)) return;
   const stale = staleCacheEntries(
     fs.readdirSync(CACHE),
-    branches.filter((b) => b.status === 'ok' && b.source).map((b) => b.sha),
+    branches.filter((b) => b.status === "ok" && b.source).map((b) => b.sha),
   );
   for (const entry of stale) fs.rmSync(path.join(CACHE, entry), { recursive: true, force: true });
   if (stale.length) console.log(`Pruned ${stale.length} cached build(s).`);
@@ -245,38 +245,38 @@ function buildBranch(branch: Branch): Branch {
   const inPlace = LOCAL && branch.name === currentBranch();
   const cached = usesCache({ inPlace, cacheEnabled: CACHE !== null });
   const key = cached
-    ? cacheKey(branch.sha, tagsAt(branch.sha), process.versions.bun ?? 'unknown')
+    ? cacheKey(branch.sha, tagsAt(branch.sha), process.versions.bun ?? "unknown")
     : null;
   if (key && reuseCached(branch, key)) {
     console.log(`  reused ${branch.name} (${branch.sha.slice(0, 7)})`);
-    return { ...branch, status: 'ok', source: 'cached' };
+    return { ...branch, status: "ok", source: "cached" };
   }
   const dir = inPlace ? ROOT : path.join(WORK, branch.slug);
   if (!inPlace) fs.rmSync(dir, { recursive: true, force: true });
   try {
     if (!inPlace) {
-      git('worktree', 'add', '--force', '--detach', dir, branch.sha);
-      run('bun', ['install', '--frozen-lockfile'], dir);
+      git("worktree", "add", "--force", "--detach", dir, branch.sha);
+      run("bun", ["install", "--frozen-lockfile"], dir);
     }
-    run('bun', ['run', 'build:web'], dir);
-    const dist = path.join(dir, 'dist');
-    if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/index.html');
-    fs.cpSync(dist, path.join(SITE, 'b', branch.slug), { recursive: true });
+    run("bun", ["run", "build:web"], dir);
+    const dist = path.join(dir, "dist");
+    if (!fs.existsSync(path.join(dist, "index.html"))) throw new Error("no dist/index.html");
+    fs.cpSync(dist, path.join(SITE, "b", branch.slug), { recursive: true });
     // Only a build that succeeded reaches this point, so a failure is never cached.
     if (key) storeCached(branch, key, dist);
     console.log(
-      `  built ${branch.name} (${branch.sha.slice(0, 7)})${inPlace ? ' from the working tree' : ''}`,
+      `  built ${branch.name} (${branch.sha.slice(0, 7)})${inPlace ? " from the working tree" : ""}`,
     );
-    return { ...branch, status: 'ok', source: 'built' };
+    return { ...branch, status: "ok", source: "built" };
   } catch (error) {
     const err = error as { stderr?: string; message: string };
-    const detail = (err.stderr || err.message).trim().split('\n').slice(-5).join('\n');
+    const detail = (err.stderr || err.message).trim().split("\n").slice(-5).join("\n");
     console.log(`  FAILED ${branch.name}\n${detail}`);
-    return { ...branch, status: 'failed', error: detail };
+    return { ...branch, status: "failed", error: detail };
   } finally {
     if (!inPlace) {
       try {
-        git('worktree', 'remove', '--force', dir);
+        git("worktree", "remove", "--force", dir);
       } catch {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -286,11 +286,11 @@ function buildBranch(branch: Branch): Branch {
 
 function escapeHtml(text: string): string {
   return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export function renderLanding(
@@ -303,32 +303,32 @@ export function renderLanding(
     .map((b) => {
       const name = escapeHtml(b.name);
       const title =
-        b.status === 'ok'
+        b.status === "ok"
           ? `<a class="branch" href="b/${encodeURIComponent(b.slug)}/">${name}</a>`
           : `<span class="branch">${name}</span>`;
       const role = Object.hasOwn(LONG_LIVED_BRANCHES, b.name) ? LONG_LIVED_BRANCHES[b.name] : null;
       const badges = [
-        role ? `<span class="badge">${escapeHtml(role)}</span>` : '',
-        b.status === 'failed'
-          ? `<span class="badge failed" title="${escapeHtml(b.error ?? '')}">build failed</span>`
-          : '',
-      ].join('');
+        role ? `<span class="badge">${escapeHtml(role)}</span>` : "",
+        b.status === "failed"
+          ? `<span class="badge failed" title="${escapeHtml(b.error ?? "")}">build failed</span>`
+          : "",
+      ].join("");
       const shortSha = escapeHtml(b.sha.slice(0, 7));
       const sha = repoUrl
         ? `<a class="sha" href="${repoUrl}/commit/${encodeURIComponent(b.sha)}">${shortSha}</a>`
         : `<span class="sha">${shortSha}</span>`;
       const open =
-        b.status === 'ok'
+        b.status === "ok"
           ? `<a class="open" href="b/${encodeURIComponent(b.slug)}/" aria-label="Open ${name}">Open app →</a>`
-          : '';
+          : "";
       return `
-      <li class="card${b.status === 'failed' ? ' is-failed' : ''}">
+      <li class="card${b.status === "failed" ? " is-failed" : ""}">
         <div class="head">${title}${badges}${open}</div>
         <p class="subject">${escapeHtml(b.subject)}</p>
         <p class="meta">${sha}<span aria-hidden="true">·</span><span>${escapeHtml(b.author)}</span><span aria-hidden="true">·</span><time datetime="${escapeHtml(b.date)}" title="${escapeHtml(b.date)}">${escapeHtml(b.date)}</time></p>
       </li>`;
     })
-    .join('');
+    .join("");
 
   return `<!doctype html>
 <html lang="en">
@@ -379,13 +379,13 @@ export function renderLanding(
     <header>
       <h1>VectorForge SVG Studio</h1>
       <p>Live builds of the web app, one per active branch. Open a branch to try that version in your browser.${
-        repoUrl ? ` Source: <a href="${repoUrl}">${escapeHtml(repository!)}</a>.` : ''
+        repoUrl ? ` Source: <a href="${repoUrl}">${escapeHtml(repository!)}</a>.` : ""
       }</p>
     </header>
     <ul aria-label="Branches">${rows}
     </ul>
     <footer>Built <time datetime="${builtAt}" title="${builtAt}">${builtAt}</time> · ${branches.length} branch${
-      branches.length === 1 ? '' : 'es'
+      branches.length === 1 ? "" : "es"
     }</footer>
   </main>
   <script>
@@ -415,29 +415,29 @@ async function main() {
   fs.rmSync(WORK, { recursive: true, force: true });
   pruneCache(built);
   try {
-    git('worktree', 'prune');
+    git("worktree", "prune");
   } catch {
     // Nothing to prune.
   }
 
   const builtAt = new Date().toISOString();
-  fs.writeFileSync(path.join(SITE, 'index.html'), renderLanding(built, REPOSITORY, builtAt));
+  fs.writeFileSync(path.join(SITE, "index.html"), renderLanding(built, REPOSITORY, builtAt));
   // The landing page's favicon: the web app's own icon.
-  fs.copyFileSync(path.join(ROOT, 'public', 'icons', 'icon.svg'), path.join(SITE, 'icon.svg'));
+  fs.copyFileSync(path.join(ROOT, "public", "icons", "icon.svg"), path.join(SITE, "icon.svg"));
   fs.writeFileSync(
-    path.join(SITE, 'branches.json'),
+    path.join(SITE, "branches.json"),
     JSON.stringify({ builtAt, repository: REPOSITORY, branches: built }, null, 2),
   );
   // No .nojekyll: Pages serves the uploaded artifact as it is (Jekyll only runs when a
   // site is published from a branch), and upload-pages-artifact leaves out dotfiles.
 
-  const failed = built.filter((b) => b.status === 'failed');
-  const reused = built.filter((b) => b.source === 'cached');
+  const failed = built.filter((b) => b.status === "failed");
+  const reused = built.filter((b) => b.source === "cached");
   console.log(
     `Done: ${built.length - failed.length - reused.length} built, ${reused.length} reused, ${failed.length} failed.`,
   );
   // The default branch must build; other branches may fail without blocking the site.
-  if (built.some((b) => b.isDefault && b.status === 'failed')) process.exit(1);
+  if (built.some((b) => b.isDefault && b.status === "failed")) process.exit(1);
 }
 
 // Run when executed directly (tests import the helpers above).

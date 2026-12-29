@@ -1,6 +1,6 @@
 // @vscode/vsce ships no type declarations. This covers the subset of its programmatic
 // API (out/api.js) used by scripts/build.ts.
-declare module '@vscode/vsce' {
+declare module "@vscode/vsce" {
   export interface CreateVSIXOptions {
     /** Directory containing the extension's package.json. */
     cwd?: string;

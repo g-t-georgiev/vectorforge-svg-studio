@@ -1,18 +1,18 @@
-import { Layers, SlidersHorizontal, SquarePen } from 'lucide-react';
-import type { SvgElementNode } from '../../shared/types';
-import { LayersPanel, type LayersPanelProps } from './LayersPanel';
-import { OptimizePanel, type OptimizePanelProps } from './OptimizePanel';
-import { PropertiesPanel, type PropertiesPanelProps } from './PropertiesPanel';
-import { SelectionPanel, type SelectionActions } from './SelectionPanel';
+import { Layers, SlidersHorizontal, SquarePen } from "lucide-react";
+import type { SvgElementNode } from "../../shared/types";
+import { LayersPanel, type LayersPanelProps } from "./LayersPanel";
+import { OptimizePanel, type OptimizePanelProps } from "./OptimizePanel";
+import { PropertiesPanel, type PropertiesPanelProps } from "./PropertiesPanel";
+import { SelectionPanel, type SelectionActions } from "./SelectionPanel";
 
-export type InspectorTab = 'layers' | 'properties' | 'optimize';
+export type InspectorTab = "layers" | "properties" | "optimize";
 
 interface InspectorProps {
   tab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
   elementCount: number;
-  layers: Omit<LayersPanelProps, 'tree'>;
-  properties: Omit<PropertiesPanelProps, 'node' | 'onUngroup' | 'ungroupBlocked'>;
+  layers: Omit<LayersPanelProps, "tree">;
+  properties: Omit<PropertiesPanelProps, "node" | "onUngroup" | "ungroupBlocked">;
   selection: SelectionActions;
   optimize: OptimizePanelProps;
   tree: SvgElementNode | null;
@@ -23,9 +23,9 @@ interface InspectorProps {
 }
 
 const TABS = [
-  { id: 'layers', label: 'Layers', icon: Layers },
-  { id: 'properties', label: 'Properties', icon: SquarePen },
-  { id: 'optimize', label: 'Optimize', icon: SlidersHorizontal },
+  { id: "layers", label: "Layers", icon: Layers },
+  { id: "properties", label: "Properties", icon: SquarePen },
+  { id: "optimize", label: "Optimize", icon: SlidersHorizontal },
 ] as const;
 
 /** The side panel: Layers (element tree), Properties (selected element), Optimize. */
@@ -59,8 +59,8 @@ export function Inspector({
               onClick={() => onTabChange(id)}
               className={`inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-sm transition-colors cursor-pointer whitespace-nowrap ${
                 tab === id
-                  ? 'bg-vf-segment-active text-vf-fg shadow-xs'
-                  : 'text-vf-muted hover:text-vf-fg'
+                  ? "bg-vf-segment-active text-vf-fg shadow-xs"
+                  : "text-vf-muted hover:text-vf-fg"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -73,19 +73,19 @@ export function Inspector({
         </span>
       </div>
 
-      {tab === 'layers' && <LayersPanel tree={tree} {...layers} />}
-      {tab === 'properties' &&
+      {tab === "layers" && <LayersPanel tree={tree} {...layers} />}
+      {tab === "properties" &&
         (selectedNodes.length > 1 ? (
           <SelectionPanel nodes={selectedNodes} {...selection} />
         ) : (
           <PropertiesPanel
             node={selected}
             {...properties}
-            onUngroup={selected?.tag === 'g' ? selection.onUngroup : undefined}
-            ungroupBlocked={selected?.tag === 'g' ? selection.ungroupBlocker(selected) : null}
+            onUngroup={selected?.tag === "g" ? selection.onUngroup : undefined}
+            ungroupBlocked={selected?.tag === "g" ? selection.ungroupBlocker(selected) : null}
           />
         ))}
-      {tab === 'optimize' && <OptimizePanel {...optimize} />}
+      {tab === "optimize" && <OptimizePanel {...optimize} />}
     </aside>
   );
 }

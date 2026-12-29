@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { findElementById } from '../shared/svgSource';
-import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { findElementById } from "../shared/svgSource";
+import { applyTextChanges, diffText, mapOffset, type TextChange } from "../shared/textChanges";
 import {
   restoreFlags,
   saveFlags,
   type EditorFlags,
   type SavedEditorFlags,
-} from '../shared/editorFlagRefs';
-import type { SvgElementNode } from '../shared/types';
+} from "../shared/editorFlagRefs";
+import type { SvgElementNode } from "../shared/types";
 
 export type { EditorFlags, SavedEditorFlags };
 
@@ -56,7 +56,7 @@ export function useEditorFlags(
   }, []);
 
   /** The last refs reported (or restored), to report only real changes. */
-  const savedJsonRef = useRef('');
+  const savedJsonRef = useRef("");
   /** Reports the pending change now; set while one waits. */
   const flushRef = useRef<(() => void) | null>(null);
 
@@ -172,7 +172,7 @@ export function hasFlagInChain(ids: ReadonlySet<string>, id: string | null): boo
   let current: string | null = id;
   while (current) {
     if (ids.has(current)) return true;
-    const dot = current.lastIndexOf('.');
+    const dot = current.lastIndexOf(".");
     current = dot === -1 ? null : current.slice(0, dot);
   }
   return false;

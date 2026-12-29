@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileCode2 } from 'lucide-react';
-import { applyTextChanges, type TextChange } from '../../../src/shared/textChanges.ts';
-import { DEFAULT_OPTIMIZATION_OPTIONS } from '../../../src/shared/types.ts';
-import type { SavedEditorFlags } from '../../../src/shared/editorFlagRefs.ts';
-import { StudioHostContext, type StudioHost } from '../../../src/studio/host.ts';
-import { StudioShell, type StudioUiState } from '../../../src/studio/StudioShell.tsx';
-import type { ExtensionMessage, WebviewMessage } from '../shared/protocol';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileCode2 } from "lucide-react";
+import { applyTextChanges, type TextChange } from "../../../src/shared/textChanges.ts";
+import { DEFAULT_OPTIMIZATION_OPTIONS } from "../../../src/shared/types.ts";
+import type { SavedEditorFlags } from "../../../src/shared/editorFlagRefs.ts";
+import { StudioHostContext, type StudioHost } from "../../../src/studio/host.ts";
+import { StudioShell, type StudioUiState } from "../../../src/studio/StudioShell.tsx";
+import type { ExtensionMessage, WebviewMessage } from "../shared/protocol";
 
 interface PersistedState {
   ui?: StudioUiState;
@@ -21,7 +21,7 @@ const vscode = acquireVsCodeApi();
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = '';
+  let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
@@ -30,9 +30,9 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 const vscodeStudioHost: StudioHost = {
-  kind: 'vscode',
+  kind: "vscode",
   exportFile: async ({ data, suggestedName }) => {
-    vscode.postMessage({ type: 'file:export', suggestedName, base64: await blobToBase64(data) });
+    vscode.postMessage({ type: "file:export", suggestedName, base64: await blobToBase64(data) });
   },
 };
 
@@ -45,7 +45,7 @@ interface OpenDocument {
 
 export function App() {
   const [doc, setDoc] = useState<OpenDocument | null>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   /** Sync version of the text we hold; sent with every edit (see protocol.ts). */
   const versionRef = useRef(0);
 
@@ -53,7 +53,7 @@ export function App() {
     const onMessage = (event: MessageEvent<ExtensionMessage>) => {
       const msg = event.data;
       switch (msg.type) {
-        case 'document:init': {
+        case "document:init": {
           // UI state saved by this webview wins over the configured defaults.
           const saved = vscode.getState()?.ui;
           setDoc({
@@ -69,16 +69,16 @@ export function App() {
           setText(msg.content);
           break;
         }
-        case 'document:externalChange':
+        case "document:externalChange":
           versionRef.current = msg.version;
           setText(msg.content);
           break;
       }
     };
 
-    window.addEventListener('message', onMessage);
-    vscode.postMessage({ type: 'webview:ready' });
-    return () => window.removeEventListener('message', onMessage);
+    window.addEventListener("message", onMessage);
+    vscode.postMessage({ type: "webview:ready" });
+    return () => window.removeEventListener("message", onMessage);
   }, []);
 
   // The TextDocument is the source of truth: every change (typing, Format XML, applying
@@ -87,7 +87,7 @@ export function App() {
   const handleEdit = useCallback((changes: readonly TextChange[]) => {
     setText((prev) => applyTextChanges(prev, changes));
     vscode.postMessage({
-      type: 'document:edit',
+      type: "document:edit",
       changes: [...changes],
       baseVersion: versionRef.current,
     });
@@ -98,7 +98,7 @@ export function App() {
   }, []);
 
   const handleEditorFlagsChange = useCallback((flags: SavedEditorFlags) => {
-    vscode.postMessage({ type: 'editorFlags:save', flags });
+    vscode.postMessage({ type: "editorFlags:save", flags });
   }, []);
 
   if (!doc) {
@@ -126,7 +126,7 @@ export function App() {
           toolbarEnd={
             <button
               type="button"
-              onClick={() => vscode.postMessage({ type: 'editor:openNativeText' })}
+              onClick={() => vscode.postMessage({ type: "editor:openNativeText" })}
               title="Open in the VS Code text editor"
               className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium rounded border border-vf-control-border bg-vf-input text-vf-fg hover:bg-vf-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >

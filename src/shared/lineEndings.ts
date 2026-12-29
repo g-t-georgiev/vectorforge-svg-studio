@@ -1,4 +1,4 @@
-import type { TextChange } from './textChanges';
+import type { TextChange } from "./textChanges";
 
 /**
  * The studio works on text whose line breaks are all `\n`: CodeMirror normalizes every
@@ -11,7 +11,7 @@ export interface LineEndingView {
   /** The source with every line break (`\r\n`, `\r`, `\n`) as `\n`. */
   text: string;
   /** The source's most common line break, used for line breaks the studio inserts. */
-  eol: '\n' | '\r\n' | '\r';
+  eol: "\n" | "\r\n" | "\r";
   /**
    * Changes against `text` as changes against the source: offsets move past the `\r` of
    * each `\r\n` before them, and inserted line breaks become `eol`. Line breaks the
@@ -23,31 +23,31 @@ export interface LineEndingView {
 const LINE_BREAK = /\r\n?|\n/g;
 
 export function lineEndingView(source: string): LineEndingView {
-  if (!source.includes('\r')) {
-    return { text: source, eol: '\n', toSource: (changes) => [...changes] };
+  if (!source.includes("\r")) {
+    return { text: source, eol: "\n", toSource: (changes) => [...changes] };
   }
 
   // Positions in `text` of the `\n` that stands for a two-character `\r\n`, ascending.
   const crlfAt: number[] = [];
-  const counts = { '\n': 0, '\r\n': 0, '\r': 0 };
-  let text = '';
+  const counts = { "\n": 0, "\r\n": 0, "\r": 0 };
+  let text = "";
   let cursor = 0;
   for (const match of source.matchAll(LINE_BREAK)) {
     const lineBreak = match[0] as keyof typeof counts;
     counts[lineBreak]++;
     text += source.slice(cursor, match.index);
-    if (lineBreak === '\r\n') crlfAt.push(text.length);
-    text += '\n';
+    if (lineBreak === "\r\n") crlfAt.push(text.length);
+    text += "\n";
     cursor = match.index + lineBreak.length;
   }
   text += source.slice(cursor);
 
   const eol =
-    counts['\r\n'] >= counts['\n'] && counts['\r\n'] >= counts['\r']
-      ? '\r\n'
-      : counts['\n'] >= counts['\r']
-        ? '\n'
-        : '\r';
+    counts["\r\n"] >= counts["\n"] && counts["\r\n"] >= counts["\r"]
+      ? "\r\n"
+      : counts["\n"] >= counts["\r"]
+        ? "\n"
+        : "\r";
 
   /** Number of `\r\n` breaks that start before `offset` in `text`. */
   const crlfBefore = (offset: number): number => {

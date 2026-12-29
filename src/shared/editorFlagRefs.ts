@@ -8,7 +8,7 @@
  * same opening tag; the same `id` (and tag); a unique identical opening tag; the same path
  * and tag. A flag whose element cannot be found is dropped.
  */
-import type { SvgElementNode } from './types.ts';
+import type { SvgElementNode } from "./types.ts";
 
 export interface EditorFlags {
   locked: boolean;
@@ -41,7 +41,7 @@ function fingerprint(value: string): string {
     hash ^= value.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 const openTag = (node: SvgElementNode, text: string) =>
@@ -112,7 +112,7 @@ export function restoreFlags(
     return free.length === 1 ? free[0] : null;
   };
   for (const ref of saved.refs) {
-    if (!ref || typeof ref.offset !== 'number' || (!ref.locked && !ref.hidden)) continue;
+    if (!ref || typeof ref.offset !== "number" || (!ref.locked && !ref.hidden)) continue;
     const atOffset = byOffset.get(ref.offset);
     const atPath = byPath.get(ref.path);
     const node =

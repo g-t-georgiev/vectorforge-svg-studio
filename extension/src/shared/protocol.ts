@@ -1,7 +1,7 @@
-import type { SavedEditorFlags } from '../../../src/shared/editorFlagRefs.ts';
-import type { TextChange } from '../../../src/shared/textChanges.ts';
+import type { SavedEditorFlags } from "../../../src/shared/editorFlagRefs.ts";
+import type { TextChange } from "../../../src/shared/textChanges.ts";
 
-export type LayoutMode = 'split' | 'code' | 'preview' | 'diff';
+export type LayoutMode = "split" | "code" | "preview" | "diff";
 
 /** Settings for the optimize commands (`optimizeActiveSvg`, `optimizeSvgFiles`; extension host side). */
 export interface OptimizationSettings {
@@ -15,7 +15,7 @@ export interface OptimizationSettings {
 
 export type ExtensionMessage =
   | {
-      type: 'document:init';
+      type: "document:init";
       uri: string;
       fileName: string;
       content: string;
@@ -28,7 +28,7 @@ export type ExtensionMessage =
     }
   | {
       /** The TextDocument changed outside the webview (undo, git, another editor). */
-      type: 'document:externalChange';
+      type: "document:externalChange";
       content: string;
       /** Increases with every externalChange; the webview echoes it in later edits. */
       version: number;
@@ -39,26 +39,26 @@ export type ExtensionMessage =
  * an optimization is an ordinary `document:edit`.
  */
 export type WebviewMessage =
-  | { type: 'webview:ready' }
+  | { type: "webview:ready" }
   | {
       /**
        * Range edits against the text the webview had at `baseVersion`. Edits made before
        * the webview received a newer externalChange are dropped instead of being applied
        * at offsets that no longer match.
        */
-      type: 'document:edit';
+      type: "document:edit";
       changes: TextChange[];
       baseVersion: number;
     }
-  | { type: 'editor:openNativeText' }
+  | { type: "editor:openNativeText" }
   | {
       /** Keep these lock and canvas-only hide flags for the document (never in the file). */
-      type: 'editorFlags:save';
+      type: "editorFlags:save";
       flags: SavedEditorFlags;
     }
   | {
       /** Save a derived file (SVG copy or PNG render); bytes are base64-encoded. */
-      type: 'file:export';
+      type: "file:export";
       suggestedName: string;
       base64: string;
     };

@@ -1,11 +1,11 @@
-import type { SampleSvgItem } from './types.ts';
+import type { SampleSvgItem } from "./types.ts";
 
 export const SAMPLE_SVGS: SampleSvgItem[] = [
   {
-    id: 'vectorforge-emblem',
-    name: 'Isometric Vector Crest',
-    filename: 'vector-crest.svg',
-    category: 'Brand Mark',
+    id: "vectorforge-emblem",
+    name: "Isometric Vector Crest",
+    filename: "vector-crest.svg",
+    category: "Brand Mark",
     svg: `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Created with Inkscape 1.3 - Demo metadata included for optimizer testing -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" width="240" height="240" viewBox="0 0 240 240" fill="none">
@@ -36,10 +36,10 @@ export const SAMPLE_SVGS: SampleSvgItem[] = [
 </svg>`,
   },
   {
-    id: 'telemetry-gauge',
-    name: 'Precision Telemetry Dial',
-    filename: 'telemetry-dial.svg',
-    category: 'UI Component',
+    id: "telemetry-gauge",
+    name: "Precision Telemetry Dial",
+    filename: "telemetry-dial.svg",
+    category: "UI Component",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="200" viewBox="0 0 280 200" fill="none">
   <!-- Background bezel -->
   <rect x="12" y="12" width="256" height="176" rx="16" fill="#0F172A" stroke="#334155" stroke-width="2" />
@@ -58,10 +58,10 @@ export const SAMPLE_SVGS: SampleSvgItem[] = [
 </svg>`,
   },
   {
-    id: 'architecture-nodes',
-    name: 'Extension IPC Diagram',
-    filename: 'ipc-topology.svg',
-    category: 'Diagram',
+    id: "architecture-nodes",
+    name: "Extension IPC Diagram",
+    filename: "ipc-topology.svg",
+    category: "Diagram",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" fill="none">
   <rect x="16" y="48" width="96" height="84" rx="10" fill="#1E293B" stroke="#475569" stroke-width="1.5" />
   <rect x="208" y="48" width="96" height="84" rx="10" fill="#1E293B" stroke="#3B82F6" stroke-width="1.5" />
@@ -76,10 +76,10 @@ export const SAMPLE_SVGS: SampleSvgItem[] = [
 </svg>`,
   },
   {
-    id: 'compass-icon',
-    name: 'Navigation Compass Glyph',
-    filename: 'compass-glyph.svg',
-    category: 'Iconography',
+    id: "compass-icon",
+    name: "Navigation Compass Glyph",
+    filename: "compass-glyph.svg",
+    category: "Iconography",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
   <circle cx="64" cy="64" r="52" stroke="#64748B" stroke-width="6" />
   <circle cx="64" cy="64" r="38" stroke="#334155" stroke-width="2" stroke-dasharray="3 4" />

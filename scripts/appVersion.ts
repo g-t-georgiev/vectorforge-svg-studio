@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 /**
  * The version the studio shows. Releases (built with VF_RELEASE=1, or from the commit
@@ -9,10 +9,10 @@ import path from 'node:path';
  * release-please keeps package.json and extension/package.json in step.
  */
 export function appVersion(root: string, env: NodeJS.ProcessEnv = process.env): string {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'extension', 'package.json'), 'utf8')) as {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "extension", "package.json"), "utf8")) as {
     version: string;
   };
-  return stampVersion(pkg.version, env.VF_RELEASE === '1' ? null : gitInfo(root));
+  return stampVersion(pkg.version, env.VF_RELEASE === "1" ? null : gitInfo(root));
 }
 
 export interface GitInfo {
@@ -29,13 +29,13 @@ export function stampVersion(version: string, git: GitInfo | null): string {
 function gitInfo(root: string): GitInfo | null {
   try {
     const run = (...args: string[]) =>
-      execFileSync('git', args, {
+      execFileSync("git", args, {
         cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
       }).trim();
-    const sha = run('rev-parse', '--short=7', 'HEAD');
-    const tags = run('tag', '--points-at', 'HEAD').split('\n').filter(Boolean);
+    const sha = run("rev-parse", "--short=7", "HEAD");
+    const tags = run("tag", "--points-at", "HEAD").split("\n").filter(Boolean);
     return { sha, tags };
   } catch {
     // No git (e.g. a source archive): the package version alone.

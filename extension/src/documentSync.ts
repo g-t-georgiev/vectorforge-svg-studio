@@ -1,5 +1,5 @@
-import * as vscode from 'vscode';
-import { applyTextChanges, diffText, type TextChange } from '../../src/shared/textChanges.ts';
+import * as vscode from "vscode";
+import { applyTextChanges, diffText, type TextChange } from "../../src/shared/textChanges.ts";
 
 /**
  * Applies webview edits to the TextDocument one at a time, in order, as range edits.

@@ -3,7 +3,7 @@
  * path ids, and smart-guide snapping. Everything here works in stage pixels (relative to
  * the stage's top-left corner) unless a name says otherwise.
  */
-import type { Box, Vec } from '../../shared/svgTransform';
+import type { Box, Vec } from "../../shared/svgTransform";
 
 export interface Point {
   x: number;
@@ -49,22 +49,22 @@ export function boxPoint(
 }
 
 export function polygonPoints(points: Point[]): string {
-  return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  return points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }
 
 /** Resize handles as fractions of the box; the key doubles as the handle's id. */
 export const RESIZE_HANDLES = [
-  { key: 'nw', u: 0, v: 0 },
-  { key: 'n', u: 0.5, v: 0 },
-  { key: 'ne', u: 1, v: 0 },
-  { key: 'e', u: 1, v: 0.5 },
-  { key: 'se', u: 1, v: 1 },
-  { key: 's', u: 0.5, v: 1 },
-  { key: 'sw', u: 0, v: 1 },
-  { key: 'w', u: 0, v: 0.5 },
+  { key: "nw", u: 0, v: 0 },
+  { key: "n", u: 0.5, v: 0 },
+  { key: "ne", u: 1, v: 0 },
+  { key: "e", u: 1, v: 0.5 },
+  { key: "se", u: 1, v: 1 },
+  { key: "s", u: 0.5, v: 1 },
+  { key: "sw", u: 0, v: 1 },
+  { key: "w", u: 0, v: 0.5 },
 ] as const;
 
-export type ResizeHandleKey = (typeof RESIZE_HANDLES)[number]['key'];
+export type ResizeHandleKey = (typeof RESIZE_HANDLES)[number]["key"];
 
 /**
  * The new local box while dragging a resize handle to `p` (local coordinates). The
@@ -116,15 +116,15 @@ export function resizeBox(
 
 /** Parent path id ('0.3.1' -> '0.3'); the root '0' has none. */
 export function parentId(id: string): string | null {
-  const i = id.lastIndexOf('.');
+  const i = id.lastIndexOf(".");
   return i === -1 ? null : id.slice(0, i);
 }
 
 /** Ids from the root's child down to `id`: '0.3.1.2' -> ['0.3', '0.3.1', '0.3.1.2']. */
 export function idChain(id: string): string[] {
-  const parts = id.split('.');
+  const parts = id.split(".");
   const out: string[] = [];
-  for (let i = 2; i <= parts.length; i++) out.push(parts.slice(0, i).join('.'));
+  for (let i = 2; i <= parts.length; i++) out.push(parts.slice(0, i).join("."));
   return out;
 }
 
@@ -141,9 +141,9 @@ export function chooseSelection(hit: string, selected: string | null, direct: bo
   const chain = idChain(hit);
   if (selected && chain.includes(selected)) return selected;
   const scope = selected ? parentId(selected) : null;
-  if (selected && scope && scope !== '0' && hit.startsWith(`${scope}.`)) {
-    const depth = selected.split('.').length;
-    return chain.find((id) => id.split('.').length === depth) ?? chain[0];
+  if (selected && scope && scope !== "0" && hit.startsWith(`${scope}.`)) {
+    const depth = selected.split(".").length;
+    return chain.find((id) => id.split(".").length === depth) ?? chain[0];
   }
   return chain[0] ?? hit;
 }

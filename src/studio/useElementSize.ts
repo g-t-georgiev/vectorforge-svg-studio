@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from "react";
 
 /** Tracks an element's content size. Returns 0x0 until the first measurement. */
 export function useElementSize(ref: RefObject<HTMLElement | null>): {
