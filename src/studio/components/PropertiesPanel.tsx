@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Plus, Trash2, Ungroup, X } from 'lucide-react';
-import { readProperty } from '../../shared/svgDocumentEdits';
-import { gradientCss, paintReference, type PaintProperty } from '../../shared/svgGradients';
-import { GradientEditor, type GradientActions } from './GradientEditor';
-import { FONT_FAMILIES, FONT_WEIGHTS } from '../../shared/svgText';
-import { modifierLabel } from '../manual/manualState';
-import type { SvgElementNode } from '../../shared/types';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Plus, Trash2, Ungroup, X } from "lucide-react";
+import { readProperty } from "../../shared/svgDocumentEdits";
+import { gradientCss, paintReference, type PaintProperty } from "../../shared/svgGradients";
+import { GradientEditor, type GradientActions } from "./GradientEditor";
+import { FONT_FAMILIES, FONT_WEIGHTS } from "../../shared/svgText";
+import { modifierLabel } from "../manual/manualState";
+import type { SvgElementNode } from "../../shared/types";
 
 export interface PropertiesPanelProps {
   node: SvgElementNode | null;
@@ -27,39 +27,39 @@ export interface PropertiesPanelProps {
 
 /** Geometry attributes shown as quick fields, per element. */
 const GEOMETRY: Record<string, string[]> = {
-  rect: ['x', 'y', 'width', 'height', 'rx', 'ry'],
-  image: ['x', 'y', 'width', 'height'],
-  use: ['x', 'y', 'width', 'height'],
-  svg: ['x', 'y', 'width', 'height', 'viewBox'],
-  circle: ['cx', 'cy', 'r'],
-  ellipse: ['cx', 'cy', 'rx', 'ry'],
-  line: ['x1', 'y1', 'x2', 'y2'],
-  text: ['x', 'y'],
+  rect: ["x", "y", "width", "height", "rx", "ry"],
+  image: ["x", "y", "width", "height"],
+  use: ["x", "y", "width", "height"],
+  svg: ["x", "y", "width", "height", "viewBox"],
+  circle: ["cx", "cy", "r"],
+  ellipse: ["cx", "cy", "rx", "ry"],
+  line: ["x1", "y1", "x2", "y2"],
+  text: ["x", "y"],
 };
 
 /** Shapes the appearance section applies to. */
 const PAINTED = new Set([
-  'g',
-  'path',
-  'rect',
-  'circle',
-  'ellipse',
-  'line',
-  'polyline',
-  'polygon',
-  'text',
-  'tspan',
-  'use',
-  'svg',
-  'a',
+  "g",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "text",
+  "tspan",
+  "use",
+  "svg",
+  "a",
 ]);
 
 /** Elements with the Text section. */
-const TEXTUAL = new Set(['text', 'tspan', 'textPath']);
+const TEXTUAL = new Set(["text", "tspan", "textPath"]);
 
 /** #rgb / #rrggbb as #rrggbb for <input type="color">, or null for anything else. */
 function toHexColor(value: string | null): string | null {
-  const v = value?.trim().toLowerCase() ?? '';
+  const v = value?.trim().toLowerCase() ?? "";
   if (/^#[0-9a-f]{6}$/.test(v)) return v;
   if (/^#[0-9a-f]{3}$/.test(v)) return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
   return null;
@@ -75,7 +75,7 @@ export function DraftInput({
   label,
   placeholder,
   list,
-  className = '',
+  className = "",
 }: {
   value: string;
   onCommit: (next: string) => void;
@@ -91,10 +91,10 @@ export function DraftInput({
     if (draft !== value) onCommit(draft);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       commit();
       e.currentTarget.blur();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === "Escape") {
       setDraft(value);
       e.currentTarget.blur();
     }
@@ -122,7 +122,7 @@ export function PaintField({
   label,
   value,
   onCommit,
-  placeholder = 'not set',
+  placeholder = "not set",
   gradients,
   prop,
 }: {
@@ -142,7 +142,7 @@ export function PaintField({
     <div className="flex items-center gap-1.5">
       <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
       <label
-        className={`relative w-6 h-6 shrink-0 rounded border border-vf-control-border overflow-hidden cursor-pointer ${hex ? '' : 'vf-checkerboard'}`}
+        className={`relative w-6 h-6 shrink-0 rounded border border-vf-control-border overflow-hidden cursor-pointer ${hex ? "" : "vf-checkerboard"}`}
         style={
           hex
             ? { backgroundColor: hex }
@@ -155,7 +155,7 @@ export function PaintField({
         <input
           type="color"
           aria-label={`${label} color`}
-          value={hex ?? '#000000'}
+          value={hex ?? "#000000"}
           onChange={(e) => {
             const next = e.target.value;
             window.clearTimeout(timer.current);
@@ -166,23 +166,23 @@ export function PaintField({
       </label>
       <DraftInput
         label={label}
-        value={value ?? ''}
+        value={value ?? ""}
         placeholder={placeholder}
-        onCommit={(next) => onCommit(next.trim() === '' ? null : next.trim())}
+        onCommit={(next) => onCommit(next.trim() === "" ? null : next.trim())}
         className="flex-1"
       />
       {gradients && prop ? (
         <select
           aria-label={`${label} paint`}
           title={`${label}: color, none or a gradient`}
-          value={ref ? `ref:${ref}` : value?.trim() === 'none' ? 'none' : 'color'}
+          value={ref ? `ref:${ref}` : value?.trim() === "none" ? "none" : "color"}
           onChange={(e) => {
             const choice = e.target.value;
-            if (choice === 'none') onCommit('none');
-            else if (choice === 'color') onCommit(referenced?.stops[0]?.color ?? '#000000');
-            else if (choice.startsWith('ref:')) onCommit(`url(#${choice.slice(4)})`);
-            else if (choice === 'new:linear' || choice === 'new:radial') {
-              gradients.onCreate(prop, choice === 'new:linear' ? 'linear' : 'radial');
+            if (choice === "none") onCommit("none");
+            else if (choice === "color") onCommit(referenced?.stops[0]?.color ?? "#000000");
+            else if (choice.startsWith("ref:")) onCommit(`url(#${choice.slice(4)})`);
+            else if (choice === "new:linear" || choice === "new:radial") {
+              gradients.onCreate(prop, choice === "new:linear" ? "linear" : "radial");
             }
           }}
           className="w-16 shrink-0 h-6 px-0.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[10px] focus:outline-none focus:border-vf-focus cursor-pointer"
@@ -208,7 +208,7 @@ export function PaintField({
         <button
           type="button"
           title={`Set ${label.toLowerCase()} to none`}
-          onClick={() => onCommit('none')}
+          onClick={() => onCommit("none")}
           className="h-6 px-1.5 text-[10px] rounded border border-vf-control-border text-vf-muted hover:text-vf-fg hover:bg-vf-hover cursor-pointer"
         >
           none
@@ -239,8 +239,8 @@ export function PropertiesPanel({
   onSetText,
   gradients,
 }: PropertiesPanelProps) {
-  const [newName, setNewName] = useState('');
-  const [newValue, setNewValue] = useState('');
+  const [newName, setNewName] = useState("");
+  const [newValue, setNewValue] = useState("");
 
   if (!node) {
     return (
@@ -251,16 +251,16 @@ export function PropertiesPanel({
   }
 
   const geometry = GEOMETRY[node.tag] ?? [];
-  const opacity = readProperty(node, 'opacity');
+  const opacity = readProperty(node, "opacity");
   const opacityNumber = opacity === null ? 1 : Math.min(1, Math.max(0, Number(opacity) || 0));
-  const isRoot = !node.id.includes('.');
+  const isRoot = !node.id.includes(".");
 
   const addAttribute = () => {
     const name = newName.trim();
     if (!/^[A-Za-z_][\w:.-]*$/.test(name)) return;
     onSetAttribute(name, newValue);
-    setNewName('');
-    setNewValue('');
+    setNewName("");
+    setNewValue("");
   };
 
   return (
@@ -300,9 +300,9 @@ export function PropertiesPanel({
           <span className="w-16 shrink-0 text-[11px] text-vf-muted">id</span>
           <DraftInput
             label="id"
-            value={node.attributes.id ?? ''}
+            value={node.attributes.id ?? ""}
             placeholder="none"
-            onCommit={(next) => onSetAttribute('id', next.trim() === '' ? null : next.trim())}
+            onCommit={(next) => onSetAttribute("id", next.trim() === "" ? null : next.trim())}
             className="flex-1"
           />
         </div>
@@ -321,26 +321,26 @@ export function PropertiesPanel({
         <Section title="Appearance">
           <PaintField
             label="Fill"
-            value={readProperty(node, 'fill')}
-            onCommit={(v) => onSetProperty('fill', v)}
+            value={readProperty(node, "fill")}
+            onCommit={(v) => onSetProperty("fill", v)}
             gradients={gradients}
             prop="fill"
           />
           <PaintField
             label="Stroke"
-            value={readProperty(node, 'stroke')}
-            onCommit={(v) => onSetProperty('stroke', v)}
+            value={readProperty(node, "stroke")}
+            onCommit={(v) => onSetProperty("stroke", v)}
             gradients={gradients}
             prop="stroke"
           />
           {gradients &&
-            (['fill', 'stroke'] as const).map((prop) => {
+            (["fill", "stroke"] as const).map((prop) => {
               const id = paintReference(readProperty(node, prop));
               const gradient = id ? gradients.resolve(id) : null;
               return gradient ? (
                 <GradientEditor
                   key={prop}
-                  label={prop === 'fill' ? 'Fill gradient' : 'Stroke gradient'}
+                  label={prop === "fill" ? "Fill gradient" : "Stroke gradient"}
                   gradient={gradient}
                   users={gradients.users(gradient.domId)}
                   actions={gradients}
@@ -352,9 +352,9 @@ export function PropertiesPanel({
             <span className="w-16 shrink-0 text-[11px] text-vf-muted">Stroke width</span>
             <DraftInput
               label="Stroke width"
-              value={readProperty(node, 'stroke-width') ?? ''}
+              value={readProperty(node, "stroke-width") ?? ""}
               placeholder="1"
-              onCommit={(v) => onSetProperty('stroke-width', v.trim() === '' ? null : v.trim())}
+              onCommit={(v) => onSetProperty("stroke-width", v.trim() === "" ? null : v.trim())}
               className="flex-1"
             />
           </div>
@@ -367,15 +367,15 @@ export function PropertiesPanel({
               max={1}
               step={0.05}
               defaultValue={opacityNumber}
-              key={`${node.id}:${opacity ?? ''}`}
+              key={`${node.id}:${opacity ?? ""}`}
               // Commit once, when the slider is released, so a drag is one undo step.
               onPointerUp={(e) => {
                 const v = Number(e.currentTarget.value);
-                onSetProperty('opacity', v === 1 ? null : String(v));
+                onSetProperty("opacity", v === 1 ? null : String(v));
               }}
               onKeyUp={(e) => {
                 const v = Number(e.currentTarget.value);
-                onSetProperty('opacity', v === 1 ? null : String(v));
+                onSetProperty("opacity", v === 1 ? null : String(v));
               }}
               className="flex-1 accent-(--vf-accent) cursor-pointer"
             />
@@ -391,8 +391,8 @@ export function PropertiesPanel({
           <label className="flex items-center gap-2 text-[11px] text-vf-fg cursor-pointer">
             <input
               type="checkbox"
-              checked={readProperty(node, 'display')?.trim() === 'none'}
-              onChange={(e) => onSetProperty('display', e.target.checked ? 'none' : null)}
+              checked={readProperty(node, "display")?.trim() === "none"}
+              onChange={(e) => onSetProperty("display", e.target.checked ? "none" : null)}
               className="accent-(--vf-accent) cursor-pointer"
             />
             Hidden in the file (<code className="font-mono">display="none"</code>)
@@ -412,9 +412,9 @@ export function PropertiesPanel({
                 <span className="w-10 shrink-0 text-[11px] text-vf-muted font-mono">{name}</span>
                 <DraftInput
                   label={name}
-                  value={node.attributes[name] ?? ''}
+                  value={node.attributes[name] ?? ""}
                   placeholder="—"
-                  onCommit={(v) => onSetAttribute(name, v.trim() === '' ? null : v.trim())}
+                  onCommit={(v) => onSetAttribute(name, v.trim() === "" ? null : v.trim())}
                   className="flex-1"
                 />
               </label>
@@ -456,7 +456,7 @@ export function PropertiesPanel({
             value={newName}
             spellCheck={false}
             onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && addAttribute()}
+            onKeyDown={(e) => e.key === "Enter" && addAttribute()}
             className="w-24 shrink-0 h-6 px-1.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] font-mono focus:outline-none focus:border-vf-focus"
           />
           <input
@@ -465,7 +465,7 @@ export function PropertiesPanel({
             value={newValue}
             spellCheck={false}
             onChange={(e) => setNewValue(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && addAttribute()}
+            onKeyDown={(e) => e.key === "Enter" && addAttribute()}
             className="flex-1 min-w-0 h-6 px-1.5 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] font-mono focus:outline-none focus:border-vf-focus"
           />
           <button
@@ -484,7 +484,7 @@ export function PropertiesPanel({
 }
 
 const selectClass =
-  'flex-1 min-w-0 h-6 px-1 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] focus:outline-none focus:border-vf-focus cursor-pointer';
+  "flex-1 min-w-0 h-6 px-1 rounded border border-vf-control-border bg-vf-input text-vf-fg text-[11px] focus:outline-none focus:border-vf-focus cursor-pointer";
 
 /** Content and font of a text element; each field is one edit. */
 function TextSection({
@@ -498,10 +498,10 @@ function TextSection({
   onSetText?: (value: string) => void;
   onSetProperty: (prop: string, value: string | null) => void;
 }) {
-  const weight = readProperty(node, 'font-weight');
-  const anchor = readProperty(node, 'text-anchor');
-  const italic = readProperty(node, 'font-style')?.trim() === 'italic';
-  const optional = (v: string) => (v.trim() === '' ? null : v.trim());
+  const weight = readProperty(node, "font-weight");
+  const anchor = readProperty(node, "text-anchor");
+  const italic = readProperty(node, "font-style")?.trim() === "italic";
+  const optional = (v: string) => (v.trim() === "" ? null : v.trim());
   const row = (label: string, field: ReactNode) => (
     <div className="flex items-center gap-1.5">
       <span className="w-16 shrink-0 text-[11px] text-vf-muted">{label}</span>
@@ -510,10 +510,10 @@ function TextSection({
   );
   return (
     <Section title="Text">
-      {node.tag === 'text' &&
+      {node.tag === "text" &&
         (textContent !== null && onSetText ? (
           row(
-            'Content',
+            "Content",
             <DraftInput
               label="Text content"
               value={textContent}
@@ -528,14 +528,14 @@ function TextSection({
           </p>
         ))}
       {row(
-        'Font',
+        "Font",
         <>
           <DraftInput
             label="Font family"
-            value={readProperty(node, 'font-family') ?? ''}
+            value={readProperty(node, "font-family") ?? ""}
             placeholder="inherited"
             list="vf-font-families"
-            onCommit={(v) => onSetProperty('font-family', optional(v))}
+            onCommit={(v) => onSetProperty("font-family", optional(v))}
             className="flex-1"
           />
           <datalist id="vf-font-families">
@@ -546,21 +546,21 @@ function TextSection({
         </>,
       )}
       {row(
-        'Size',
+        "Size",
         <DraftInput
           label="Font size"
-          value={readProperty(node, 'font-size') ?? ''}
+          value={readProperty(node, "font-size") ?? ""}
           placeholder="inherited"
-          onCommit={(v) => onSetProperty('font-size', optional(v))}
+          onCommit={(v) => onSetProperty("font-size", optional(v))}
           className="flex-1"
         />,
       )}
       {row(
-        'Weight',
+        "Weight",
         <select
           aria-label="Font weight"
-          value={weight ?? ''}
-          onChange={(e) => onSetProperty('font-weight', e.target.value || null)}
+          value={weight ?? ""}
+          onChange={(e) => onSetProperty("font-weight", e.target.value || null)}
           className={selectClass}
         >
           <option value="">Inherited</option>
@@ -575,11 +575,11 @@ function TextSection({
         </select>,
       )}
       {row(
-        'Align',
+        "Align",
         <select
           aria-label="Text anchor"
-          value={anchor ?? ''}
-          onChange={(e) => onSetProperty('text-anchor', e.target.value || null)}
+          value={anchor ?? ""}
+          onChange={(e) => onSetProperty("text-anchor", e.target.value || null)}
           className={selectClass}
         >
           <option value="">Start (inherited)</option>
@@ -592,7 +592,7 @@ function TextSection({
         <input
           type="checkbox"
           checked={italic}
-          onChange={(e) => onSetProperty('font-style', e.target.checked ? 'italic' : null)}
+          onChange={(e) => onSetProperty("font-style", e.target.checked ? "italic" : null)}
           className="accent-(--vf-accent) cursor-pointer"
         />
         Italic

@@ -1,6 +1,6 @@
-import { defineConfig } from '@vscode/test-cli';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { defineConfig } from "@vscode/test-cli";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -9,15 +9,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // stable; `bun run test:extension:insiders` runs the same config against Insiders
 // (`--code-version insiders`).
 export default defineConfig({
-  label: 'extensionHost',
+  label: "extensionHost",
   // Globs are resolved relative to this file.
-  files: '../dist-extension/test/**/*.test.cjs',
+  files: "../dist-extension/test/**/*.test.cjs",
   // Load the staged extension (package.json + dist/) produced by `bun run build:extension`.
-  extensionDevelopmentPath: path.resolve(here, '../dist-extension/unpacked'),
-  workspaceFolder: path.resolve(here, 'src/test/fixtures'),
-  launchArgs: ['--disable-extensions'],
+  extensionDevelopmentPath: path.resolve(here, "../dist-extension/unpacked"),
+  workspaceFolder: path.resolve(here, "src/test/fixtures"),
+  launchArgs: ["--disable-extensions"],
   mocha: {
-    ui: 'tdd',
+    ui: "tdd",
     timeout: 20000,
   },
 });

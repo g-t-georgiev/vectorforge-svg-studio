@@ -58,7 +58,7 @@ export function pngExportSize(
  * suffix would no longer be true).
  */
 export function pngExportName(filename: string, scale: number, size: PngExportSize): string {
-  const base = filename.replace(/\.svg$/i, '') || 'export';
+  const base = filename.replace(/\.svg$/i, "") || "export";
   if (size.clamped) return `${base}-${size.width}x${size.height}.png`;
   return scale === 1 ? `${base}.png` : `${base}@${scale}x.png`;
 }
@@ -69,7 +69,7 @@ export function isPngExportScale(value: unknown): value is PngExportScale {
 
 /** CSS pixels per unit for the absolute units a root `width`/`height` may use. */
 const UNIT_PX: Record<string, number> = {
-  '': 1,
+  "": 1,
   px: 1,
   pt: 96 / 72,
   pc: 16,

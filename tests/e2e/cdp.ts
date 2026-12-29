@@ -18,7 +18,7 @@ export class CdpSession {
   private listeners = new Map<string, Array<(params: any) => void>>();
 
   private constructor(private readonly socket: WebSocket) {
-    socket.addEventListener('message', (event) => {
+    socket.addEventListener("message", (event) => {
       const msg = JSON.parse(String(event.data));
       if (msg.id !== undefined) {
         const p = this.pending.get(msg.id);
@@ -34,8 +34,8 @@ export class CdpSession {
   static async connect(url: string): Promise<CdpSession> {
     const socket = new WebSocket(url);
     await new Promise<void>((resolve, reject) => {
-      socket.addEventListener('open', () => resolve(), { once: true });
-      socket.addEventListener('error', () => reject(new Error(`cannot connect to ${url}`)), {
+      socket.addEventListener("open", () => resolve(), { once: true });
+      socket.addEventListener("error", () => reject(new Error(`cannot connect to ${url}`)), {
         once: true,
       });
     });
@@ -73,45 +73,45 @@ export async function listTargets(port: number): Promise<CdpTarget[]> {
 
 /** Runs `expression` in a frame's own world and returns its JSON value. */
 export async function evaluateIn(session: CdpSession, contextId: number, expression: string) {
-  const result = await session.send('Runtime.evaluate', {
+  const result = await session.send("Runtime.evaluate", {
     expression,
     contextId,
     returnByValue: true,
     awaitPromise: true,
   });
   if (result.exceptionDetails) {
-    throw new Error(result.exceptionDetails.exception?.description ?? 'evaluation failed');
+    throw new Error(result.exceptionDetails.exception?.description ?? "evaluation failed");
   }
   return result.result.value;
 }
 
 /** An execution context for the innermost frame of a webview iframe target (the content). */
 export async function contentContext(session: CdpSession): Promise<number> {
-  await session.send('Page.enable');
-  const { frameTree } = await session.send('Page.getFrameTree');
+  await session.send("Page.enable");
+  const { frameTree } = await session.send("Page.getFrameTree");
   let frame = frameTree;
   while (frame.childFrames?.length) frame = frame.childFrames[0];
-  const world = await session.send('Page.createIsolatedWorld', {
+  const world = await session.send("Page.createIsolatedWorld", {
     frameId: frame.frame.id,
-    worldName: 'vf-smoke',
+    worldName: "vf-smoke",
     grantUniveralAccess: true,
   });
   return world.executionContextId;
 }
 
 const KEYS: Record<string, { code: string; key: string; keyCode: number }> = {
-  a: { code: 'KeyA', key: 'a', keyCode: 65 },
-  g: { code: 'KeyG', key: 'g', keyCode: 71 },
-  z: { code: 'KeyZ', key: 'z', keyCode: 90 },
-  p: { code: 'KeyP', key: 'p', keyCode: 80 },
-  y: { code: 'KeyY', key: 'y', keyCode: 89 },
-  s: { code: 'KeyS', key: 's', keyCode: 83 },
-  t: { code: 'KeyT', key: 't', keyCode: 84 },
-  u: { code: 'KeyU', key: 'u', keyCode: 85 },
-  v: { code: 'KeyV', key: 'v', keyCode: 86 },
-  Enter: { code: 'Enter', key: 'Enter', keyCode: 13 },
-  End: { code: 'End', key: 'End', keyCode: 35 },
-  Escape: { code: 'Escape', key: 'Escape', keyCode: 27 },
+  a: { code: "KeyA", key: "a", keyCode: 65 },
+  g: { code: "KeyG", key: "g", keyCode: 71 },
+  z: { code: "KeyZ", key: "z", keyCode: 90 },
+  p: { code: "KeyP", key: "p", keyCode: 80 },
+  y: { code: "KeyY", key: "y", keyCode: 89 },
+  s: { code: "KeyS", key: "s", keyCode: 83 },
+  t: { code: "KeyT", key: "t", keyCode: 84 },
+  u: { code: "KeyU", key: "u", keyCode: 85 },
+  v: { code: "KeyV", key: "v", keyCode: 86 },
+  Enter: { code: "Enter", key: "Enter", keyCode: 13 },
+  End: { code: "End", key: "End", keyCode: 35 },
+  Escape: { code: "Escape", key: "Escape", keyCode: 27 },
 };
 
 const MODIFIERS = { Alt: 1, Control: 2, Meta: 4, Shift: 8 } as const;
@@ -125,13 +125,13 @@ export async function press(
   const k = KEYS[name];
   const mask = modifiers.reduce((m, mod) => m | MODIFIERS[mod], 0);
   const base = { modifiers: mask, code: k.code, key: k.key, windowsVirtualKeyCode: k.keyCode };
-  const text = mask === 0 && name === 'Enter' ? '\r' : undefined;
-  await session.send('Input.dispatchKeyEvent', { type: 'keyDown', ...base, text });
-  await session.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  const text = mask === 0 && name === "Enter" ? "\r" : undefined;
+  await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...base, text });
+  await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
 }
 
 export async function typeText(session: CdpSession, text: string) {
-  await session.send('Input.insertText', { text });
+  await session.send("Input.insertText", { text });
 }
 
 export async function drag(
@@ -141,25 +141,25 @@ export async function drag(
   steps = 8,
 ) {
   const mouse = (type: string, x: number, y: number, buttons: number) =>
-    session.send('Input.dispatchMouseEvent', {
+    session.send("Input.dispatchMouseEvent", {
       type,
       x,
       y,
-      button: 'left',
+      button: "left",
       buttons,
-      clickCount: type === 'mouseMoved' ? 0 : 1,
+      clickCount: type === "mouseMoved" ? 0 : 1,
     });
-  await mouse('mouseMoved', from.x, from.y, 0);
-  await mouse('mousePressed', from.x, from.y, 1);
+  await mouse("mouseMoved", from.x, from.y, 0);
+  await mouse("mousePressed", from.x, from.y, 1);
   for (let i = 1; i <= steps; i++) {
     await mouse(
-      'mouseMoved',
+      "mouseMoved",
       from.x + ((to.x - from.x) * i) / steps,
       from.y + ((to.y - from.y) * i) / steps,
       1,
     );
   }
-  await mouse('mouseReleased', to.x, to.y, 0);
+  await mouse("mouseReleased", to.x, to.y, 0);
 }
 
 export async function click(session: CdpSession, at: { x: number; y: number }) {

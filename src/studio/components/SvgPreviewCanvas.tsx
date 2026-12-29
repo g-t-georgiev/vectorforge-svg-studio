@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   Download,
@@ -15,7 +15,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   DEFAULT_PNG_EXPORT_SCALE,
   isPngExportScale,
@@ -24,15 +24,15 @@ import {
   pngExportSize,
   svgIntrinsicSize,
   type PngExportScale,
-} from '../../shared/pngExport';
-import type { BooleanOperation } from '../../shared/svgBooleans';
-import { analyzeSvgMetrics } from '../../shared/svgOptimizer';
-import { ensureSvgNamespaces } from '../../shared/svgPreview';
-import type { ElementGesture } from '../../shared/svgTransform';
-import type { PreviewBackground, SvgMetrics } from '../../shared/types';
-import type { DrawTool } from '../canvas/drawTools';
-import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from '../canvas/LiveSvgStage';
-import { useStudioHost } from '../host';
+} from "../../shared/pngExport";
+import type { BooleanOperation } from "../../shared/svgBooleans";
+import { analyzeSvgMetrics } from "../../shared/svgOptimizer";
+import { ensureSvgNamespaces } from "../../shared/svgPreview";
+import type { ElementGesture } from "../../shared/svgTransform";
+import type { PreviewBackground, SvgMetrics } from "../../shared/types";
+import type { DrawTool } from "../canvas/drawTools";
+import { LiveSvgStage, MAX_ZOOM, MIN_ZOOM, type Viewport } from "../canvas/LiveSvgStage";
+import { useStudioHost } from "../host";
 
 interface SvgPreviewCanvasProps {
   svg: string;
@@ -59,8 +59,8 @@ interface SvgPreviewCanvasProps {
   onStopOffset: (stopId: string, offset: number) => void;
   onCreateGradient: (
     elementId: string,
-    prop: 'fill' | 'stroke',
-    kind: 'linear' | 'radial',
+    prop: "fill" | "stroke",
+    kind: "linear" | "radial",
     geometry: Record<string, number>,
   ) => void;
   /** Editor-only lock and visibility (see useEditorFlags). */
@@ -72,23 +72,23 @@ interface SvgPreviewCanvasProps {
 }
 
 const TOOLS: Array<{ id: DrawTool; label: string; key: string; icon: typeof Square }> = [
-  { id: 'select', label: 'Select', key: 'V', icon: MousePointer2 },
-  { id: 'rect', label: 'Rectangle', key: 'R', icon: Square },
-  { id: 'ellipse', label: 'Ellipse', key: 'E', icon: Circle },
-  { id: 'line', label: 'Line', key: 'L', icon: Slash },
-  { id: 'pen', label: 'Pen', key: 'P', icon: PenTool },
-  { id: 'text', label: 'Text', key: 'T', icon: Type },
-  { id: 'gradient', label: 'Gradient', key: 'G', icon: Blend },
+  { id: "select", label: "Select", key: "V", icon: MousePointer2 },
+  { id: "rect", label: "Rectangle", key: "R", icon: Square },
+  { id: "ellipse", label: "Ellipse", key: "E", icon: Circle },
+  { id: "line", label: "Line", key: "L", icon: Slash },
+  { id: "pen", label: "Pen", key: "P", icon: PenTool },
+  { id: "text", label: "Text", key: "T", icon: Type },
+  { id: "gradient", label: "Gradient", key: "G", icon: Blend },
 ];
 
 const TOOL_HINTS: Partial<Record<DrawTool, string>> = {
-  rect: 'Drag to draw · Shift: square · Alt: from center',
-  ellipse: 'Drag to draw · Shift: circle · Alt: from center',
-  line: 'Drag to draw · Shift: 45° steps',
+  rect: "Drag to draw · Shift: square · Alt: from center",
+  ellipse: "Drag to draw · Shift: circle · Alt: from center",
+  line: "Drag to draw · Shift: 45° steps",
   gradient:
-    'Click a shape · drag across it to set the gradient direction (or add one) · drag the ends, or the stops beside the line · Shift: 45° steps',
-  text: 'Click to place text, or click text to edit it · Enter finishes · Esc cancels',
-  pen: 'Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels',
+    "Click a shape · drag across it to set the gradient direction (or add one) · drag the ends, or the stops beside the line · Shift: 45° steps",
+  text: "Click to place text, or click text to edit it · Enter finishes · Esc cancels",
+  pen: "Click for corners, drag for curves · click the first point to close · Enter or double-click to finish · Esc cancels",
 };
 
 const DEFAULT_VIEWPORT: Viewport = { zoom: 1, pan: { x: 0, y: 0 } };
@@ -98,10 +98,10 @@ function formatUnits(value: number): string {
 }
 
 const BG_OPTIONS: Array<{ id: PreviewBackground; label: string }> = [
-  { id: 'checker', label: 'Checker' },
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'blueprint', label: 'Grid' },
+  { id: "checker", label: "Checker" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+  { id: "blueprint", label: "Grid" },
 ];
 
 /** The last PNG scale chosen, kept while the studio is open (also across documents). */
@@ -130,14 +130,14 @@ export function SvgPreviewCanvas({
   onUndo,
   onRedo,
 }: SvgPreviewCanvasProps) {
-  const [tool, setTool] = useState<DrawTool>('select');
+  const [tool, setTool] = useState<DrawTool>("select");
   const host = useStudioHost();
   const [lastValidSvg, setLastValidSvg] = useState(svg);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [scale, setScale] = useState(1);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [selectionBox, setSelectionBox] = useState<{ width: number; height: number } | null>(null);
-  const [bg, setBg] = useState<PreviewBackground>('checker');
+  const [bg, setBg] = useState<PreviewBackground>("checker");
   const [showBounds, setShowBounds] = useState(true);
   const [pngScale, setPngScale] = useState<PngExportScale>(lastPngScale);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -163,10 +163,10 @@ export function SvgPreviewCanvas({
   );
 
   const handleDownloadSvg = () => {
-    const blob = new Blob([lastValidSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([lastValidSvg], { type: "image/svg+xml;charset=utf-8" });
     void host.exportFile({
       data: blob,
-      suggestedName: filename.endsWith('.svg') ? filename : `${filename}.svg`,
+      suggestedName: filename.endsWith(".svg") ? filename : `${filename}.svg`,
     });
   };
 
@@ -180,13 +180,13 @@ export function SvgPreviewCanvas({
     const chosen = pngScale;
     setExportNotice(null);
     const blob = new Blob([ensureSvgNamespaces(lastValidSvg)], {
-      type: 'image/svg+xml;charset=utf-8',
+      type: "image/svg+xml;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      setExportNotice('PNG export failed: the SVG could not be rendered as an image.');
+      setExportNotice("PNG export failed: the SVG could not be rendered as an image.");
     };
     img.onload = () => {
       URL.revokeObjectURL(url);
@@ -196,10 +196,10 @@ export function SvgPreviewCanvas({
         height: img.naturalHeight,
       };
       const size = pngExportSize(intrinsic.width, intrinsic.height, chosen);
-      const canvas = document.createElement('canvas');
+      const canvas = document.createElement("canvas");
       canvas.width = size.width;
       canvas.height = size.height;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext("2d");
       if (!ctx) {
         setExportNotice(`PNG export failed: no canvas of ${size.width}×${size.height} px.`);
         return;
@@ -221,19 +221,19 @@ export function SvgPreviewCanvas({
           data: pngBlob,
           suggestedName: pngExportName(filename, chosen, size),
         });
-      }, 'image/png');
+      }, "image/png");
     };
     img.src = url;
   };
 
   const canvasBgClass =
-    bg === 'checker'
-      ? 'vf-checkerboard'
-      : bg === 'light'
-        ? 'bg-white'
-        : bg === 'dark'
-          ? 'bg-[#090d12]'
-          : 'vf-blueprint';
+    bg === "checker"
+      ? "vf-checkerboard"
+      : bg === "light"
+        ? "bg-white"
+        : bg === "dark"
+          ? "bg-[#090d12]"
+          : "vf-blueprint";
 
   return (
     <div className="@container flex flex-col h-full min-h-0 bg-vf-stage">
@@ -262,8 +262,8 @@ export function SvgPreviewCanvas({
                 onClick={() => setBg(opt.id)}
                 className={`px-2 py-0.5 text-[11px] font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   bg === opt.id
-                    ? 'bg-vf-accent text-vf-accent-fg'
-                    : 'text-vf-muted hover:text-vf-fg'
+                    ? "bg-vf-accent text-vf-accent-fg"
+                    : "text-vf-muted hover:text-vf-fg"
                 }`}
               >
                 {opt.label}
@@ -278,8 +278,8 @@ export function SvgPreviewCanvas({
             aria-pressed={showBounds}
             className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showBounds
-                ? 'border-vf-accent/40 bg-vf-accent/10 text-vf-accent-text'
-                : 'border-transparent text-vf-muted hover:bg-vf-hover'
+                ? "border-vf-accent/40 bg-vf-accent/10 text-vf-accent-text"
+                : "border-transparent text-vf-muted hover:bg-vf-hover"
             }`}
           >
             <Frame className="w-3.5 h-3.5" />
@@ -436,8 +436,8 @@ export function SvgPreviewCanvas({
               onClick={() => setTool(id)}
               className={`p-1.5 rounded cursor-pointer transition-colors ${
                 tool === id
-                  ? 'bg-vf-accent text-vf-accent-fg'
-                  : 'text-vf-muted hover:text-vf-fg hover:bg-vf-hover'
+                  ? "bg-vf-accent text-vf-accent-fg"
+                  : "text-vf-muted hover:text-vf-fg hover:bg-vf-hover"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -463,7 +463,7 @@ export function SvgPreviewCanvas({
                 ` ${formatUnits(selectionBox.width)} × ${formatUnits(selectionBox.height)}`}
             </span>
           ) : (
-            <span>{metrics.viewBox ? `viewBox ${metrics.viewBox}` : 'No viewBox'}</span>
+            <span>{metrics.viewBox ? `viewBox ${metrics.viewBox}` : "No viewBox"}</span>
           )}
           {pointer && (
             <>

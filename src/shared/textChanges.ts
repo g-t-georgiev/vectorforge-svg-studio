@@ -21,7 +21,7 @@ export interface TextChange {
 export function applyTextChanges(text: string, changes: readonly TextChange[]): string {
   if (changes.length === 0) return text;
   const sorted = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
-  let out = '';
+  let out = "";
   let cursor = 0;
   for (const change of sorted) {
     if (change.from < cursor || change.to < change.from || change.to > text.length) {

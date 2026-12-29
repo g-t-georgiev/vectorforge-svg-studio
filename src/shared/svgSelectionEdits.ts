@@ -9,15 +9,15 @@ import {
   readProperty,
   reindent,
   setPropertyChanges,
-} from './svgDocumentEdits.ts';
-import { setAttributeChange } from './svgSource.ts';
-import { deleteElementChange } from './svgTransform.ts';
-import type { TextChange } from './textChanges.ts';
-import type { SvgElementNode } from './types.ts';
+} from "./svgDocumentEdits.ts";
+import { setAttributeChange } from "./svgSource.ts";
+import { deleteElementChange } from "./svgTransform.ts";
+import type { TextChange } from "./textChanges.ts";
+import type { SvgElementNode } from "./types.ts";
 
 /** Parent path id ('0.3.1' -> '0.3'); the root '0' has none. */
 export function parentOf(id: string): string | null {
-  const dot = id.lastIndexOf('.');
+  const dot = id.lastIndexOf(".");
   return dot === -1 ? null : id.slice(0, dot);
 }
 
@@ -51,7 +51,7 @@ export function deleteElementsChanges(
 ): TextChange[] {
   const ids = normalizeSelection(nodes.map((n) => n.id));
   return nodes
-    .filter((n) => ids.includes(n.id) && n.id.includes('.'))
+    .filter((n) => ids.includes(n.id) && n.id.includes("."))
     .sort(byStart)
     .map((n) => deleteElementChange(n, text));
 }
@@ -101,7 +101,7 @@ export function reorderElementsChanges(
       const neighbor = parent.children[direction < 0 ? first - 1 : last + 1];
       if (!neighbor) continue;
       const edge = parent.children[direction < 0 ? last : first];
-      const moved = moveElementChanges(neighbor, edge, direction < 0 ? 'after' : 'before', text);
+      const moved = moveElementChanges(neighbor, edge, direction < 0 ? "after" : "before", text);
       if (moved) moves.push({ neighbor, ...moved });
     }
   }
@@ -125,7 +125,7 @@ export function reorderElementsChanges(
 
 /** The document's indentation step: a tab when it indents with tabs, else two spaces. */
 export function indentUnit(text: string, indent: string | null): string {
-  return indent?.includes('\t') || /\n\t/.test(text) ? '\t' : '  ';
+  return indent?.includes("\t") || /\n\t/.test(text) ? "\t" : "  ";
 }
 
 /**
@@ -151,8 +151,8 @@ export function groupChanges(
   );
   const markup =
     inner === null
-      ? `<g>${blocks.join('')}</g>`
-      : `<g>\n${blocks.map((b) => inner + b).join('\n')}\n${indent}</g>`;
+      ? `<g>${blocks.join("")}</g>`
+      : `<g>\n${blocks.map((b) => inner + b).join("\n")}\n${indent}</g>`;
 
   const changes: TextChange[] = sorted
     .slice(0, -1)
@@ -164,53 +164,53 @@ export function groupChanges(
 
 /** Inherited presentation properties a group can hand down to its children. */
 const INHERITED = [
-  'fill',
-  'fill-opacity',
-  'fill-rule',
-  'stroke',
-  'stroke-width',
-  'stroke-opacity',
-  'stroke-linecap',
-  'stroke-linejoin',
-  'stroke-miterlimit',
-  'stroke-dasharray',
-  'stroke-dashoffset',
-  'color',
-  'visibility',
-  'clip-rule',
-  'paint-order',
-  'font-family',
-  'font-size',
-  'font-weight',
-  'font-style',
-  'font-variant',
-  'letter-spacing',
-  'word-spacing',
-  'text-anchor',
-  'dominant-baseline',
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "stroke",
+  "stroke-width",
+  "stroke-opacity",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "color",
+  "visibility",
+  "clip-rule",
+  "paint-order",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-variant",
+  "letter-spacing",
+  "word-spacing",
+  "text-anchor",
+  "dominant-baseline",
 ];
 
 /** Children that are not drawn: they get no transform or paint from the group. */
 const NOT_DRAWN = new Set([
-  'title',
-  'desc',
-  'metadata',
-  'defs',
-  'style',
-  'linearGradient',
-  'radialGradient',
-  'pattern',
-  'clipPath',
-  'mask',
-  'filter',
-  'marker',
-  'symbol',
+  "title",
+  "desc",
+  "metadata",
+  "defs",
+  "style",
+  "linearGradient",
+  "radialGradient",
+  "pattern",
+  "clipPath",
+  "mask",
+  "filter",
+  "marker",
+  "symbol",
 ]);
 
 function parseStyleProps(style: string): string[] {
   return style
-    .split(';')
-    .map((d) => d.slice(0, d.indexOf(':')).trim().toLowerCase())
+    .split(";")
+    .map((d) => d.slice(0, d.indexOf(":")).trim().toLowerCase())
     .filter(Boolean);
 }
 
@@ -220,14 +220,14 @@ function parseStyleProps(style: string): string[] {
  * refers to.
  */
 export function ungroupBlocker(group: SvgElementNode, text: string): string | null {
-  if (group.tag !== 'g') return 'Only groups (<g>) can be ungrouped.';
+  if (group.tag !== "g") return "Only groups (<g>) can be ungrouped.";
   for (const [name, value] of Object.entries(group.attributes)) {
-    if (name === 'transform' || INHERITED.includes(name)) continue;
-    if (name === 'id') {
+    if (name === "transform" || INHERITED.includes(name)) continue;
+    if (name === "id") {
       if (text.includes(`#${value}`)) return `Something refers to the group's id "${value}".`;
       continue;
     }
-    if (name === 'style') {
+    if (name === "style") {
       const other = parseStyleProps(value).find((p) => !INHERITED.includes(p));
       if (other) return `The group's style sets ${other}, which applies to the group as a whole.`;
       continue;
@@ -264,7 +264,7 @@ export function ungroupChanges(
     if (NOT_DRAWN.has(child.tag)) continue;
     if (transform) {
       const own = child.attributes.transform?.trim();
-      changes.push(setAttributeChange(child, 'transform', own ? `${transform} ${own}` : transform));
+      changes.push(setAttributeChange(child, "transform", own ? `${transform} ${own}` : transform));
     }
     for (const [prop, value] of inherited) {
       if (readProperty(child, prop) === null)
@@ -272,33 +272,33 @@ export function ungroupChanges(
     }
   }
 
-  const closeStart = text.lastIndexOf('</g', end);
+  const closeStart = text.lastIndexOf("</g", end);
   const groupIndent = lineIndent(text, start);
   const closeIndent = lineIndent(text, closeStart);
   const firstChild = group.children[0];
   const childIndent = firstChild ? lineIndent(text, firstChild.source.start) : null;
-  const lineEnd = text.indexOf('\n', openEnd);
+  const lineEnd = text.indexOf("\n", openEnd);
   const restOfOpenLine = lineEnd === -1 ? null : text.slice(openEnd, lineEnd);
-  if (groupIndent !== null && closeIndent !== null && restOfOpenLine?.trim() === '') {
+  if (groupIndent !== null && closeIndent !== null && restOfOpenLine?.trim() === "") {
     // Tags on their own lines: drop those lines and dedent the content one level.
-    changes.push({ from: start - groupIndent.length, to: lineEnd + 1, insert: '' });
+    changes.push({ from: start - groupIndent.length, to: lineEnd + 1, insert: "" });
     let closeFrom = closeStart - closeIndent.length;
-    if (text[closeFrom - 1] === '\n') closeFrom--;
-    if (text[closeFrom - 1] === '\r') closeFrom--;
-    changes.push({ from: closeFrom, to: end, insert: '' });
+    if (text[closeFrom - 1] === "\n") closeFrom--;
+    if (text[closeFrom - 1] === "\r") closeFrom--;
+    changes.push({ from: closeFrom, to: end, insert: "" });
     const unit =
       childIndent !== null && childIndent.startsWith(groupIndent)
         ? childIndent.slice(groupIndent.length)
-        : '';
+        : "";
     if (unit) {
-      for (let at = lineEnd + 1; at < closeFrom; at = text.indexOf('\n', at) + 1) {
-        if (text.startsWith(unit, at)) changes.push({ from: at, to: at + unit.length, insert: '' });
-        if (text.indexOf('\n', at) === -1) break;
+      for (let at = lineEnd + 1; at < closeFrom; at = text.indexOf("\n", at) + 1) {
+        if (text.startsWith(unit, at)) changes.push({ from: at, to: at + unit.length, insert: "" });
+        if (text.indexOf("\n", at) === -1) break;
       }
     }
   } else {
-    changes.push({ from: start, to: openEnd, insert: '' });
-    changes.push({ from: closeStart, to: end, insert: '' });
+    changes.push({ from: start, to: openEnd, insert: "" });
+    changes.push({ from: closeStart, to: end, insert: "" });
   }
   return { changes, childIds };
 }

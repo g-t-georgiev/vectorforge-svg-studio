@@ -10,7 +10,7 @@ name: Pages
 # built again; the rest are copied from the cache.
 on:
   push:
-    branches: ['**']
+    branches: ["**"]
   delete:
   workflow_dispatch:
 

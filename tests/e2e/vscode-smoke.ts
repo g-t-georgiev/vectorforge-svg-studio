@@ -9,11 +9,11 @@
  *
  * Run: bun run test:smoke   (builds the extension first)
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { svgToDataUri } from '../../src/shared/svgPreview';
-import { click, drag, press, typeText } from './cdp';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { svgToDataUri } from "../../src/shared/svgPreview";
+import { click, drag, press, typeText } from "./cdp";
 import {
   centerOf,
   codeText,
@@ -27,7 +27,7 @@ import {
   VsCode,
   waitFor,
   VIEW_TYPE,
-} from './vscodeHarness';
+} from "./vscodeHarness";
 
 const SAMPLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <rect id="back" x="10" y="10" width="80" height="80" fill="#cbd5e1"/>
@@ -44,20 +44,20 @@ const results: Result[] = [];
 
 function check(name: string, ok: boolean, detail?: string) {
   results.push({ name, ok, detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
 }
 
 const dotLine = (t: string) =>
   t
-    .split('\n')
+    .split("\n")
     .find((l) => l.includes('id="dot"'))
     ?.trim();
 
 async function run(label: string, theme: string, port: number, full: boolean, crlf = false) {
-  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'vf-smoke-ws-'));
-  const file = path.join(workspace, 'sample.svg');
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "vf-smoke-ws-"));
+  const file = path.join(workspace, "sample.svg");
   // A CRLF file: the studio edits it with `\n` line breaks and maps every edit back.
-  const sample = crlf ? SAMPLE.replace(/\n/g, '\r\n') : SAMPLE;
+  const sample = crlf ? SAMPLE.replace(/\n/g, "\r\n") : SAMPLE;
   fs.writeFileSync(file, sample);
   // The full run starts like a fresh install: no association, so the prompt can be tested.
   const profile = profileFor(theme, !full);
@@ -69,7 +69,7 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
     if (full) {
       // Fresh install: Image Preview opens .svg; opening the studio offers to become default.
       await sleep(4000);
-      await vs.runCommand('SVG Studio: Open Split Preview');
+      await vs.runCommand("SVG Studio: Open Split Preview");
       const toast = await waitFor(
         () =>
           vs.workbench<boolean>(
@@ -77,7 +77,7 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
           ),
         20000,
       ).catch(() => false);
-      check('offers to become the default .svg editor', toast);
+      check("offers to become the default .svg editor", toast);
       await vs.screenshot(`${label}-0-default-prompt`);
       if (toast) {
         const button = await vs.workbench<{ x: number; y: number }>(`(() => {
@@ -87,7 +87,7 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         })()`);
         await click(vs.page, button);
         const saved = await waitFor(async () => {
-          const s = fs.readFileSync(path.join(profile, 'User', 'settings.json'), 'utf8');
+          const s = fs.readFileSync(path.join(profile, "User", "settings.json"), "utf8");
           return s.includes(VIEW_TYPE);
         }, 10000).catch(() => false);
         check('"Make Default" writes the editor association', saved);
@@ -121,49 +121,49 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
     );
     check(
       `[${label}] colors follow the VS Code theme`,
-      !!theming.themeBg && theming.studioBg !== 'rgba(0, 0, 0, 0)',
+      !!theming.themeBg && theming.studioBg !== "rgba(0, 0, 0, 0)",
       `${theming.body}: studio ${theming.studioBg}, theme ${theming.themeBg}, tag ${theming.tagColor}`,
     );
 
     if (full) {
       // Canvas drag with real mouse input.
-      const from = await centerOf(studio, 'circle');
+      const from = await centerOf(studio, "circle");
       await drag(vs.page, from, { x: from.x + 60, y: from.y + 30 }, 10);
       await sleep(900);
       const afterDrag = await codeText(studio);
-      check('canvas drag edits the document', !afterDrag.includes('cx="50"'), dotLine(afterDrag));
+      check("canvas drag edits the document", !afterDrag.includes('cx="50"'), dotLine(afterDrag));
       const dirty = await vs.workbench<number>(`document.querySelectorAll('.tab.dirty').length`);
-      check('VS Code marks the document dirty', dirty > 0);
+      check("VS Code marks the document dirty", dirty > 0);
       await vs.screenshot(`${label}-2-dragged`);
 
-      await press(vs.page, 'z', [MOD]);
+      await press(vs.page, "z", [MOD]);
       await sleep(900);
       const afterUndo = await codeText(studio);
       check(
-        'Ctrl+Z from the canvas undoes the drag in one step',
+        "Ctrl+Z from the canvas undoes the drag in one step",
         afterUndo.includes('cx="50" cy="50"'),
         dotLine(afterUndo),
       );
-      if (process.platform === 'darwin') await press(vs.page, 'z', ['Meta', 'Shift']);
-      else await press(vs.page, 'y', ['Control']);
+      if (process.platform === "darwin") await press(vs.page, "z", ["Meta", "Shift"]);
+      else await press(vs.page, "y", ["Control"]);
       await sleep(900);
       const afterRedo = await codeText(studio);
-      check('redo re-applies it', afterRedo === afterDrag, dotLine(afterRedo));
+      check("redo re-applies it", afterRedo === afterDrag, dotLine(afterRedo));
 
       // Typing in the code editor, then undo.
-      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
-      await press(vs.page, 'End', [MOD]);
-      await typeText(vs.page, '<!--typed-->');
+      await click(vs.page, await centerOf(studio, ".cm-content .cm-line:last-child"));
+      await press(vs.page, "End", [MOD]);
+      await typeText(vs.page, "<!--typed-->");
       await sleep(700);
       check(
-        'typing in the code editor reaches the document',
-        (await codeText(studio)).includes('<!--typed-->'),
+        "typing in the code editor reaches the document",
+        (await codeText(studio)).includes("<!--typed-->"),
       );
-      await press(vs.page, 'z', [MOD]);
+      await press(vs.page, "z", [MOD]);
       await sleep(900);
       check(
-        'Ctrl+Z in the code editor undoes the typing',
-        !(await codeText(studio)).includes('<!--typed-->'),
+        "Ctrl+Z in the code editor undoes the typing",
+        !(await codeText(studio)).includes("<!--typed-->"),
       );
 
       // Copy as data URI reaches the system clipboard from the webview: paste it back into
@@ -178,40 +178,40 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
           ),
         3000,
       ).catch(() => false);
-      check('Copy as data URI shows its copied state', copiedState);
-      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
-      await press(vs.page, 'End', [MOD]);
-      await press(vs.page, 'v', [MOD]);
+      check("Copy as data URI shows its copied state", copiedState);
+      await click(vs.page, await centerOf(studio, ".cm-content .cm-line:last-child"));
+      await press(vs.page, "End", [MOD]);
+      await press(vs.page, "v", [MOD]);
       await sleep(700);
       const pasted = await codeText(studio);
       check(
-        'the copied data URI is the document as data:image/svg+xml',
+        "the copied data URI is the document as data:image/svg+xml",
         pasted.endsWith(svgToDataUri(beforeCopy)),
         pasted.slice(beforeCopy.length, beforeCopy.length + 60),
       );
       if (pasted !== beforeCopy) {
-        await press(vs.page, 'z', [MOD]);
+        await press(vs.page, "z", [MOD]);
         await sleep(900);
       }
-      check('undo removes the pasted data URI', (await codeText(studio)) === beforeCopy);
+      check("undo removes the pasted data URI", (await codeText(studio)) === beforeCopy);
 
       // Save.
-      await press(vs.page, 's', [MOD]);
+      await press(vs.page, "s", [MOD]);
       await sleep(1200);
-      const onDisk = fs.readFileSync(file, 'utf8');
+      const onDisk = fs.readFileSync(file, "utf8");
       check(
-        'Ctrl+S saves the canvas edit',
+        "Ctrl+S saves the canvas edit",
         onDisk.includes('id="dot"') && !onDisk.includes('cx="50"'),
         dotLine(onDisk),
       );
-      check('the rest of the file is unchanged', onDisk.split('\n')[1] === SAMPLE.split('\n')[1]);
+      check("the rest of the file is unchanged", onDisk.split("\n")[1] === SAMPLE.split("\n")[1]);
 
       // Export through VS Code's save dialog (simple dialog: Enter accepts the proposal).
       // The PNG scale list defaults to 2x; 4x is chosen through it before the second export.
       for (const [title, expected, scale] of [
-        ['Export PNG at 2x', 'sample@2x.png', null],
-        ['Export PNG at 4x', 'sample@4x.png', '4'],
-        ['Export SVG copy', 'sample-copy.svg', null],
+        ["Export PNG at 2x", "sample@2x.png", null],
+        ["Export PNG at 4x", "sample@4x.png", "4"],
+        ["Export SVG copy", "sample-copy.svg", null],
       ] as const) {
         if (scale) {
           await inStudio(
@@ -231,22 +231,22 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
               `(() => { const i = document.querySelector('.quick-input-widget input'); return i && i.offsetParent ? i.value : ''; })()`,
             ),
           10000,
-        ).catch(() => '');
+        ).catch(() => "");
         await vs.screenshot(`${label}-3-${expected}`);
-        await press(vs.page, 'Enter');
+        await press(vs.page, "Enter");
         const target = path.join(workspace, expected);
         const written = await waitFor(async () => fs.existsSync(target), 10000).catch(() => false);
         check(
           `${title} saves ${expected} via VS Code's dialog`,
           written,
-          `proposed ${path.basename(proposed) || 'nothing'}`,
+          `proposed ${path.basename(proposed) || "nothing"}`,
         );
-        await press(vs.page, 'Escape');
+        await press(vs.page, "Escape");
       }
       // SAMPLE has only a viewBox (100 x 100): 2x is 200 px, 4x is 400 px (IHDR width/height).
       for (const [name, side] of [
-        ['sample@2x.png', 200],
-        ['sample@4x.png', 400],
+        ["sample@2x.png", 200],
+        ["sample@4x.png", 400],
       ] as const) {
         const png = path.join(workspace, name);
         if (!fs.existsSync(png)) continue;
@@ -254,13 +254,13 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         const size = `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
         check(
           `${name} is a ${side}x${side} PNG`,
-          bytes.subarray(1, 4).toString() === 'PNG' && size === `${side}x${side}`,
+          bytes.subarray(1, 4).toString() === "PNG" && size === `${side}x${side}`,
           size,
         );
       }
       check(
-        'the source file was not overwritten by an export',
-        fs.readFileSync(file, 'utf8') === onDisk,
+        "the source file was not overwritten by an export",
+        fs.readFileSync(file, "utf8") === onDisk,
       );
 
       // Multi-selection: select all, group, ungroup. VS Code binds these keys too (Select
@@ -271,103 +271,103 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         `(() => { const stage = document.querySelector('[role=application]'); const back = [...stage.querySelectorAll('div')].map((d) => d.shadowRoot).find(Boolean).querySelector('#back'); const r = back.getBoundingClientRect(); return { x: r.right - r.width * 0.1, y: r.bottom - r.height * 0.1 }; })()`,
       );
       await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
-      await press(vs.page, 'a', [MOD]);
+      await press(vs.page, "a", [MOD]);
       await sleep(300);
       const selected = await inStudio<string>(
         studio,
         `document.body.innerText.match(/[0-9]+ elements/)?.[0] ?? ''`,
       );
-      check('Ctrl+A on the canvas selects both shapes', selected === '2 elements', selected);
-      await press(vs.page, 'g', [MOD]);
+      check("Ctrl+A on the canvas selects both shapes", selected === "2 elements", selected);
+      await press(vs.page, "g", [MOD]);
       await sleep(900);
       const grouped = await codeText(studio);
       const quickInput = await vs.workbench<boolean>(
         `(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.offsetParent !== null; })()`,
       );
       check(
-        'Ctrl+G groups the selection (and VS Code does not open Go to Line)',
+        "Ctrl+G groups the selection (and VS Code does not open Go to Line)",
         /<g>\s*<rect id="back"[^]*<circle id="dot"[^]*<\/g>/.test(grouped) && !quickInput,
-        quickInput ? 'quick input opened' : grouped.replace(/\s+/g, ' ').slice(0, 160),
+        quickInput ? "quick input opened" : grouped.replace(/\s+/g, " ").slice(0, 160),
       );
-      await press(vs.page, 'g', [MOD, 'Shift']);
+      await press(vs.page, "g", [MOD, "Shift"]);
       await sleep(900);
       const ungrouped = await codeText(studio);
       const scm = await vs.workbench<boolean>(
         `!!document.querySelector('.part.sidebar')?.offsetParent && /source control/i.test(document.querySelector('.part.sidebar .composite.title')?.textContent ?? '')`,
       );
       check(
-        'Ctrl+Shift+G ungroups (and VS Code does not switch to Source Control)',
-        !ungrouped.includes('<g>') && ungrouped.includes('<rect id="back"') && !scm,
-        scm ? 'Source Control opened' : ungrouped.replace(/\s+/g, ' ').slice(0, 160),
+        "Ctrl+Shift+G ungroups (and VS Code does not switch to Source Control)",
+        !ungrouped.includes("<g>") && ungrouped.includes('<rect id="back"') && !scm,
+        scm ? "Source Control opened" : ungrouped.replace(/\s+/g, " ").slice(0, 160),
       );
       await vs.screenshot(`${label}-3-multi`);
 
       // Text tool: T, click, type, Enter. The letters typed into the field (t, v) are also
       // tool keys; they must reach the field, not the canvas or VS Code.
-      await press(vs.page, 't');
+      await press(vs.page, "t");
       await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
       await sleep(300);
-      await typeText(vs.page, 'Tv label & more');
-      await press(vs.page, 'Enter');
+      await typeText(vs.page, "Tv label & more");
+      await press(vs.page, "Enter");
       await sleep(900);
       const withText = await codeText(studio);
       check(
-        'the Text tool places typed text',
+        "the Text tool places typed text",
         /<text [^>]*font-size="[0-9.]+"[^>]*>Tv label &amp; more<\/text>/.test(withText),
-        withText.match(/<text[^]*?<\/text>/)?.[0] ?? withText.replace(/\s+/g, ' ').slice(-160),
+        withText.match(/<text[^]*?<\/text>/)?.[0] ?? withText.replace(/\s+/g, " ").slice(-160),
       );
       await vs.screenshot(`${label}-3-text`);
-      await press(vs.page, 'z', [MOD]);
+      await press(vs.page, "z", [MOD]);
       await sleep(900);
-      check('undo removes the new text in one step', !(await codeText(studio)).includes('<text'));
+      check("undo removes the new text in one step", !(await codeText(studio)).includes("<text"));
 
       // Gradient tool: G, then a drag across the back rectangle gives it a new gradient
       // (and <defs>, which the sample does not have); one undo removes both.
-      await press(vs.page, 'g');
+      await press(vs.page, "g");
       const at = { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y };
       await drag(vs.page, { x: at.x - 60, y: at.y }, { x: at.x, y: at.y - 20 }, 8);
       await sleep(900);
       const withGradient = await codeText(studio);
       check(
-        'the Gradient tool adds a gradient by dragging across a shape',
+        "the Gradient tool adds a gradient by dragging across a shape",
         /<defs>\s*<linearGradient id="linear-gradient-1"[^]*<stop offset="0" stop-color="#cbd5e1"\/>[^]*<\/defs>/.test(
           withGradient,
         ) && withGradient.includes('fill="url(#linear-gradient-1)"'),
-        withGradient.replace(/\s+/g, ' ').slice(0, 220),
+        withGradient.replace(/\s+/g, " ").slice(0, 220),
       );
       await vs.screenshot(`${label}-3-gradient`);
-      await press(vs.page, 'z', [MOD]);
+      await press(vs.page, "z", [MOD]);
       await sleep(900);
       const undone = await codeText(studio);
       check(
-        'undo removes the gradient in one step',
-        !undone.includes('<defs>') && undone.includes('fill="#cbd5e1"'),
+        "undo removes the gradient in one step",
+        !undone.includes("<defs>") && undone.includes('fill="#cbd5e1"'),
       );
-      await press(vs.page, 'Escape');
+      await press(vs.page, "Escape");
 
       // Boolean operations: select both shapes, Alt+Shift+U unites them into the back
       // rectangle (a path keeping its id and fill); one undo brings the circle back.
       await click(vs.page, { x: studio.origin.x + corner.x, y: studio.origin.y + corner.y });
-      await press(vs.page, 'a', [MOD]);
+      await press(vs.page, "a", [MOD]);
       await sleep(300);
-      await press(vs.page, 'u', ['Alt', 'Shift']);
+      await press(vs.page, "u", ["Alt", "Shift"]);
       await sleep(900);
       const united = await codeText(studio);
       check(
-        'Alt+Shift+U unites the selected shapes into one path',
+        "Alt+Shift+U unites the selected shapes into one path",
         // The circle lies inside the rectangle, so the outline is the rectangle's.
         united.includes('<path id="back" fill="#cbd5e1" d="M10 10H90V90H10Z"/>') &&
-          !united.includes('<circle'),
-        united.replace(/\s+/g, ' ').slice(0, 200),
+          !united.includes("<circle"),
+        united.replace(/\s+/g, " ").slice(0, 200),
       );
       await vs.screenshot(`${label}-3-union`);
-      await press(vs.page, 'z', [MOD]);
+      await press(vs.page, "z", [MOD]);
       await sleep(900);
       check(
-        'undo restores the shapes in one step',
+        "undo restores the shapes in one step",
         (await codeText(studio)).includes('<circle id="dot"'),
       );
-      await press(vs.page, 'Escape');
+      await press(vs.page, "Escape");
 
       // Lock and canvas-only hide live in workspace storage, not in the file: lock and hide
       // the circle in Layers, reload the webview, and both are still set.
@@ -383,16 +383,16 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         ).then(() => sleep(500));
       const textBefore = await codeText(studio);
       await showLayers();
-      await inStudio(studio, `${layerButton('Lock element')}?.click()`);
-      await inStudio(studio, `${layerButton('Hide element')}?.click()`);
+      await inStudio(studio, `${layerButton("Lock element")}?.click()`);
+      await inStudio(studio, `${layerButton("Hide element")}?.click()`);
       await sleep(900);
       const set = await inStudio<{ locked: boolean; hidden: boolean }>(
         studio,
-        `({ locked: !!${layerButton('Unlock element')}, hidden: !!${layerButton('Show element')} })`,
+        `({ locked: !!${layerButton("Unlock element")}, hidden: !!${layerButton("Show element")} })`,
       );
-      check('Layers locks and hides the circle', set.locked && set.hidden, JSON.stringify(set));
+      check("Layers locks and hides the circle", set.locked && set.hidden, JSON.stringify(set));
       studio.session.close();
-      await vs.runCommand('Developer: Reload Webviews');
+      await vs.runCommand("Developer: Reload Webviews");
       // Let the old frame go before looking for the reloaded one.
       await sleep(3000);
       studio = await vs.studio();
@@ -400,17 +400,17 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
       await showLayers();
       const kept = await inStudio<{ locked: boolean; hidden: boolean }>(
         studio,
-        `({ locked: !!${layerButton('Unlock element')}, hidden: !!${layerButton('Show element')} })`,
+        `({ locked: !!${layerButton("Unlock element")}, hidden: !!${layerButton("Show element")} })`,
       );
       check(
-        'lock and hide are kept for the document after the webview reloads',
+        "lock and hide are kept for the document after the webview reloads",
         kept.locked && kept.hidden,
         JSON.stringify(kept),
       );
-      check('locking and hiding leave the file unchanged', (await codeText(studio)) === textBefore);
+      check("locking and hiding leave the file unchanged", (await codeText(studio)) === textBefore);
       await vs.screenshot(`${label}-3-flags-kept`);
-      await inStudio(studio, `${layerButton('Unlock element')}?.click()`);
-      await inStudio(studio, `${layerButton('Show element')}?.click()`);
+      await inStudio(studio, `${layerButton("Unlock element")}?.click()`);
+      await inStudio(studio, `${layerButton("Show element")}?.click()`);
       await sleep(600);
     }
 
@@ -423,7 +423,7 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         `(() => { const d = document.querySelector('[role=dialog][aria-label=Manual]'); return d ? { chapters: d.querySelectorAll('section[data-anchor=chapter]').length, select: !!d.querySelector('select') } : null; })()`,
       );
       check(
-        'the manual opens in the studio',
+        "the manual opens in the studio",
         !!opened && opened.chapters >= 8,
         JSON.stringify(opened),
       );
@@ -454,36 +454,36 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
         `document.querySelector('[role=dialog][aria-label=Manual] [tabindex="-1"]').scrollTop`,
       );
       check(
-        'the manual reopens where the reader left off',
+        "the manual reopens where the reader left off",
         before > 0 && Math.abs(after - before) < 2,
         `${Math.round(before)} -> ${Math.round(after)}`,
       );
-      await press(vs.page, 'Escape');
+      await press(vs.page, "Escape");
     }
 
     if (crlf) {
       // A canvas drag, then typing two lines at the end of the code, then save.
-      const from = await centerOf(studio, 'circle');
+      const from = await centerOf(studio, "circle");
       await drag(vs.page, from, { x: from.x + 40, y: from.y + 20 }, 8);
       await sleep(900);
-      await click(vs.page, await centerOf(studio, '.cm-content .cm-line:last-child'));
-      await press(vs.page, 'End', [MOD]);
-      await typeText(vs.page, '<!--a-->');
-      await press(vs.page, 'Enter');
-      await typeText(vs.page, '<!--b-->');
+      await click(vs.page, await centerOf(studio, ".cm-content .cm-line:last-child"));
+      await press(vs.page, "End", [MOD]);
+      await typeText(vs.page, "<!--a-->");
+      await press(vs.page, "Enter");
+      await typeText(vs.page, "<!--b-->");
       await sleep(900);
-      await press(vs.page, 's', [MOD]);
+      await press(vs.page, "s", [MOD]);
       await sleep(1200);
-      const onDisk = fs.readFileSync(file, 'utf8');
-      const lines = onDisk.split('\r\n');
-      const sampleLines = sample.split('\r\n');
+      const onDisk = fs.readFileSync(file, "utf8");
+      const lines = onDisk.split("\r\n");
+      const sampleLines = sample.split("\r\n");
       check(
         `[${label}] CRLF file: the drag edits the circle and nothing else`,
         !onDisk.includes('cx="50"') &&
           lines[1] === sampleLines[1] &&
-          lines[3] === '</svg>' &&
+          lines[3] === "</svg>" &&
           lines[0] === sampleLines[0],
-        dotLine(onDisk.replace(/\r/g, '')),
+        dotLine(onDisk.replace(/\r/g, "")),
       );
       check(
         `[${label}] CRLF file: typing lands at the end, Enter writes CRLF`,
@@ -492,12 +492,12 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
       );
       check(
         `[${label}] CRLF file: no bare LF line breaks`,
-        !onDisk.replace(/\r\n/g, '').includes('\n'),
+        !onDisk.replace(/\r\n/g, "").includes("\n"),
       );
     }
 
     const csp = studio.logs.filter((l) => /Content Security Policy|Refused to/i.test(l));
-    check(`[${label}] no CSP violations`, csp.length === 0, csp.slice(0, 2).join(' | '));
+    check(`[${label}] no CSP violations`, csp.length === 0, csp.slice(0, 2).join(" | "));
     studio.session.close();
   } catch (error) {
     check(`[${label}] run completed`, false, String(error));
@@ -509,13 +509,13 @@ async function run(label: string, theme: string, port: number, full: boolean, cr
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  if (!fs.existsSync(path.join(EXTENSION, 'package.json'))) {
-    throw new Error('Build the extension first: bun run build:extension');
+  if (!fs.existsSync(path.join(EXTENSION, "package.json"))) {
+    throw new Error("Build the extension first: bun run build:extension");
   }
-  await run('dark', 'Default Dark Modern', 9341, true);
+  await run("dark", "Default Dark Modern", 9341, true);
   if (!process.env.SMOKE_DARK_ONLY) {
-    await run('light', 'Default Light Modern', 9342, false, true);
-    await run('high-contrast', 'Default High Contrast', 9343, false);
+    await run("light", "Default Light Modern", 9342, false, true);
+    await run("high-contrast", "Default High Contrast", 9343, false);
   }
   const failed = results.filter((r) => !r.ok);
   console.log(

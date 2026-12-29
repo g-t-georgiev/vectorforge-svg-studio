@@ -3,28 +3,28 @@
  * registration, the browser's install prompt, and .svg files the operating system opens
  * with the installed app.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 /** Registers the build's sw.js (production builds only; the dev server has none). */
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  window.addEventListener("load", () => {
     // Relative, so each GitHub Pages branch build gets a worker scoped to its own folder.
-    navigator.serviceWorker.register('./sw.js').catch((error: unknown) => {
-      console.warn('Service worker registration failed', error);
+    navigator.serviceWorker.register("./sw.js").catch((error: unknown) => {
+      console.warn("Service worker registration failed", error);
     });
   });
 }
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
 function isStandalone(): boolean {
   return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: window-controls-overlay)').matches
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: window-controls-overlay)").matches
   );
 }
 
@@ -43,11 +43,11 @@ export function useInstallPrompt(): { install: () => Promise<void> } | null {
       setEvent(e as BeforeInstallPromptEvent);
     };
     const onInstalled = () => setEvent(null);
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 

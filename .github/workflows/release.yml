@@ -166,7 +166,7 @@ jobs:
       # VF_RELEASE=1: the studio shows the plain version, without a commit suffix.
       - run: bun run build:extension
         env:
-          VF_RELEASE: '1'
+          VF_RELEASE: "1"
 
       - name: The package carries the released version
         run: test -f "dist-extension/$VSIX"
@@ -345,7 +345,7 @@ jobs:
           bun run build:extension
           test -f "dist-extension/$VSIX"
         env:
-          VF_PRE_RELEASE: '1'
+          VF_PRE_RELEASE: "1"
 
       - uses: actions/upload-artifact@v7
         if: steps.ci.outputs.publish == 'true'

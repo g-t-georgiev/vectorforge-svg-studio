@@ -3,7 +3,7 @@
  * in (the web app or VS Code). Ids are stable: they are used as anchors and remembered as
  * the reading position.
  */
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 
 export interface ManualSection {
   id: string;
@@ -19,7 +19,7 @@ export interface ManualChapter {
 }
 
 export interface ManualContext {
-  host: 'web' | 'vscode';
+  host: "web" | "vscode";
   /** "Ctrl" or "⌘". */
   mod: string;
 }
@@ -64,11 +64,11 @@ function Shortcuts({ rows }: { rows: Array<[ReactNode, string]> }) {
 }
 
 export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
-  const web = host === 'web';
+  const web = host === "web";
   return [
     {
-      id: 'start',
-      title: 'Getting started',
+      id: "start",
+      title: "Getting started",
       intro: (
         <P>
           VectorForge edits SVG files two ways at once: as code, and directly on a live canvas.
@@ -78,8 +78,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ),
       sections: [
         {
-          id: 'start-layout',
-          title: 'Layout',
+          id: "start-layout",
+          title: "Layout",
           body: (
             <>
               <P>The toolbar switches between four layouts:</P>
@@ -103,13 +103,13 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'start-files',
-          title: web ? 'Opening files' : 'Opening SVG files in VS Code',
+          id: "start-files",
+          title: web ? "Opening files" : "Opening SVG files in VS Code",
           body: web ? (
             <>
               <P>
                 Use <strong>Open .svg</strong>, drop a file onto the window, or start from the
-                <strong> New</strong> button. Each file gets its own tab; a tab shows{' '}
+                <strong> New</strong> button. Each file gets its own tab; a tab shows{" "}
                 <em>Modified</em> once you change it.
               </P>
               <P>
@@ -123,7 +123,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               <P>
                 VS Code also has a built-in Image Preview for SVG. The first time the studio opens,
                 choose <strong>Make Default</strong> so <code>.svg</code> files always open here.
-                You can switch any time with <strong>Reopen Editor With…</strong>, and{' '}
+                You can switch any time with <strong>Reopen Editor With…</strong>, and{" "}
                 <strong>Text Editor</strong> in the toolbar opens the plain text editor.
               </P>
               <P>
@@ -134,20 +134,20 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'start-version',
-          title: 'Versions and what changed',
+          id: "start-version",
+          title: "Versions and what changed",
           body: (
             <>
               <P>
-                The version you are running is shown{' '}
-                {web ? 'next to the name in the top bar and ' : ''}
+                The version you are running is shown{" "}
+                {web ? "next to the name in the top bar and " : ""}
                 at the top of this manual. A build that is not a release adds the commit it was
                 built from, for example <code>1.2.0+f97b93f</code>.
               </P>
               <P>
                 {web
-                  ? 'Every release is listed with its new features and fixes in the changelog on the project’s GitHub Releases page, which also has the VS Code extension (.vsix) to download.'
-                  : 'The Changelog tab on the extension’s page in VS Code lists every release with its new features and fixes. Each release is also on the project’s GitHub Releases page, with the .vsix to install by hand.'}
+                  ? "Every release is listed with its new features and fixes in the changelog on the project’s GitHub Releases page, which also has the VS Code extension (.vsix) to download."
+                  : "The Changelog tab on the extension’s page in VS Code lists every release with its new features and fixes. Each release is also on the project’s GitHub Releases page, with the .vsix to install by hand."}
               </P>
             </>
           ),
@@ -155,13 +155,13 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'canvas',
-      title: 'The canvas',
+      id: "canvas",
+      title: "The canvas",
       intro: <P>The canvas renders the file live. Select, move, resize and rotate here.</P>,
       sections: [
         {
-          id: 'canvas-select',
-          title: 'Selecting',
+          id: "canvas-select",
+          title: "Selecting",
           body: (
             <>
               <Ul>
@@ -183,8 +183,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-multi',
-          title: 'Selecting several elements',
+          id: "canvas-multi",
+          title: "Selecting several elements",
           body: (
             <>
               <Ul>
@@ -210,7 +210,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               </P>
               <P>
                 Several selected elements share one box: drag them together, drag its handles to
-                resize or rotate them all, nudge them with the arrow keys, or press{' '}
+                resize or rotate them all, nudge them with the arrow keys, or press{" "}
                 <Kbd>Delete</Kbd>. Each of these is one undo step. Properties shows what they have
                 in common and sets fill, stroke and stroke width on all of them at once.
               </P>
@@ -218,8 +218,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-boolean',
-          title: 'Combining shapes',
+          id: "canvas-boolean",
+          title: "Combining shapes",
           body: (
             <>
               <P>
@@ -257,13 +257,13 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-view',
-          title: 'Zooming and panning',
+          id: "canvas-view",
+          title: "Zooming and panning",
           body: (
             <Ul>
               <li>Scroll to zoom toward the pointer; the percentage shows the real scale.</li>
               <li>
-                Drag the empty area around the drawing, drag with the middle button, or hold{' '}
+                Drag the empty area around the drawing, drag with the middle button, or hold{" "}
                 <Kbd>Space</Kbd> and drag to pan. (Dragging across empty space on the drawing itself
                 selects with a box.)
               </li>
@@ -272,8 +272,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-move',
-          title: 'Moving and smart guides',
+          id: "canvas-move",
+          title: "Moving and smart guides",
           body: (
             <>
               <P>
@@ -295,13 +295,13 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-resize',
-          title: 'Resizing and rotating',
+          id: "canvas-resize",
+          title: "Resizing and rotating",
           body: (
             <>
               <Ul>
                 <li>
-                  Drag one of the eight square handles to resize; the opposite side stays put.{' '}
+                  Drag one of the eight square handles to resize; the opposite side stays put.{" "}
                   <Kbd>Shift</Kbd> keeps the proportions (circles always do).
                 </li>
                 <li>
@@ -317,21 +317,21 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'canvas-delete',
-          title: 'Deleting and undo',
+          id: "canvas-delete",
+          title: "Deleting and undo",
           body: (
             <P>
-              <Kbd>Delete</Kbd> removes the selected element. <Kbd>{mod}+Z</Kbd> undoes and{' '}
+              <Kbd>Delete</Kbd> removes the selected element. <Kbd>{mod}+Z</Kbd> undoes and{" "}
               <Kbd>{mod}+Shift+Z</Kbd> or <Kbd>{mod}+Y</Kbd> redoes, from the canvas or the code
-              editor{web ? '' : ', through VS Code'}.
+              editor{web ? "" : ", through VS Code"}.
             </P>
           ),
         },
       ],
     },
     {
-      id: 'points',
-      title: 'Editing points',
+      id: "points",
+      title: "Editing points",
       intro: (
         <P>
           Paths, polygons, polylines and lines can be edited point by point. Double-click the
@@ -340,8 +340,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ),
       sections: [
         {
-          id: 'points-move',
-          title: 'Moving points and handles',
+          id: "points-move",
+          title: "Moving points and handles",
           body: (
             <P>
               Squares are points and circles are curve handles. Drag either; moving a point brings
@@ -350,8 +350,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'points-add',
-          title: 'Adding and removing points',
+          id: "points-add",
+          title: "Adding and removing points",
           body: (
             <Ul>
               <li>Double-click the outline to add a point there; curves keep their shape.</li>
@@ -362,8 +362,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'points-curves',
-          title: 'Lines and curves',
+          id: "points-curves",
+          title: "Lines and curves",
           body: (
             <P>
               Double-click a point to switch the segment that ends there between a straight line and
@@ -374,8 +374,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'drawing',
-      title: 'Drawing',
+      id: "drawing",
+      title: "Drawing",
       intro: (
         <P>
           The tool rail on the canvas creates new shapes and text, and edits gradients. New elements
@@ -384,8 +384,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ),
       sections: [
         {
-          id: 'drawing-shapes',
-          title: 'Rectangles, ellipses and lines',
+          id: "drawing-shapes",
+          title: "Rectangles, ellipses and lines",
           body: (
             <>
               <P>
@@ -404,8 +404,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'drawing-pen',
-          title: 'Pen',
+          id: "drawing-pen",
+          title: "Pen",
           body: (
             <Ul>
               <li>
@@ -419,8 +419,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'drawing-text',
-          title: 'Text',
+          id: "drawing-text",
+          title: "Text",
           body: (
             <>
               <Ul>
@@ -445,8 +445,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'drawing-gradient',
-          title: 'Gradients',
+          id: "drawing-gradient",
+          title: "Gradients",
           body: (
             <>
               <P>
@@ -459,7 +459,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                   gradient a circle with its center and radius.
                 </li>
                 <li>
-                  Drag the end points (or the center, radius and focal point). <Kbd>Shift</Kbd>{' '}
+                  Drag the end points (or the center, radius and focal point). <Kbd>Shift</Kbd>{" "}
                   keeps the line at 45° steps.
                 </li>
                 <li>
@@ -484,8 +484,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'layers',
-      title: 'Layers',
+      id: "layers",
+      title: "Layers",
       intro: (
         <P>
           The Layers tab lists every element in file order: later elements are drawn on top.
@@ -494,8 +494,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ),
       sections: [
         {
-          id: 'layers-order',
-          title: 'Order and groups',
+          id: "layers-order",
+          title: "Order and groups",
           body: (
             <>
               <Ul>
@@ -516,8 +516,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'layers-group',
-          title: 'Grouping and ungrouping',
+          id: "layers-group",
+          title: "Grouping and ungrouping",
           body: (
             <>
               <Ul>
@@ -542,8 +542,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'layers-lock-hide',
-          title: 'Lock and hide',
+          id: "layers-lock-hide",
+          title: "Lock and hide",
           body: (
             <>
               <P>
@@ -568,24 +568,24 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'properties',
-      title: 'Properties',
+      id: "properties",
+      title: "Properties",
       intro: <P>The Properties tab edits the selected element.</P>,
       sections: [
         {
-          id: 'properties-appearance',
-          title: 'Appearance',
+          id: "properties-appearance",
+          title: "Appearance",
           body: (
             <P>
-              Fill and stroke take a color from the swatch, any CSS value in the text field, or{' '}
+              Fill and stroke take a color from the swatch, any CSS value in the text field, or{" "}
               <strong>none</strong>. Stroke width and opacity are below. When the element sets a
               value in its <code>style</code> attribute, it is changed there.
             </P>
           ),
         },
         {
-          id: 'properties-gradients',
-          title: 'Gradients',
+          id: "properties-gradients",
+          title: "Gradients",
           body: (
             <>
               <P>
@@ -595,7 +595,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
               </P>
               <P>
                 When the paint is a gradient, its stops are listed below: change a color, its
-                position or opacity (in %), remove a stop with ×, and add one with{' '}
+                position or opacity (in %), remove a stop with ×, and add one with{" "}
                 <strong>Add stop</strong> or by clicking the preview bar where it should go. A new
                 stop takes the color the gradient already has there. The header says how many shapes
                 share the gradient.
@@ -604,8 +604,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'properties-text',
-          title: 'Text',
+          id: "properties-text",
+          title: "Text",
           body: (
             <P>
               For text, the Text section edits the content, font family (pick a suggestion or type
@@ -615,13 +615,13 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ),
         },
         {
-          id: 'properties-fields',
-          title: 'Geometry and attributes',
+          id: "properties-fields",
+          title: "Geometry and attributes",
           body: (
             <P>
               Geometry fields (x, y, width, r…) depend on the element. The attribute list shows
               everything on the element: edit a value, remove it with ×, or add a new one at the
-              bottom. A field saves on <Kbd>Enter</Kbd> or when you leave it; <Kbd>Esc</Kbd>{' '}
+              bottom. A field saves on <Kbd>Enter</Kbd> or when you leave it; <Kbd>Esc</Kbd>{" "}
               reverts.
             </P>
           ),
@@ -629,19 +629,19 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'code',
-      title: 'The code editor',
+      id: "code",
+      title: "The code editor",
       sections: [
         {
-          id: 'code-editing',
-          title: 'Editing XML',
+          id: "code-editing",
+          title: "Editing XML",
           body: (
             <>
               <P>
-                The editor highlights XML, matches tags, and folds elements. <Kbd>{mod}+F</Kbd>{' '}
-                searches. <strong>Format XML</strong> re-indents the file; <strong>Copy</strong>{' '}
-                copies it. <strong>Data URI</strong> copies it as a{' '}
-                <code>data:image/svg+xml;charset=utf-8,…</code> address to paste into CSS{' '}
+                The editor highlights XML, matches tags, and folds elements. <Kbd>{mod}+F</Kbd>{" "}
+                searches. <strong>Format XML</strong> re-indents the file; <strong>Copy</strong>{" "}
+                copies it. <strong>Data URI</strong> copies it as a{" "}
+                <code>data:image/svg+xml;charset=utf-8,…</code> address to paste into CSS{" "}
                 <code>background-image: url(…)</code> or an <code>&lt;img src&gt;</code>.
               </P>
               <P>
@@ -654,23 +654,23 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'optimize',
-      title: 'Optimizing',
+      id: "optimize",
+      title: "Optimizing",
       sections: [
         {
-          id: 'optimize-passes',
-          title: 'Presets and passes',
+          id: "optimize-passes",
+          title: "Presets and passes",
           body: (
             <P>
-              The Optimize tab shows the projected size. Pick <strong>Safe</strong>,{' '}
+              The Optimize tab shows the projected size. Pick <strong>Safe</strong>,{" "}
               <strong>Balanced</strong> or <strong>Aggressive</strong>, or switch individual passes
               and the number precision. Each pass shows what it saves.
             </P>
           ),
         },
         {
-          id: 'optimize-apply',
-          title: 'Reviewing and applying',
+          id: "optimize-apply",
+          title: "Reviewing and applying",
           body: (
             <P>
               The <strong>Diff</strong> layout shows the original and optimized drawing and a
@@ -683,8 +683,8 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
           ? []
           : [
               {
-                id: 'optimize-explorer',
-                title: 'Optimizing files from the Explorer',
+                id: "optimize-explorer",
+                title: "Optimizing files from the Explorer",
                 body: (
                   <P>
                     Without opening them: select one or more <code>.svg</code> files in VS Code's
@@ -700,18 +700,18 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'export',
-      title: 'Exporting',
+      id: "export",
+      title: "Exporting",
       sections: [
         {
-          id: 'export-files',
-          title: 'PNG and SVG',
+          id: "export-files",
+          title: "PNG and SVG",
           body: web ? (
             <>
               <P>
                 The download buttons in the canvas toolbar save a PNG or a copy of the SVG. Pick the
                 PNG scale (1x, 2x or 4x of the drawing's width and height, or of its viewBox without
-                them; 2x by default) in the list next to the PNG button: the file is named{' '}
+                them; 2x by default) in the list next to the PNG button: the file is named{" "}
                 <code>name.png</code>, <code>name@2x.png</code> or <code>name@4x.png</code>.
               </P>
               <P>
@@ -726,7 +726,7 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 The export buttons in the canvas toolbar save a PNG or a copy of the SVG through VS
                 Code's save dialog. Pick the PNG scale (1x, 2x or 4x of the drawing's width and
                 height, or of its viewBox without them; 2x by default) in the list next to the PNG
-                button: the file is proposed as <code>name.png</code>, <code>name@2x.png</code> or{' '}
+                button: the file is proposed as <code>name.png</code>, <code>name@2x.png</code> or{" "}
                 <code>name@4x.png</code>. The SVG copy is proposed as <code>name-copy.svg</code> so
                 it never replaces the file you are editing.
               </P>
@@ -741,51 +741,51 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
       ],
     },
     {
-      id: 'shortcuts',
-      title: 'Keyboard shortcuts',
+      id: "shortcuts",
+      title: "Keyboard shortcuts",
       sections: [
         {
-          id: 'shortcuts-all',
-          title: 'Canvas and tools',
+          id: "shortcuts-all",
+          title: "Canvas and tools",
           body: (
             <Shortcuts
               rows={[
-                [<Kbd>V</Kbd>, 'Select tool'],
+                [<Kbd>V</Kbd>, "Select tool"],
                 [
                   <>
                     <Kbd>R</Kbd> <Kbd>E</Kbd> <Kbd>L</Kbd> <Kbd>P</Kbd> <Kbd>T</Kbd> <Kbd>G</Kbd>
                   </>,
-                  'Rectangle, ellipse, line, pen, text, gradient',
+                  "Rectangle, ellipse, line, pen, text, gradient",
                 ],
-                [<Kbd>Esc</Kbd>, 'Cancel, leave point editing, deselect'],
-                [<Kbd>Shift</Kbd>, 'Hold while clicking to add to the selection'],
-                [<Kbd>{mod}+A</Kbd>, 'Select everything at the current level'],
-                [<Kbd>Delete</Kbd>, 'Delete the selection (or point)'],
-                [<Kbd>↑ ↓ ← →</Kbd>, 'Nudge one unit (Shift: ten)'],
-                [<Kbd>Enter</Kbd>, 'Edit points or text / finish a pen path or text'],
+                [<Kbd>Esc</Kbd>, "Cancel, leave point editing, deselect"],
+                [<Kbd>Shift</Kbd>, "Hold while clicking to add to the selection"],
+                [<Kbd>{mod}+A</Kbd>, "Select everything at the current level"],
+                [<Kbd>Delete</Kbd>, "Delete the selection (or point)"],
+                [<Kbd>↑ ↓ ← →</Kbd>, "Nudge one unit (Shift: ten)"],
+                [<Kbd>Enter</Kbd>, "Edit points or text / finish a pen path or text"],
                 [
                   <>
                     <Kbd>{mod}+[</Kbd> <Kbd>{mod}+]</Kbd>
                   </>,
-                  'Move back / forward',
+                  "Move back / forward",
                 ],
-                [<Kbd>{mod}+G</Kbd>, 'Group'],
-                [<Kbd>{mod}+Shift+G</Kbd>, 'Ungroup'],
+                [<Kbd>{mod}+G</Kbd>, "Group"],
+                [<Kbd>{mod}+Shift+G</Kbd>, "Ungroup"],
                 [
                   <>
                     <Kbd>Alt+Shift+U</Kbd> <Kbd>S</Kbd> <Kbd>I</Kbd> <Kbd>X</Kbd>
                   </>,
-                  'Union, subtract, intersect, exclude the selected shapes',
+                  "Union, subtract, intersect, exclude the selected shapes",
                 ],
-                [<Kbd>{mod}+Z</Kbd>, 'Undo'],
+                [<Kbd>{mod}+Z</Kbd>, "Undo"],
                 [
                   <>
                     <Kbd>{mod}+Shift+Z</Kbd> <Kbd>{mod}+Y</Kbd>
                   </>,
-                  'Redo',
+                  "Redo",
                 ],
-                [<Kbd>Space</Kbd>, 'Hold and drag to pan'],
-                [<Kbd>{mod}+F</Kbd>, 'Search in the code editor'],
+                [<Kbd>Space</Kbd>, "Hold and drag to pan"],
+                [<Kbd>{mod}+F</Kbd>, "Search in the code editor"],
               ]}
             />
           ),

@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FilePlus2, Moon, Sun, Upload } from 'lucide-react';
-import { ArchitectureGuideView } from './components/ArchitectureGuideView';
-import { ExtensionBlueprintView } from './components/ExtensionBlueprintView';
-import { TopBar } from './components/TopBar';
-import { useInstallPrompt, useLaunchedFiles } from './pwa/pwa';
-import { SAMPLE_SVGS } from './shared/sampleSvgs';
-import { applyTextChanges, type TextChange } from './shared/textChanges';
-import type { AppSection } from './shared/types';
-import { StudioHostContext, webStudioHost } from './studio/host';
-import { StudioShell } from './studio/StudioShell';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FilePlus2, Moon, Sun, Upload } from "lucide-react";
+import { ArchitectureGuideView } from "./components/ArchitectureGuideView";
+import { ExtensionBlueprintView } from "./components/ExtensionBlueprintView";
+import { TopBar } from "./components/TopBar";
+import { useInstallPrompt, useLaunchedFiles } from "./pwa/pwa";
+import { SAMPLE_SVGS } from "./shared/sampleSvgs";
+import { applyTextChanges, type TextChange } from "./shared/textChanges";
+import type { AppSection } from "./shared/types";
+import { StudioHostContext, webStudioHost } from "./studio/host";
+import { StudioShell } from "./studio/StudioShell";
 
 interface WorkspaceTab {
   id: string;
@@ -27,7 +27,7 @@ const INITIAL_TABS: WorkspaceTab[] = SAMPLE_SVGS.map((s) => ({
 const BLANK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">\n  <rect x="20" y="20" width="120" height="120" rx="20" fill="#1E293B" stroke="#3B82F6" stroke-width="4" />\n  <circle cx="80" cy="80" r="28" fill="#60A5FA" />\n</svg>`;
 
 export default function App() {
-  const [section, setSection] = useState<AppSection>('studio');
+  const [section, setSection] = useState<AppSection>("studio");
   const [tabs, setTabs] = useState<WorkspaceTab[]>(INITIAL_TABS);
   const [activeTabId, setActiveTabId] = useState<string>(INITIAL_TABS[0].id);
   const [isDark, setIsDark] = useState(true);
@@ -41,7 +41,7 @@ export default function App() {
 
   // Sync Tailwind dark mode class on <html>; the studio tokens switch with it.
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
 
   const editActiveSvg = useCallback(
@@ -59,11 +59,11 @@ export default function App() {
     const id = `${idPrefix}-${Date.now()}`;
     setTabs((prev) => [...prev, { id, filename, svg, initialSvg: svg }]);
     setActiveTabId(id);
-    setSection('studio');
+    setSection("studio");
   };
 
   const loadSvgFile = async (file: File) => {
-    openTab(file.name || 'imported.svg', await file.text(), 'file');
+    openTab(file.name || "imported.svg", await file.text(), "file");
   };
 
   // Installed app: .svg files opened with VectorForge from the operating system.
@@ -82,8 +82,8 @@ export default function App() {
             onClick={() => setActiveTabId(tab.id)}
             className={`h-8 px-3 rounded-t text-xs font-mono flex items-center gap-2 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isActive
-                ? 'bg-vf-surface border-vf-border border-b-transparent text-vf-fg font-medium'
-                : 'border-transparent text-vf-muted hover:text-vf-fg hover:bg-vf-hover'
+                ? "bg-vf-surface border-vf-border border-b-transparent text-vf-fg font-medium"
+                : "border-transparent text-vf-muted hover:text-vf-fg hover:bg-vf-hover"
             }`}
           >
             <span className="truncate max-w-[140px]">{tab.filename}</span>
@@ -94,7 +94,7 @@ export default function App() {
 
       <button
         type="button"
-        onClick={() => openTab(`untitled-${tabs.length + 1}.svg`, BLANK_SVG, 'new')}
+        onClick={() => openTab(`untitled-${tabs.length + 1}.svg`, BLANK_SVG, "new")}
         title="New SVG file"
         className="p-1.5 ml-1 text-vf-muted hover:text-vf-fg rounded hover:bg-vf-hover cursor-pointer shrink-0"
       >
@@ -117,7 +117,7 @@ export default function App() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void loadSvgFile(file);
-          e.target.value = '';
+          e.target.value = "";
         }}
       />
     </>
@@ -127,7 +127,7 @@ export default function App() {
     <button
       type="button"
       onClick={() => setIsDark((d) => !d)}
-      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       className="p-1.5 rounded border border-vf-control-border bg-vf-input text-vf-muted hover:bg-vf-hover transition-colors cursor-pointer"
     >
       {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -149,7 +149,7 @@ export default function App() {
         e.preventDefault();
         setIsDraggingFile(false);
         const file = e.dataTransfer.files?.[0];
-        if (file && (file.name.endsWith('.svg') || file.type === 'image/svg+xml')) {
+        if (file && (file.name.endsWith(".svg") || file.type === "image/svg+xml")) {
           void loadSvgFile(file);
         }
       }}
@@ -160,7 +160,7 @@ export default function App() {
         onInstall={installPrompt ? () => void installPrompt.install() : undefined}
       />
 
-      {section === 'studio' && (
+      {section === "studio" && (
         <StudioHostContext.Provider value={webStudioHost}>
           <StudioShell
             variant="full"
@@ -174,9 +174,9 @@ export default function App() {
         </StudioHostContext.Provider>
       )}
 
-      {section === 'extension' && <ExtensionBlueprintView />}
+      {section === "extension" && <ExtensionBlueprintView />}
 
-      {section === 'architecture' && <ArchitectureGuideView />}
+      {section === "architecture" && <ArchitectureGuideView />}
 
       {/* Drag & Drop File Overlay */}
       {isDraggingFile && (

@@ -1,24 +1,24 @@
-import { useMemo, useState } from 'react';
-import { Check, Copy, FileCode2 } from 'lucide-react';
-import { CLIENT_EXTENSION_FILES } from '../shared/extensionClientFiles';
-import type { ExtensionFileEntry } from '../shared/types';
+import { useMemo, useState } from "react";
+import { Check, Copy, FileCode2 } from "lucide-react";
+import { CLIENT_EXTENSION_FILES } from "../shared/extensionClientFiles";
+import type { ExtensionFileEntry } from "../shared/types";
 
-const CATEGORY_LABELS: Record<ExtensionFileEntry['category'], string> = {
-  manifest: 'Manifest',
-  'extension-host': 'Extension Host (Node)',
-  webview: 'Webview Client (React)',
-  build: 'Build & Packaging',
-  tests: 'Integration Tests',
-  shared: 'Shared with Web App (src/shared)',
+const CATEGORY_LABELS: Record<ExtensionFileEntry["category"], string> = {
+  manifest: "Manifest",
+  "extension-host": "Extension Host (Node)",
+  webview: "Webview Client (React)",
+  build: "Build & Packaging",
+  tests: "Integration Tests",
+  shared: "Shared with Web App (src/shared)",
 };
 
 const CATEGORY_ORDER = [
-  'manifest',
-  'extension-host',
-  'shared',
-  'webview',
-  'build',
-  'tests',
+  "manifest",
+  "extension-host",
+  "shared",
+  "webview",
+  "build",
+  "tests",
 ] as const;
 
 // Read-only source browser. The sources are bundled at build time with Vite `?raw`
@@ -33,7 +33,7 @@ export function ExtensionBlueprintView() {
     [files, selectedPath],
   );
 
-  const lines = useMemo(() => activeFile.content.split('\n'), [activeFile.content]);
+  const lines = useMemo(() => activeFile.content.split("\n"), [activeFile.content]);
 
   const handleCopy = async () => {
     try {
@@ -55,7 +55,7 @@ export function ExtensionBlueprintView() {
               VS Code Extension Project
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {files.length} files · build with{' '}
+              {files.length} files · build with{" "}
               <code className="font-mono">bun run build:extension</code>
             </p>
           </div>
@@ -79,8 +79,8 @@ export function ExtensionBlueprintView() {
                       onClick={() => setSelectedPath(file.path)}
                       className={`w-full px-4 py-1.5 text-left text-xs font-mono flex items-center gap-2 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-blue-600/15 text-blue-600 dark:text-blue-400 font-medium'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-[#19202A]'
+                          ? "bg-blue-600/15 text-blue-600 dark:text-blue-400 font-medium"
+                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-[#19202A]"
                       }`}
                     >
                       <FileCode2 className="w-3.5 h-3.5 shrink-0 opacity-75" />
@@ -133,7 +133,7 @@ export function ExtensionBlueprintView() {
                   <td className="w-10 pr-4 text-right select-none text-slate-400 dark:text-slate-600 tabular-nums align-top">
                     {i + 1}
                   </td>
-                  <td className="whitespace-pre">{line || ' '}</td>
+                  <td className="whitespace-pre">{line || " "}</td>
                 </tr>
               ))}
             </tbody>

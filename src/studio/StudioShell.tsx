@@ -6,7 +6,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-} from 'react';
+} from "react";
 import {
   Code2,
   Columns2,
@@ -15,7 +15,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   BookOpen,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   insertChildChange,
   isHidden,
@@ -24,16 +24,16 @@ import {
   moveElementChanges,
   siblingOf,
   type DropPosition,
-} from '../shared/svgDocumentEdits';
+} from "../shared/svgDocumentEdits";
 import {
   findElementAtOffset,
   findElementById,
   removeAttributeChange,
   setAttributeChange,
-} from '../shared/svgSource';
-import { booleanBlocker, booleanChanges, type BooleanOperation } from '../shared/svgBooleans';
-import { analyzeSvgMetrics, formatSvgXml, optimizeSvg } from '../shared/svgOptimizer';
-import { gestureChanges, type ElementGesture } from '../shared/svgTransform';
+} from "../shared/svgSource";
+import { booleanBlocker, booleanChanges, type BooleanOperation } from "../shared/svgBooleans";
+import { analyzeSvgMetrics, formatSvgXml, optimizeSvg } from "../shared/svgOptimizer";
+import { gestureChanges, type ElementGesture } from "../shared/svgTransform";
 import {
   deleteElementsChanges,
   groupChanges,
@@ -43,7 +43,7 @@ import {
   toggleInSelection,
   ungroupBlocker,
   ungroupChanges,
-} from '../shared/svgSelectionEdits';
+} from "../shared/svgSelectionEdits";
 import {
   addStopChanges,
   createGradientChanges,
@@ -56,33 +56,33 @@ import {
   setStopChanges,
   type GradientKind,
   type PaintProperty,
-} from '../shared/svgGradients';
-import { lineEndingView } from '../shared/lineEndings';
-import { readTextContent, setTextContentChanges } from '../shared/svgText';
-import { applyTextChanges, diffText, mapOffset, type TextChange } from '../shared/textChanges';
+} from "../shared/svgGradients";
+import { lineEndingView } from "../shared/lineEndings";
+import { readTextContent, setTextContentChanges } from "../shared/svgText";
+import { applyTextChanges, diffText, mapOffset, type TextChange } from "../shared/textChanges";
 import {
   DEFAULT_OPTIMIZATION_OPTIONS,
   type EditorLayoutMode,
   type OptimizationOptions,
   type SvgElementNode,
-} from '../shared/types';
-import { DiffViewerPane } from './components/DiffViewerPane';
-import type { GradientActions } from './components/GradientEditor';
-import { Inspector, type InspectorTab } from './components/Inspector';
-import { SvgPreviewCanvas } from './components/SvgPreviewCanvas';
-import { XmlCodeEditor, type EditorCommands, type RevealRequest } from './components/XmlCodeEditor';
-import { useStudioHost } from './host';
-import { ManualPanel } from './manual/ManualPanel';
-import { readManualMemory, writeManualMemory } from './manual/manualState';
-import { useEditorFlags, type SavedEditorFlags } from './useEditorFlags';
-import { useElementSize } from './useElementSize';
+} from "../shared/types";
+import { DiffViewerPane } from "./components/DiffViewerPane";
+import type { GradientActions } from "./components/GradientEditor";
+import { Inspector, type InspectorTab } from "./components/Inspector";
+import { SvgPreviewCanvas } from "./components/SvgPreviewCanvas";
+import { XmlCodeEditor, type EditorCommands, type RevealRequest } from "./components/XmlCodeEditor";
+import { useStudioHost } from "./host";
+import { ManualPanel } from "./manual/ManualPanel";
+import { readManualMemory, writeManualMemory } from "./manual/manualState";
+import { useEditorFlags, type SavedEditorFlags } from "./useEditorFlags";
+import { useElementSize } from "./useElementSize";
 
 /**
  * `full`: the web companion, where the studio owns the window.
  * `compact`: the VS Code webview, which usually gets an editor group; denser chrome and
  * the inspector starts hidden. Both variants also adapt to their measured width.
  */
-export type StudioVariant = 'full' | 'compact';
+export type StudioVariant = "full" | "compact";
 
 /** UI state a host may persist (VS Code keeps it with the webview's getState/setState). */
 export interface StudioUiState {
@@ -121,10 +121,10 @@ export interface StudioShellProps {
 }
 
 const LAYOUT_MODES = [
-  { id: 'split', label: 'Split', icon: Columns2 },
-  { id: 'code', label: 'Code', icon: Code2 },
-  { id: 'preview', label: 'Preview', icon: Eye },
-  { id: 'diff', label: 'Diff', icon: GitCompareArrows },
+  { id: "split", label: "Split", icon: Columns2 },
+  { id: "code", label: "Code", icon: Code2 },
+  { id: "preview", label: "Preview", icon: Eye },
+  { id: "diff", label: "Diff", icon: GitCompareArrows },
 ] as const;
 
 /** Below this width the split stacks code above preview. */
@@ -146,13 +146,13 @@ export function StudioShell({
   toolbarEnd,
 }: StudioShellProps) {
   const [layoutMode, setLayoutMode] = useState<EditorLayoutMode>(
-    initialUiState?.layoutMode ?? 'split',
+    initialUiState?.layoutMode ?? "split",
   );
   // Open by default only where it docks; as an overlay it would cover the editor on load.
   const [inspectorOpen, setInspectorOpen] = useState(
     () =>
       initialUiState?.inspectorOpen ??
-      (variant === 'full' && window.innerWidth >= DOCK_INSPECTOR_FROM_PX),
+      (variant === "full" && window.innerWidth >= DOCK_INSPECTOR_FROM_PX),
   );
   const [splitPercent, setSplitPercent] = useState(initialUiState?.splitPercent ?? 48);
   const [options, setOptions] = useState<OptimizationOptions>(
@@ -185,7 +185,7 @@ export function StudioShell({
   );
 
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(
-    initialUiState?.inspectorTab ?? 'layers',
+    initialUiState?.inspectorTab ?? "layers",
   );
   /**
    * Selected elements (SvgElementNode.id), from the canvas, the inspector or the code
@@ -348,7 +348,7 @@ export function StudioShell({
     (id: string, direction: -1 | 1) => {
       const node = findElementById(analysis.tree, id);
       const sibling = node ? siblingOf(analysis.tree, node, direction) : null;
-      if (node && sibling) handleMoveElement(id, sibling.id, direction < 0 ? 'before' : 'after');
+      if (node && sibling) handleMoveElement(id, sibling.id, direction < 0 ? "before" : "after");
     },
     [analysis.tree, handleMoveElement],
   );
@@ -424,7 +424,7 @@ export function StudioShell({
     (ids: readonly string[]) => {
       const groups = normalizeSelection(ids)
         .map((id) => findElementById(analysis.tree, id))
-        .filter((n): n is SvgElementNode => n !== null && n.tag === 'g');
+        .filter((n): n is SvgElementNode => n !== null && n.tag === "g");
       const changes: TextChange[] = [];
       const children: SvgElementNode[] = [];
       for (const group of groups) {
@@ -458,7 +458,7 @@ export function StudioShell({
         .map((id) => findElementById(analysis.tree, id))
         .filter((n): n is SvgElementNode => n !== null);
       const result = booleanChanges(nodes, text, op);
-      if ('error' in result) return;
+      if ("error" in result) return;
       onEdit(result.changes);
       selectElements([result.resultId]);
     },
@@ -619,10 +619,10 @@ export function StudioShell({
   useEffect(() => {
     if (!inspectorOpen || inspectorDocked) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectorOpen(false);
+      if (e.key === "Escape") setInspectorOpen(false);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [inspectorOpen, inspectorDocked]);
 
   const editor = (
@@ -635,7 +635,7 @@ export function StudioShell({
       reveal={reveal}
       onCursorChange={handleCursorChange}
       // In VS Code, undo/redo belongs to the TextDocument.
-      undoHistory={host.kind === 'web'}
+      undoHistory={host.kind === "web"}
       commandsRef={editorCommands}
     />
   );
@@ -659,14 +659,14 @@ export function StudioShell({
       onStopOffset={handleStopOffset}
       onCreateGradient={handleCreateGradient}
       // In VS Code, undo/redo already reach the TextDocument from anywhere.
-      onUndo={host.kind === 'web' ? () => editorCommands.current?.undo() : undefined}
-      onRedo={host.kind === 'web' ? () => editorCommands.current?.redo() : undefined}
+      onUndo={host.kind === "web" ? () => editorCommands.current?.undo() : undefined}
+      onRedo={host.kind === "web" ? () => editorCommands.current?.redo() : undefined}
       lockedIds={lockedIds}
       hiddenIds={hiddenIds}
     />
   );
 
-  const compact = variant === 'compact';
+  const compact = variant === "compact";
 
   return (
     <div
@@ -676,7 +676,7 @@ export function StudioShell({
     >
       {/* Toolbar: host controls, layout switcher, inspector toggle */}
       <div
-        className={`${compact ? 'h-9' : 'h-11'} shrink-0 border-b border-vf-border bg-vf-chrome px-2 @2xl:px-3 flex items-center justify-between gap-3 overflow-x-auto`}
+        className={`${compact ? "h-9" : "h-11"} shrink-0 border-b border-vf-border bg-vf-chrome px-2 @2xl:px-3 flex items-center justify-between gap-3 overflow-x-auto`}
       >
         <div className="flex items-center gap-1 min-w-0">{toolbarStart}</div>
 
@@ -698,7 +698,7 @@ export function StudioShell({
                   title={mode.label}
                   onClick={() => setLayoutMode(mode.id)}
                   className={`inline-flex items-center gap-1.5 px-2 @3xl:px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'bg-vf-accent text-vf-accent-fg' : 'text-vf-muted hover:text-vf-fg'
+                    active ? "bg-vf-accent text-vf-accent-fg" : "text-vf-muted hover:text-vf-fg"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -715,8 +715,8 @@ export function StudioShell({
             type="button"
             onClick={() => setManual(!manualOpen)}
             aria-pressed={manualOpen}
-            aria-label={manualOpen ? 'Close the manual' : 'Open the manual'}
-            title={manualOpen ? 'Close the manual' : 'Manual: how everything works'}
+            aria-label={manualOpen ? "Close the manual" : "Open the manual"}
+            title={manualOpen ? "Close the manual" : "Manual: how everything works"}
             className="inline-flex items-center gap-1.5 px-2 @2xl:px-2.5 py-1.5 text-xs font-medium rounded border border-vf-control-border bg-vf-input text-vf-fg hover:bg-vf-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -727,8 +727,8 @@ export function StudioShell({
             type="button"
             onClick={() => setInspectorOpen((o) => !o)}
             aria-pressed={inspectorOpen}
-            aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
-            title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+            aria-label={inspectorOpen ? "Hide inspector" : "Show inspector"}
+            title={inspectorOpen ? "Hide inspector" : "Show inspector"}
             className="inline-flex items-center gap-1.5 px-2 @2xl:px-2.5 py-1.5 text-xs font-medium rounded border border-vf-control-border bg-vf-input text-vf-fg hover:bg-vf-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {inspectorOpen ? (
@@ -755,7 +755,7 @@ export function StudioShell({
         )}
         <div
           ref={splitContainerRef}
-          className={`flex-1 min-w-0 min-h-0 flex overflow-hidden ${stacked ? 'flex-col' : 'flex-row'}`}
+          className={`flex-1 min-w-0 min-h-0 flex overflow-hidden ${stacked ? "flex-col" : "flex-row"}`}
         >
           {/*
             The editor and canvas stay mounted in every layout (hidden when not shown), so
@@ -763,49 +763,49 @@ export function StudioShell({
           */}
           <div
             style={
-              layoutMode === 'split'
+              layoutMode === "split"
                 ? stacked
                   ? { height: `${splitPercent}%` }
                   : { width: `${splitPercent}%` }
                 : undefined
             }
             className={
-              layoutMode === 'split'
-                ? 'flex flex-col min-w-0 min-h-0 shrink-0'
-                : layoutMode === 'code'
-                  ? 'flex-1 flex flex-col min-w-0 min-h-0'
-                  : 'hidden'
+              layoutMode === "split"
+                ? "flex flex-col min-w-0 min-h-0 shrink-0"
+                : layoutMode === "code"
+                  ? "flex-1 flex flex-col min-w-0 min-h-0"
+                  : "hidden"
             }
           >
             {editor}
           </div>
 
-          {layoutMode === 'split' && (
+          {layoutMode === "split" && (
             <div
               role="separator"
-              aria-orientation={stacked ? 'horizontal' : 'vertical'}
+              aria-orientation={stacked ? "horizontal" : "vertical"}
               aria-label="Resize XML editor and preview panes"
               onPointerDown={onSashPointerDown}
               onPointerMove={onSashPointerMove}
               onPointerUp={onSashPointerUp}
               onPointerCancel={onSashPointerUp}
               className={`shrink-0 touch-none transition-colors ${
-                stacked ? 'h-1 cursor-row-resize' : 'w-1 cursor-col-resize'
-              } ${isDraggingSplit ? 'bg-vf-accent' : 'bg-vf-border hover:bg-vf-accent/70'}`}
+                stacked ? "h-1 cursor-row-resize" : "w-1 cursor-col-resize"
+              } ${isDraggingSplit ? "bg-vf-accent" : "bg-vf-border hover:bg-vf-accent/70"}`}
             />
           )}
 
           <div
             className={
-              layoutMode === 'split' || layoutMode === 'preview'
-                ? 'flex-1 min-w-0 min-h-0'
-                : 'hidden'
+              layoutMode === "split" || layoutMode === "preview"
+                ? "flex-1 min-w-0 min-h-0"
+                : "hidden"
             }
           >
             {preview}
           </div>
 
-          {layoutMode === 'diff' && (
+          {layoutMode === "diff" && (
             <div className="flex-1 min-w-0 min-h-0">
               <DiffViewerPane
                 originalSvg={text}
@@ -822,8 +822,8 @@ export function StudioShell({
           <div
             className={
               inspectorDocked
-                ? `${compact ? 'w-72' : 'w-80'} shrink-0 border-l border-vf-border min-h-0`
-                : 'absolute inset-y-0 right-0 z-20 w-[min(20rem,88%)] border-l border-vf-border shadow-2xl min-h-0'
+                ? `${compact ? "w-72" : "w-80"} shrink-0 border-l border-vf-border min-h-0`
+                : "absolute inset-y-0 right-0 z-20 w-[min(20rem,88%)] border-l border-vf-border shadow-2xl min-h-0"
             }
           >
             <Inspector
@@ -841,7 +841,7 @@ export function StudioShell({
                   } else {
                     selectElement(node.id);
                   }
-                  if (layoutMode === 'diff') setLayoutMode('split');
+                  if (layoutMode === "diff") setLayoutMode("split");
                 },
                 lockedIds,
                 hiddenIds,
@@ -856,7 +856,7 @@ export function StudioShell({
                 onSetAttribute: handleSetAttribute,
                 onDelete: () => handleDeleteElements(selectedIds),
                 textContent:
-                  selectedElement?.tag === 'text' ? readTextContent(selectedElement, text) : null,
+                  selectedElement?.tag === "text" ? readTextContent(selectedElement, text) : null,
                 onSetText: (value) => selectedElement && handleSetText(selectedElement.id, value),
                 gradients: gradientActions,
               }}

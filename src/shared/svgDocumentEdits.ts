@@ -3,25 +3,25 @@
  * tools. Like every edit in the studio they return TextChanges against the source text,
  * touching only what they change.
  */
-import { removeAttributeChange, setAttributeChange } from './svgSource.ts';
-import { applyTextChanges, type TextChange } from './textChanges.ts';
-import type { SvgElementNode } from './types.ts';
+import { removeAttributeChange, setAttributeChange } from "./svgSource.ts";
+import { applyTextChanges, type TextChange } from "./textChanges.ts";
+import type { SvgElementNode } from "./types.ts";
 
 function escapeAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 }
 
 /** `<tag a="1" b="2"/>` for a new element. */
 export function elementMarkup(tag: string, attrs: Record<string, string>): string {
   const list = Object.entries(attrs)
     .map(([name, value]) => `${name}="${escapeAttribute(value)}"`)
-    .join(' ');
+    .join(" ");
   return list ? `<${tag} ${list}/>` : `<${tag}/>`;
 }
 
 /** The whitespace before `offset` when it is the first thing on its line, else null. */
 export function lineIndent(text: string, offset: number): string | null {
-  const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
   const before = text.slice(lineStart, offset);
   return /^[ \t]*$/.test(before) ? before : null;
 }
@@ -37,18 +37,18 @@ function childInsertion(
   const { start, openEnd, end } = parent.source;
   if (end === openEnd) {
     // Self-closing parent (`<g/>`): open it up.
-    const slash = text.lastIndexOf('/', openEnd - 1);
-    return { from: slash, to: openEnd, before: '>', after: `</${parent.tag}>`, indent: null };
+    const slash = text.lastIndexOf("/", openEnd - 1);
+    return { from: slash, to: openEnd, before: ">", after: `</${parent.tag}>`, indent: null };
   }
   const closeStart = text.lastIndexOf(`</${parent.tag}`, end);
   const closeIndent = closeStart > start ? lineIndent(text, closeStart) : null;
   if (closeIndent === null) {
-    return { from: closeStart, to: closeStart, before: '', after: '', indent: null };
+    return { from: closeStart, to: closeStart, before: "", after: "", indent: null };
   }
   const last = parent.children[parent.children.length - 1];
   const indent = (last && lineIndent(text, last.source.start)) ?? `${closeIndent}  `;
   const lineStart = closeStart - closeIndent.length;
-  return { from: lineStart, to: lineStart, before: indent, after: '\n', indent };
+  return { from: lineStart, to: lineStart, before: indent, after: "\n", indent };
 }
 
 /**
@@ -64,10 +64,10 @@ export function insertChildChange(
   const at = childInsertion(parent, text);
   // Multi-line markup is written with its inner lines indented from column 0: indent them
   // to the new child's depth, or put everything on one line in an unindented document.
-  const block = markup.includes('\n')
+  const block = markup.includes("\n")
     ? at.indent === null
-      ? markup.replace(/\n[ \t]*/g, '')
-      : reindent(markup, '', at.indent)
+      ? markup.replace(/\n[ \t]*/g, "")
+      : reindent(markup, "", at.indent)
     : markup;
   return {
     change: { from: at.from, to: at.to, insert: `${at.before}${block}${at.after}` },
@@ -79,12 +79,12 @@ export function insertChildChange(
 export function reindent(block: string, from: string | null, to: string | null): string {
   if (from === null || to === null || from === to) return block;
   return block
-    .split('\n')
+    .split("\n")
     .map((line, i) => (i > 0 && line.startsWith(from) ? to + line.slice(from.length) : line))
-    .join('\n');
+    .join("\n");
 }
 
-export type DropPosition = 'before' | 'after' | 'inside';
+export type DropPosition = "before" | "after" | "inside";
 
 /**
  * Moves `node` before or after `target`, or to the end of `target`'s children. The element
@@ -99,37 +99,37 @@ export function moveElementChanges(
   text: string,
 ): { changes: TextChange[]; newStart: number } | null {
   if (target.id === node.id || target.id.startsWith(`${node.id}.`)) return null;
-  if (!node.id.includes('.')) return null;
-  if (position !== 'inside' && !target.id.includes('.')) return null;
+  if (!node.id.includes(".")) return null;
+  if (position !== "inside" && !target.id.includes(".")) return null;
 
   const { start, end } = node.source;
   const oldIndent = lineIndent(text, start);
   let removeFrom = start;
   if (oldIndent !== null) {
     removeFrom = start - oldIndent.length;
-    if (text[removeFrom - 1] === '\n') removeFrom--;
-    if (text[removeFrom - 1] === '\r') removeFrom--;
+    if (text[removeFrom - 1] === "\n") removeFrom--;
+    if (text[removeFrom - 1] === "\r") removeFrom--;
   }
-  const removal: TextChange = { from: removeFrom, to: end, insert: '' };
+  const removal: TextChange = { from: removeFrom, to: end, insert: "" };
 
   let at: number;
   let to: number;
   let before: string;
   let after: string;
   let indent: string | null;
-  if (position === 'inside') {
+  if (position === "inside") {
     ({ from: at, to, before, after, indent } = childInsertion(target, text));
   } else {
     const targetIndent = lineIndent(text, target.source.start);
     indent = targetIndent;
-    if (position === 'before') {
+    if (position === "before") {
       at = targetIndent === null ? target.source.start : target.source.start - targetIndent.length;
-      before = targetIndent ?? '';
-      after = targetIndent === null ? '' : '\n';
+      before = targetIndent ?? "";
+      after = targetIndent === null ? "" : "\n";
     } else {
       at = target.source.end;
-      before = targetIndent === null ? '' : `\n${targetIndent}`;
-      after = '';
+      before = targetIndent === null ? "" : `\n${targetIndent}`;
+      after = "";
     }
     to = at;
   }
@@ -171,14 +171,14 @@ interface Declaration {
 
 function parseStyle(style: string): Declaration[] {
   return style
-    .split(';')
+    .split(";")
     .map((part) => {
-      const colon = part.indexOf(':');
+      const colon = part.indexOf(":");
       return colon === -1
         ? null
         : { prop: part.slice(0, colon).trim().toLowerCase(), value: part.slice(colon + 1).trim() };
     })
-    .filter((d): d is Declaration => d !== null && d.prop !== '');
+    .filter((d): d is Declaration => d !== null && d.prop !== "");
 }
 
 /**
@@ -187,13 +187,13 @@ function parseStyle(style: string): Declaration[] {
  * resolved.
  */
 export function readProperty(
-  node: Pick<SvgElementNode, 'attributes'>,
+  node: Pick<SvgElementNode, "attributes">,
   prop: string,
 ): string | null {
   const style = node.attributes.style;
   if (style) {
     const decl = parseStyle(style).find((d) => d.prop === prop);
-    if (decl) return decl.value.replace(/\s*!important\s*$/i, '');
+    if (decl) return decl.value.replace(/\s*!important\s*$/i, "");
   }
   return node.attributes[prop] ?? null;
 }
@@ -228,12 +228,12 @@ export function setPropertiesChanges(
     const next = decls
       .filter((d) => !inStyle.has(d.prop) || values[d.prop] !== null)
       .map((d) => `${d.prop}:${inStyle.has(d.prop) ? values[d.prop] : d.value}`)
-      .join(';');
+      .join(";");
     if (!next) {
-      const removed = removeAttributeChange(node, 'style', text);
+      const removed = removeAttributeChange(node, "style", text);
       if (removed) changes.push(removed);
     } else {
-      changes.push(setAttributeChange(node, 'style', next));
+      changes.push(setAttributeChange(node, "style", next));
     }
   }
   for (const [prop, value] of Object.entries(values)) {
@@ -250,7 +250,7 @@ export function setPropertiesChanges(
 
 /** Whether the element is hidden with display:none (attribute or style). */
 export function isHidden(node: SvgElementNode): boolean {
-  return readProperty(node, 'display')?.trim().toLowerCase() === 'none';
+  return readProperty(node, "display")?.trim().toLowerCase() === "none";
 }
 
 /** Hides with `display="none"`, or shows by removing it. */
@@ -259,7 +259,7 @@ export function setHiddenChanges(
   text: string,
   hidden: boolean,
 ): TextChange[] {
-  return setPropertyChanges(node, text, 'display', hidden ? 'none' : null);
+  return setPropertyChanges(node, text, "display", hidden ? "none" : null);
 }
 
 /** The element's sibling one step earlier (-1) or later (+1) in document order. */
@@ -268,7 +268,7 @@ export function siblingOf(
   node: SvgElementNode,
   direction: -1 | 1,
 ): SvgElementNode | null {
-  const dot = node.id.lastIndexOf('.');
+  const dot = node.id.lastIndexOf(".");
   if (!root || dot === -1) return null;
   const parentId = node.id.slice(0, dot);
   const index = Number(node.id.slice(dot + 1));

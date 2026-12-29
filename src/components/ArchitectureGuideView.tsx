@@ -1,4 +1,4 @@
-import { ArrowRight, Code2, Cpu, LayoutPanelLeft, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Code2, Cpu, LayoutPanelLeft, ShieldCheck } from "lucide-react";
 
 export function ArchitectureGuideView() {
   return (
@@ -10,10 +10,10 @@ export function ArchitectureGuideView() {
             VS Code Custom Editor Architecture & Stack Guide
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-3xl leading-relaxed">
-            How to replace the manual{' '}
+            How to replace the manual{" "}
             <code className="font-mono text-xs px-1 py-0.5 rounded bg-slate-200/70 dark:bg-[#1C222B]">
               .xml
-            </code>{' '}
+            </code>{" "}
             rename workflow with a native VS Code CustomTextEditor, and how the Extension Host
             backend pairs with a sandboxed React Webview.
           </p>
@@ -32,8 +32,8 @@ export function ArchitectureGuideView() {
                 Split View by Default
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Registering <code className="font-mono">CustomTextEditorProvider</code> for{' '}
-                <code className="font-mono">*.svg</code> binds directly to VS Code&apos;s underlying{' '}
+                Registering <code className="font-mono">CustomTextEditorProvider</code> for{" "}
+                <code className="font-mono">*.svg</code> binds directly to VS Code&apos;s underlying{" "}
                 <code className="font-mono">TextDocument</code>. Edits in the XML pane update the
                 live canvas immediately with zero temporary files.
               </p>
@@ -44,7 +44,7 @@ export function ArchitectureGuideView() {
                 Markdown-Style Title Action
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                Adding <code className="font-mono">editor/title</code> icons scoped to{' '}
+                Adding <code className="font-mono">editor/title</code> icons scoped to{" "}
                 <code className="font-mono">resourceExtname == .svg</code> lets you toggle between
                 Split Studio and VS Code&apos;s native text editor in one click without changing
                 your file extension.
@@ -57,7 +57,7 @@ export function ArchitectureGuideView() {
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 Instead of external CLI tools, an inline Diff mode lets you inspect XML line changes
-                and byte savings side-by-side with the rendered graphic before applying a{' '}
+                and byte savings side-by-side with the rendered graphic before applying a{" "}
                 <code className="font-mono">WorkspaceEdit</code>.
               </p>
             </div>
@@ -74,7 +74,7 @@ export function ArchitectureGuideView() {
           <div className="p-6 rounded-lg border border-slate-200 dark:border-[#262C36] bg-white dark:bg-[#11161D] space-y-4">
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               A VS Code extension is a split-process architecture. Server-rendered frameworks
-              (Next.js App Router / SSR) do not fit webviews: VS Code renders them inside isolated{' '}
+              (Next.js App Router / SSR) do not fit webviews: VS Code renders them inside isolated{" "}
               <code className="font-mono">vscode-webview://</code> iframes with no HTTP server or
               SSR runtime behind the panel, so the webview UI is a static client bundle.
             </p>
@@ -86,7 +86,7 @@ export function ArchitectureGuideView() {
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   Reads <code className="font-mono">vscode.TextDocument</code>, runs pure TypeScript
-                  SVG AST optimization passes, persists{' '}
+                  SVG AST optimization passes, persists{" "}
                   <code className="font-mono">WorkspaceEdit</code> changes, and enforces workspace
                   settings.
                 </p>
@@ -101,8 +101,8 @@ export function ArchitectureGuideView() {
                   Frontend: Webview Client (React + Tailwind)
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Single-bundle client app communicating exclusively via typed{' '}
-                  <code className="font-mono">postMessage</code> unions, locked down by a{' '}
+                  Single-bundle client app communicating exclusively via typed{" "}
+                  <code className="font-mono">postMessage</code> unions, locked down by a{" "}
                   <code className="font-mono">Content-Security-Policy</code> meta tag with a
                   per-render <code className="font-mono">nonce</code>.
                 </p>
@@ -133,7 +133,7 @@ export function ArchitectureGuideView() {
                   <td className="py-2.5 px-4 font-mono">Bun + Vite+</td>
                   <td className="py-2.5 px-4">
                     Single-file CJS Extension Host bundle (
-                    <code className="font-mono">neverBundle: [&apos;vscode&apos;]</code>) via{' '}
+                    <code className="font-mono">neverBundle: [&apos;vscode&apos;]</code>) via{" "}
                     <code className="font-mono">vite-plus/pack</code> + Vite+ Webview bundle.
                   </td>
                 </tr>
@@ -149,7 +149,7 @@ export function ArchitectureGuideView() {
                   <td className="py-2.5 px-4 font-medium">Unit Tests</td>
                   <td className="py-2.5 px-4 font-mono">Vitest (vp test)</td>
                   <td className="py-2.5 px-4">
-                    Tests the pure TypeScript optimizer and other modules that do not import{' '}
+                    Tests the pure TypeScript optimizer and other modules that do not import{" "}
                     <code className="font-mono">vscode</code>.
                   </td>
                 </tr>
@@ -157,8 +157,8 @@ export function ArchitectureGuideView() {
                   <td className="py-2.5 px-4 font-medium">Packaging</td>
                   <td className="py-2.5 px-4 font-mono">@vscode/vsce</td>
                   <td className="py-2.5 px-4">
-                    Validates the manifest, applies <code className="font-mono">.vscodeignore</code>{' '}
-                    and writes the <code className="font-mono">.vsix</code>; install with{' '}
+                    Validates the manifest, applies <code className="font-mono">.vscodeignore</code>{" "}
+                    and writes the <code className="font-mono">.vsix</code>; install with{" "}
                     <code className="font-mono">code --install-extension</code>.
                   </td>
                 </tr>
@@ -186,10 +186,10 @@ export function ArchitectureGuideView() {
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             When syncing <code className="font-mono">TextDocument</code> and webview state in both
             directions, apply webview edits through an ordered queue that only writes the newest
-            pending text, and remember the exact text last written. In{' '}
+            pending text, and remember the exact text last written. In{" "}
             <code className="font-mono">onDidChangeTextDocument</code>, skip changes whose content
             equals that text (your own echo) and forward everything else (undo, git, other editors).
-            A boolean <code className="font-mono">isApplying</code> flag is not enough: overlapping{' '}
+            A boolean <code className="font-mono">isApplying</code> flag is not enough: overlapping{" "}
             <code className="font-mono">applyEdit</code> calls clear it early, and the stale echo
             resets the user&apos;s cursor.
           </p>

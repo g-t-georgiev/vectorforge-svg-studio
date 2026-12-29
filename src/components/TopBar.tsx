@@ -1,6 +1,6 @@
-import { Download } from 'lucide-react';
-import type { AppSection } from '../shared/types';
-import { APP_VERSION } from '../studio/version';
+import { Download } from "lucide-react";
+import type { AppSection } from "../shared/types";
+import { APP_VERSION } from "../studio/version";
 
 interface TopBarProps {
   activeSection: AppSection;
@@ -10,9 +10,9 @@ interface TopBarProps {
 }
 
 const NAV_ITEMS: Array<{ id: AppSection; label: string }> = [
-  { id: 'studio', label: 'Workbench' },
-  { id: 'extension', label: 'Extension Source' },
-  { id: 'architecture', label: 'Architecture' },
+  { id: "studio", label: "Workbench" },
+  { id: "extension", label: "Extension Source" },
+  { id: "architecture", label: "Architecture" },
 ];
 
 export function TopBar({ activeSection, onSelectSection, onInstall }: TopBarProps) {
@@ -22,7 +22,7 @@ export function TopBar({ activeSection, onSelectSection, onInstall }: TopBarProp
         href="#workbench"
         onClick={(e) => {
           e.preventDefault();
-          onSelectSection('studio');
+          onSelectSection("studio");
         }}
         className="text-base font-bold tracking-tight text-slate-900 dark:text-[#E6EDF3] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
       >
@@ -42,8 +42,8 @@ export function TopBar({ activeSection, onSelectSection, onInstall }: TopBarProp
               onClick={() => onSelectSection(item.id)}
               className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                 active
-                  ? 'text-slate-950 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? "text-slate-950 dark:text-white"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
               {item.label}

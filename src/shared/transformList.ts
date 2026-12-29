@@ -4,17 +4,17 @@
  * space), merged into existing trailing/leading functions so repeated gestures do not
  * pile up `translate(...) translate(...)`.
  */
-import { formatNumber } from './svgNumber.ts';
+import { formatNumber } from "./svgNumber.ts";
 
 export interface TransformFn {
-  name: 'matrix' | 'translate' | 'scale' | 'rotate' | 'skewX' | 'skewY';
+  name: "matrix" | "translate" | "scale" | "rotate" | "skewX" | "skewY";
   args: number[];
 }
 
 const FUNCTION = /\s*,?\s*(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/y;
 
 export function parseTransformList(value: string | undefined): TransformFn[] | null {
-  if (value === undefined || value.trim() === '') return [];
+  if (value === undefined || value.trim() === "") return [];
   const list: TransformFn[] = [];
   FUNCTION.lastIndex = 0;
   let index = 0;
@@ -24,27 +24,27 @@ export function parseTransformList(value: string | undefined): TransformFn[] | n
     const match = FUNCTION.exec(value);
     if (!match) return null;
     const args =
-      match[2].trim() === ''
+      match[2].trim() === ""
         ? []
         : match[2]
             .trim()
             .split(/[\s,]+/)
             .map(Number);
     if (!args.every(Number.isFinite)) return null;
-    list.push({ name: match[1] as TransformFn['name'], args });
+    list.push({ name: match[1] as TransformFn["name"], args });
     index = FUNCTION.lastIndex;
   }
   return list;
 }
 
 export function serializeTransformList(list: readonly TransformFn[]): string {
-  return list.map((fn) => `${fn.name}(${fn.args.map(formatNumber).join(' ')})`).join(' ');
+  return list.map((fn) => `${fn.name}(${fn.args.map(formatNumber).join(" ")})`).join(" ");
 }
 
 function isIdentity(fn: TransformFn): boolean {
-  if (fn.name === 'translate') return fn.args.every((v) => Math.abs(v) < 1e-9);
-  if (fn.name === 'scale') return fn.args.every((v) => Math.abs(v - 1) < 1e-9);
-  if (fn.name === 'rotate') return Math.abs(fn.args[0] % 360) < 1e-9;
+  if (fn.name === "translate") return fn.args.every((v) => Math.abs(v) < 1e-9);
+  if (fn.name === "scale") return fn.args.every((v) => Math.abs(v - 1) < 1e-9);
+  if (fn.name === "rotate") return Math.abs(fn.args[0] % 360) < 1e-9;
   return false;
 }
 
@@ -59,12 +59,12 @@ export function prependTranslate(
   dy: number,
 ): TransformFn[] {
   const [first, ...rest] = list;
-  if (first?.name === 'translate') {
+  if (first?.name === "translate") {
     const tx = first.args[0] ?? 0;
     const ty = first.args[1] ?? 0;
-    return compact([{ name: 'translate', args: [tx + dx, ty + dy] }, ...rest]);
+    return compact([{ name: "translate", args: [tx + dx, ty + dy] }, ...rest]);
   }
-  return compact([{ name: 'translate', args: [dx, dy] }, ...list]);
+  return compact([{ name: "translate", args: [dx, dy] }, ...list]);
 }
 
 /**
@@ -81,7 +81,7 @@ export function appendScale(
   const n = list.length;
   const last = list[n - 1];
   const prev = list[n - 2];
-  if (last?.name === 'scale' && prev?.name === 'translate') {
+  if (last?.name === "scale" && prev?.name === "translate") {
     const a = prev.args[0] ?? 0;
     const b = prev.args[1] ?? 0;
     const c = last.args[0] ?? 1;
@@ -89,14 +89,14 @@ export function appendScale(
     // existing: x -> c*x + a; new step applied first: x -> sx*x + tx.
     return compact([
       ...list.slice(0, n - 2),
-      { name: 'translate', args: [a + c * tx, b + d * ty] },
-      { name: 'scale', args: [c * sx, d * sy] },
+      { name: "translate", args: [a + c * tx, b + d * ty] },
+      { name: "scale", args: [c * sx, d * sy] },
     ]);
   }
   return compact([
     ...list,
-    { name: 'translate', args: [tx, ty] },
-    { name: 'scale', args: [sx, sy] },
+    { name: "translate", args: [tx, ty] },
+    { name: "scale", args: [sx, sy] },
   ]);
 }
 
@@ -109,16 +109,16 @@ export function appendRotate(
 ): TransformFn[] {
   const last = list[list.length - 1];
   if (
-    last?.name === 'rotate' &&
+    last?.name === "rotate" &&
     Math.abs((last.args[1] ?? 0) - cx) < 1e-6 &&
     Math.abs((last.args[2] ?? 0) - cy) < 1e-6
   ) {
     return compact([
       ...list.slice(0, -1),
-      { name: 'rotate', args: [last.args[0] + angle, cx, cy] },
+      { name: "rotate", args: [last.args[0] + angle, cx, cy] },
     ]);
   }
-  return compact([...list, { name: 'rotate', args: [angle, cx, cy] }]);
+  return compact([...list, { name: "rotate", args: [angle, cx, cy] }]);
 }
 
 /** An affine matrix [a, b, c, d, e, f] as in SVG's `matrix()`. */
@@ -147,10 +147,10 @@ export function prependMatrix(list: readonly TransformFn[], m: Matrix): Transfor
     Math.abs(m[3] - 1) < 1e-9;
   if (linearIdentity) return prependTranslate(list, m[4], m[5]);
   const [first, ...rest] = list;
-  if (first?.name === 'matrix' && first.args.length === 6) {
-    return [{ name: 'matrix', args: multiply(m, first.args as Matrix) }, ...rest];
+  if (first?.name === "matrix" && first.args.length === 6) {
+    return [{ name: "matrix", args: multiply(m, first.args as Matrix) }, ...rest];
   }
-  return [{ name: 'matrix', args: [...m] }, ...list];
+  return [{ name: "matrix", args: [...m] }, ...list];
 }
 
 /** The matrix of a whole transform list (functions applied right to left, as in SVG). */
@@ -160,16 +160,16 @@ export function transformListMatrix(list: readonly TransformFn[]): Matrix {
     const [a = 0, b, c] = args;
     let n: Matrix;
     switch (name) {
-      case 'matrix':
+      case "matrix":
         n = args.length === 6 ? (args as Matrix) : [1, 0, 0, 1, 0, 0];
         break;
-      case 'translate':
+      case "translate":
         n = [1, 0, 0, 1, a, b ?? 0];
         break;
-      case 'scale':
+      case "scale":
         n = [a, 0, 0, b ?? a, 0, 0];
         break;
-      case 'rotate': {
+      case "rotate": {
         const r = (a * Math.PI) / 180;
         const cos = Math.cos(r);
         const sin = Math.sin(r);
@@ -178,10 +178,10 @@ export function transformListMatrix(list: readonly TransformFn[]): Matrix {
         n = [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy];
         break;
       }
-      case 'skewX':
+      case "skewX":
         n = [1, 0, Math.tan((a * Math.PI) / 180), 1, 0, 0];
         break;
-      case 'skewY':
+      case "skewY":
         n = [1, Math.tan((a * Math.PI) / 180), 0, 1, 0, 0];
         break;
     }
