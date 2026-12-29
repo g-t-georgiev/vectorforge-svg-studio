@@ -66,7 +66,8 @@ Open `http://localhost:3000`. The dev server listens on `127.0.0.1` only; set `H
 
 - **Workbench**: Drag-and-drop or upload `.svg` files, switch between `Split`, `Code`, `Preview`, and `Diff` views, toggle backgrounds (`Checker`, `Light`, `Dark`, `Grid`), inspect the SVG element tree, and run optimization passes. The optimizer runs in the browser. Thumbnails render SVGs as images, and the live canvas renders a sanitized copy, so scripts, event handlers and external references inside SVG files never run or load.
 - **Extension Source**: Read-only browser of the extension's source files. To get an installable extension, build the `.vsix` (below).
-- **Architecture**: Overview of the `CustomTextEditorProvider` and extension host/webview messaging model.
+
+The open page, layout and inspector tab are kept in the URL (`src/web/viewUrl.ts`), so a view can be shared as a link.
 
 The server also exposes an HTTP API (`POST /api/optimize`, `POST /api/format`, `GET /api/health`) for programmatic use; the web app itself does not depend on it.
 

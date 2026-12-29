@@ -1,6 +1,6 @@
 export type EditorLayoutMode = "split" | "code" | "preview" | "diff";
 export type PreviewBackground = "checker" | "light" | "dark" | "blueprint";
-export type AppSection = "studio" | "extension" | "architecture";
+export type AppSection = "studio" | "extension";
 
 export interface OptimizationOptions {
   removeCommentsAndDoctype: boolean;

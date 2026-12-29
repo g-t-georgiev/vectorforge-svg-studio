@@ -99,6 +99,12 @@ export function manualChapters({ host, mod }: ManualContext): ManualChapter[] {
                 <strong>Inspector</strong> opens the side panel with Layers, Properties and
                 Optimize. In a narrow window it slides over the canvas; <Kbd>Esc</Kbd> closes it.
               </P>
+              {web && (
+                <P>
+                  The address bar keeps the page, layout and inspector tab, so you can bookmark a
+                  view or send it to someone. Your own files are not part of the link.
+                </P>
+              )}
             </>
           ),
         },

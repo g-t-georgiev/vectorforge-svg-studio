@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Moon, Sun, Upload } from "lucide-react";
-import { ArchitectureGuideView } from "./components/ArchitectureGuideView";
 import { ExtensionBlueprintView } from "./components/ExtensionBlueprintView";
 import { TopBar } from "./components/TopBar";
+import { readViewUrl, viewUrlSearch } from "./viewUrl";
 import { useInstallPrompt, useLaunchedFiles } from "./pwa/pwa";
 import { SAMPLE_SVGS } from "../shared/sampleSvgs";
 import { applyTextChanges, type TextChange } from "../shared/textChanges";
 import type { AppSection } from "../shared/types";
+import type { InspectorTab } from "../studio/components/Inspector";
 import { StudioHostContext, webStudioHost } from "../studio/host";
-import { StudioShell } from "../studio/StudioShell";
+import { StudioShell, type StudioUiState } from "../studio/StudioShell";
 
 interface WorkspaceTab {
   id: string;
@@ -26,10 +27,24 @@ const INITIAL_TABS: WorkspaceTab[] = SAMPLE_SVGS.map((s) => ({
 
 const BLANK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" fill="none">\n  <rect x="20" y="20" width="120" height="120" rx="20" fill="#1E293B" stroke="#3B82F6" stroke-width="4" />\n  <circle cx="80" cy="80" r="28" fill="#60A5FA" />\n</svg>`;
 
+/** Whether the inspector starts open (StudioShell docks it from this width). */
+const inspectorStartsOpen = window.innerWidth >= 900;
+
+/** The inspector in the URL, or null when it is as a new visit would show it. */
+function panelInUrl(open: boolean | undefined, tab: InspectorTab = "layers") {
+  if (open === undefined) return null;
+  if (!open) return inspectorStartsOpen ? "none" : null;
+  return tab === "layers" && inspectorStartsOpen ? null : tab;
+}
+
 export default function App() {
-  const [section, setSection] = useState<AppSection>("studio");
+  const [opened] = useState(() => readViewUrl(window.location.search));
+  const [section, setSection] = useState<AppSection>(opened.page);
+  const [sourcePath, setSourcePath] = useState(opened.path);
   const [tabs, setTabs] = useState<WorkspaceTab[]>(INITIAL_TABS);
-  const [activeTabId, setActiveTabId] = useState<string>(INITIAL_TABS[0].id);
+  const [activeTabId, setActiveTabId] = useState<string>(
+    () => (INITIAL_TABS.find((t) => t.filename === opened.file) ?? INITIAL_TABS[0]).id,
+  );
   const [isDark, setIsDark] = useState(true);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -43,6 +58,41 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  // The studio's layout, kept while another page is open (which unmounts the studio).
+  const [uiState, setUiState] = useState<Partial<StudioUiState>>(() => ({
+    layoutMode: opened.layout ?? undefined,
+    inspectorOpen: opened.panel ? opened.panel !== "none" : undefined,
+    inspectorTab: opened.panel && opened.panel !== "none" ? opened.panel : undefined,
+  }));
+
+  // The URL follows the view. Switching pages adds a history entry (see selectSection).
+  const { layoutMode, inspectorOpen, inspectorTab } = uiState;
+  const sample = INITIAL_TABS.find((t) => t.id === activeTab.id);
+  const search = viewUrlSearch({
+    page: section,
+    path: sourcePath,
+    file: sample && sample !== INITIAL_TABS[0] ? sample.filename : null,
+    layout: layoutMode ?? null,
+    panel: panelInUrl(inspectorOpen, inspectorTab),
+  });
+  useEffect(() => {
+    if (search !== (window.location.search || "?")) window.history.replaceState(null, "", search);
+  }, [search]);
+  useEffect(() => {
+    const onBack = () => {
+      const view = readViewUrl(window.location.search);
+      setSection(view.page);
+      if (view.page === "extension") setSourcePath(view.path);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+  const selectSection = (next: AppSection) => {
+    if (next === section) return;
+    window.history.pushState(null, "", window.location.search || "?");
+    setSection(next);
+  };
 
   const editActiveSvg = useCallback(
     (changes: readonly TextChange[]) => {
@@ -95,16 +145,16 @@ export default function App() {
       <button
         type="button"
         onClick={() => openTab(`untitled-${tabs.length + 1}.svg`, BLANK_SVG, "new")}
-        title="New SVG file"
-        className="p-1.5 ml-1 text-vf-muted hover:text-vf-fg rounded hover:bg-vf-hover cursor-pointer shrink-0"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 ml-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <FilePlus2 className="w-3.5 h-3.5" />
+        New
       </button>
 
       <button
         type="button"
         onClick={() => fileInputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 ml-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-vf-fg hover:bg-vf-hover rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Upload className="w-3.5 h-3.5" />
         Open .svg
@@ -136,7 +186,7 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-[#0D1117] text-slate-900 dark:text-[#E6EDF3]"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-vf-app text-vf-fg"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDraggingFile(true);
@@ -156,7 +206,7 @@ export default function App() {
     >
       <TopBar
         activeSection={section}
-        onSelectSection={setSection}
+        onSelectSection={selectSection}
         onInstall={installPrompt ? () => void installPrompt.install() : undefined}
       />
 
@@ -168,25 +218,24 @@ export default function App() {
             filename={activeTab.filename}
             text={activeTab.svg}
             onEdit={editActiveSvg}
+            initialUiState={uiState}
+            onUiStateChange={setUiState}
             toolbarStart={documentTabs}
             toolbarEnd={themeToggle}
           />
         </StudioHostContext.Provider>
       )}
 
-      {section === "extension" && <ExtensionBlueprintView />}
-
-      {section === "architecture" && <ArchitectureGuideView />}
+      {section === "extension" && (
+        <ExtensionBlueprintView path={sourcePath} onSelectPath={setSourcePath} />
+      )}
 
       {/* Drag & Drop File Overlay */}
       {isDraggingFile && (
-        <div className="fixed inset-0 z-50 bg-blue-950/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
-          <div className="px-8 py-6 rounded-lg border border-blue-400/50 bg-[#0D1117] text-white text-center shadow-xl">
-            <p className="text-base font-semibold">Drop .svg file to open in Workbench</p>
-            <p className="text-xs text-slate-400 mt-1">
-              Opens immediately in Split Preview & XML Editor
-            </p>
-          </div>
+        <div className="fixed inset-0 z-50 bg-vf-app/80 flex items-center justify-center pointer-events-none">
+          <p className="px-8 py-6 rounded-lg border border-vf-border bg-vf-surface text-base font-semibold">
+            Drop the .svg file to open it
+          </p>
         </div>
       )}
     </div>
